@@ -202,6 +202,7 @@ body {
 
 .ui-auth-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--ui-space-lg);
   width: 100%;
   max-width: 28rem;
@@ -210,6 +211,7 @@ body {
 }
 
 .ui-auth-footer {
+  overflow-wrap: anywhere;
   border-top: 1px solid var(--ui-line);
   padding-top: var(--ui-space-md);
   color: var(--ui-ink-soft);
@@ -253,6 +255,10 @@ body {
 
 .ui-section {
   padding-block: clamp(3.5rem, 8vw, 7rem);
+}
+
+body:has(.ui-skip) > .skip-link {
+  display: none;
 }
 
 .ui-skip {
@@ -307,6 +313,10 @@ body {
   height: 1px;
   content: '';
   background: currentColor;
+}
+
+:is(.ui-display, .ui-heading, .ui-title, .ui-body, .ui-caption, .ui-link) {
+  overflow-wrap: anywhere;
 }
 
 .ui-display {
@@ -665,7 +675,8 @@ textarea.ui-field {
 .ds-helper {
   margin-top: 0.4rem;
   color: var(--ui-ink-muted);
-  font-size: var(--ui-text-xs);
+  font-size: var(--ui-text-sm);
+  overflow-wrap: anywhere;
   line-height: 1.5;
 }
 
@@ -673,7 +684,8 @@ textarea.ui-field {
 .ds-error {
   margin-top: 0.4rem;
   color: var(--ui-danger);
-  font-size: var(--ui-text-xs);
+  font-size: var(--ui-text-sm);
+  overflow-wrap: anywhere;
   font-weight: 650;
   line-height: 1.5;
 }
@@ -784,9 +796,13 @@ textarea.ui-field {
 .ui-tab-active {
   color: var(--ui-primary-hover);
   background: color-mix(in srgb, var(--ui-primary-soft) 62%, white);
+  box-shadow: inset 0 -3px var(--ui-primary);
 }
 
 .ui-table-shell {
+  min-width: 0;
+  max-width: 100%;
+  scroll-padding-inline: var(--ui-space-md);
   overflow-x: auto;
   overscroll-behavior-x: contain;
   border: 1px solid var(--ui-line);
@@ -5401,6 +5417,7 @@ details[open] > .ui-disclosure-summary::before { content: '−'; }
     overflow-wrap: anywhere;
   }
 
+  .ui-nav-link,
   .ui-tab {
     min-height: 2.75rem;
   }

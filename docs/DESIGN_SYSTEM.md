@@ -149,6 +149,18 @@ Keep location detection beside the area selector. On narrow screens, let
 sorting and appointment times wrap rather than compressing touch targets.
 Group profile details with qualifications and fees on both clinic and dentist
 cards, leaving the booking panel for availability and appointment requests.
+Keep three appointment times on one row when the booking panel has at least
+17rem of usable width. Below that, stack all three instead of leaving a single
+time on a second row. Use the same confirmation note for both listing types.
+
+Use the shell's skip button when present instead of exposing a second global
+skip link. Keep active workspace navigation distinguishable by a line as well
+as colour. Let helper text, validation messages and long names wrap.
+
+On profiles, pair the consultation fee with new-patient status. Use the same
+primary booking action in the overview and mobile bar. In checkout, show the
+selected dentist when supplied, keep the time and IST together, and give the
+time-change action a full row on narrow phones.
 
 When no verified listings are available, make “Request help finding a dentist”
 the primary action. Keep failed loads separate from zero results, including in

@@ -15,7 +15,7 @@
     <div role="alert" class="border-y border-red-200 bg-white px-5 py-10">
       <h1 class="text-2xl font-bold text-ui-ink">Profile unavailable</h1>
       <p class="mt-3 text-sm text-red-700">{{ error() }}</p>
-      <a routerLink="/dentists" class="mt-6 inline-flex rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-bold text-white">Back to dentists</a>
+      <a routerLink="/dentists" class="ui-btn ui-btn-primary mt-6">Back to dentists</a>
     </div>
   </section>
 } @else if (notFound()) {
@@ -24,16 +24,16 @@
       <img src="/assets/brand/mydentalplatform-logo.svg" alt="" class="mx-auto h-14 w-14 opacity-70">
       <h1 class="mt-5 text-2xl font-bold text-ui-ink">Profile not found</h1>
       <p class="mx-auto mt-2 max-w-md text-sm leading-6 text-ui-ink-muted">The listing may still be under review or is no longer available.</p>
-      <a routerLink="/dentists" class="mt-6 inline-flex rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-700">Browse verified dentists</a>
+      <a routerLink="/dentists" class="ui-btn ui-btn-primary mt-6">Browse verified dentists</a>
     </div>
   </section>
 } @else {
   @if (clinic(); as currentClinic) {
   <nav aria-label="Breadcrumb" class="border-b border-ui-line bg-white">
-    <div class="mx-auto flex max-w-7xl items-center gap-2 px-4 py-3 text-xs text-gray-500 sm:px-6 lg:px-8">
-      <a routerLink="/dentists" class="font-semibold hover:text-ui-ink">Dentists</a>
+    <div class="mx-auto flex max-w-7xl items-center gap-2 px-4 text-sm text-ui-ink-muted sm:px-6 lg:px-8">
+      <a routerLink="/dentists" class="ui-link inline-flex min-h-11 items-center">Dentists</a>
       <span aria-hidden="true">/</span>
-      <span class="truncate text-ui-ink-soft">{{ currentClinic.name }}</span>
+      <span aria-current="page" class="truncate text-ui-ink-soft">{{ currentClinic.name }}</span>
     </div>
   </nav>
 
@@ -52,9 +52,9 @@
         </span>
       </div>
 
-      <div class="flex flex-col justify-center">
-        <p class="text-xs font-bold uppercase tracking-widest text-blue-700">{{ currentClinic.marketplaceProfile!.locality }}</p>
-        <h1 class="mt-3 text-3xl font-bold leading-tight text-ui-ink sm:text-4xl">{{ currentClinic.name }}</h1>
+      <div class="flex min-w-0 flex-col justify-center [overflow-wrap:anywhere]">
+        <p class="ui-eyebrow">{{ currentClinic.marketplaceProfile!.locality }}</p>
+        <h1 class="mt-3 text-2xl font-bold leading-tight text-ui-ink sm:text-4xl">{{ currentClinic.name }}</h1>
         @if (currentClinic.profileEntity !== 'dentist') {
           <p class="mt-3 text-lg font-semibold text-ui-ink-soft">{{ currentClinic.doctorName }}</p>
         }
@@ -68,13 +68,13 @@
           <p class="mt-1 text-sm text-ui-ink-muted">{{ currentClinic.marketplaceProfile!.experienceYears }} years of experience</p>
         }
 
-        <div class="mt-7 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-ui-line bg-gray-200">
-          <div class="bg-white p-4">
-            <p class="text-[11px] font-bold uppercase text-gray-400">Consultation</p>
+        <div class="mt-5 grid grid-cols-2 divide-x divide-ui-line rounded-lg border border-ui-line bg-ui-muted">
+          <div class="p-3 sm:p-4">
+            <p class="ui-caption">Consultation</p>
             <p class="mt-1 text-base font-bold text-ui-ink">{{ formattedFee(currentClinic) }}</p>
           </div>
-          <div class="bg-white p-4">
-            <p class="text-[11px] font-bold uppercase text-gray-400">New patients</p>
+          <div class="p-3 sm:p-4">
+            <p class="ui-caption">New patients</p>
             <p class="mt-1 text-base font-bold" [class.text-emerald-700]="currentClinic.marketplaceProfile!.acceptingNewPatients" [class.text-gray-600]="!currentClinic.marketplaceProfile!.acceptingNewPatients">
               {{ currentClinic.marketplaceProfile!.acceptingNewPatients ? 'Accepting' : 'Call first' }}
             </p>
@@ -84,11 +84,11 @@
         <div class="mt-6 flex flex-wrap gap-3">
           @if (currentClinic.marketplaceProfile!.acceptingNewPatients) {
             @if (currentClinic.isIndependent) {
-              <a [routerLink]="['/dentists', currentClinic.bookingSlug || currentClinic.marketplaceSlug, 'book']" [queryParams]="{mode:'video'}" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-bold text-white hover:bg-blue-700">
+              <a [routerLink]="['/dentists', currentClinic.bookingSlug || currentClinic.marketplaceSlug, 'book']" [queryParams]="{mode:'video'}" class="ui-btn ui-btn-primary">
                 <i class="ph ph-video-camera" aria-hidden="true"></i> Book Video Consultation
               </a>
             } @else {
-              <a [routerLink]="['/dentists', currentClinic.bookingSlug || currentClinic.marketplaceSlug, 'book']" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-blue-600 px-5 py-3 text-sm font-bold text-white hover:bg-blue-700">
+              <a [routerLink]="['/dentists', currentClinic.bookingSlug || currentClinic.marketplaceSlug, 'book']" class="ui-btn ui-btn-primary">
                 Request appointment
               </a>
               @if (currentClinic.marketplaceProfile!.videoConsultationEnabled) {
@@ -331,11 +331,11 @@
     <div class="profile-booking-bar fixed inset-x-0 bottom-0 z-30 border-t border-ui-line bg-white p-3 shadow-lg lg:hidden">
       <div class="profile-booking-price"><span>Consultation</span><strong>{{ formattedFee(currentClinic) }}</strong></div>
       @if (currentClinic.isIndependent) {
-        <a [routerLink]="['/dentists', currentClinic.bookingSlug || currentClinic.marketplaceSlug, 'book']" [queryParams]="{mode:'video'}" class="mx-auto flex min-h-11 max-w-lg items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 py-3 text-sm font-bold text-white">
+        <a [routerLink]="['/dentists', currentClinic.bookingSlug || currentClinic.marketplaceSlug, 'book']" [queryParams]="{mode:'video'}" class="ui-btn ui-btn-primary">
           <i class="ph ph-video-camera" aria-hidden="true"></i> Book Video Consultation
         </a>
       } @else {
-        <a [routerLink]="['/dentists', currentClinic.bookingSlug || currentClinic.marketplaceSlug, 'book']" class="mx-auto flex min-h-11 max-w-lg items-center justify-center rounded-lg bg-blue-600 px-5 py-3 text-sm font-bold text-white">
+        <a [routerLink]="['/dentists', currentClinic.bookingSlug || currentClinic.marketplaceSlug, 'book']" class="ui-btn ui-btn-primary">
           Request appointment
         </a>
       }

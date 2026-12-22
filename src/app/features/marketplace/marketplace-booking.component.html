@@ -1,5 +1,6 @@
 @if (loading()) {
-  <div class="mx-auto min-h-[34rem] max-w-5xl animate-pulse px-4 py-10 sm:px-6">
+  <div role="status" class="mx-auto min-h-[34rem] max-w-5xl motion-safe:animate-pulse px-4 py-10 sm:px-6">
+    <span class="sr-only">Loading appointment details…</span>
     <div class="mx-auto h-5 w-36 rounded bg-gray-200"></div>
     <div class="mx-auto mt-5 h-10 w-80 max-w-full rounded bg-gray-200"></div>
     <div class="mt-10 h-96 rounded-lg border border-ui-line bg-white"></div>
@@ -17,7 +18,7 @@
     <div class="border-y border-ui-line bg-white px-5 py-12">
       <h1 class="text-2xl font-bold text-ui-ink">Dentist not found</h1>
       <p class="mx-auto mt-3 max-w-md text-sm leading-6 text-ui-ink-muted">This marketplace profile is unavailable or may have moved.</p>
-      <a routerLink="/dentists" class="mt-6 inline-flex rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-bold text-white">Browse dentists</a>
+      <a routerLink="/dentists" class="ui-btn ui-btn-primary mt-6">Browse dentists</a>
     </div>
   </section>
 } @else if (unavailable()) {
@@ -25,7 +26,7 @@
     <div class="border-y border-ui-line bg-white px-5 py-12">
       <h1 class="text-2xl font-bold text-ui-ink">Online requests are paused</h1>
       <p class="mx-auto mt-3 max-w-md text-sm leading-6 text-ui-ink-muted">This clinic is not accepting marketplace appointment requests right now.</p>
-      <a routerLink="/dentists" class="mt-6 inline-flex rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-bold text-white">Browse other dentists</a>
+      <a routerLink="/dentists" class="ui-btn ui-btn-primary mt-6">Browse other dentists</a>
     </div>
   </section>
 } @else {
@@ -112,9 +113,12 @@
         } @else {
         @if (slotNotice()) {<p role="status" class="ui-alert mt-4">{{ slotNotice() }}</p>}
         @if (selectedSlot(); as slot) {
-          <div class="selected-time mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-ui-line bg-white p-4" aria-label="Selected appointment">
-            <p class="text-sm font-semibold text-ui-ink">{{ formattedDate(slot.date) }} · {{ formatSlotDisplay(slot.time) }} IST@if (embeddedSlug) { <span class="mt-1 block text-xs font-normal text-ui-ink-muted">{{ slot.doctorName }}</span> }</p>
-            <button type="button" [disabled]="submitting()" (click)="setEditingTime(!editingTime())" [attr.aria-expanded]="editingTime()" aria-controls="booking-time-picker" class="min-h-11 rounded-lg px-3 text-sm font-semibold text-blue-700 hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">{{ editingTime() ? 'Keep this time' : 'Change time' }}</button>
+          <div class="selected-time mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-ui-line p-4" role="group" aria-label="Selected appointment">
+            <p class="text-sm font-semibold text-ui-ink">
+              {{ formattedDate(slot.date) }} · <span class="whitespace-nowrap">{{ formatSlotDisplay(slot.time) }} IST</span>
+              @if (slot.doctorName) { <span class="ui-caption mt-1 block font-normal">{{ slot.doctorName }}</span> }
+            </p>
+            <button type="button" [disabled]="submitting()" (click)="setEditingTime(!editingTime())" [attr.aria-expanded]="editingTime()" aria-controls="booking-time-picker" class="ui-btn ui-btn-secondary">{{ editingTime() ? 'Keep this time' : 'Change time' }}</button>
           </div>
         }
         <div id="booking-time-picker" [hidden]="selectedSlot() && !editingTime()" class="mt-5 rounded-2xl border border-ui-line bg-white p-5 shadow-sm sm:p-6">

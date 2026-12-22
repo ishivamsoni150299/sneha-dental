@@ -52,7 +52,7 @@
         <p class="muted">{{ nextAppointment() ? 'Next appointment: ' + nextAppointment() : 'No online times in the next 7 days' }}</p>
         <a [routerLink]="['/dentists', clinic().marketplaceSlug, 'book']" [queryParams]="bookingQuery(videoOnly() ? 'video' : 'in_person')" class="ui-btn ui-btn-secondary">Check availability</a>
       }
-      <p class="muted">Request now. The practice confirms.</p>
+      <p class="muted">The practice will confirm your request.</p>
     }
   </div>
 </article>

@@ -159,7 +159,6 @@
                 <p class="ui-body">Not accepting new patients</p>
                 <a [routerLink]="['/dentist', dentist.slug]" class="ui-btn ui-btn-secondary">View profile</a>
               } @else {
-                <p class="ui-caption">Choose an appointment</p>
                 @if (availabilityErrors()[dentist.id]) {
                   <p class="muted" role="status">Times could not be loaded. Retry on the booking page.</p>
                 } @else if (upcomingSlotsFor(dentist.id).length) {
@@ -174,7 +173,7 @@
                   <p class="muted">Choose a time on the booking page.</p>
                 }
                 <a [routerLink]="['/dentists', dentist.bookingSlug || dentist.slug, 'book']" [queryParams]="providerBookingQuery(dentist)" class="ui-btn ui-btn-secondary more-times">{{ upcomingSlotsFor(dentist.id).length && !availabilityErrors()[dentist.id] ? 'More times' : 'Check availability' }} <i class="ph ph-arrow-right" aria-hidden="true"></i></a>
-                <p class="muted">The dentist confirms your request.</p>
+                <p class="muted">The practice will confirm your request.</p>
               }
             </div>
           </article>
