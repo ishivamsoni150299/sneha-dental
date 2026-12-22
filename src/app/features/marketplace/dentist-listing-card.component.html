@@ -6,7 +6,7 @@
         @else {<span class="portrait-placeholder" aria-hidden="true">{{ initials() }}</span>}
       </a>
       <div class="doctor-info">
-        <a [routerLink]="profilePath()"><h2>{{ discoveryType() === 'dentists' ? clinic().doctorName || clinic().name : clinic().name }}</h2></a>
+        <a [routerLink]="profilePath()"><h3 class="ui-title">{{ discoveryType() === 'dentists' ? clinic().doctorName || clinic().name : clinic().name }}</h3></a>
         <p>{{ clinic().doctorQualification || 'Qualifications not listed' }}@if (clinic().marketplaceProfile?.experienceYears != null) { · {{ clinic().marketplaceProfile?.experienceYears }} years experience}</p>
         <p><i class="ph ph-map-pin" aria-hidden="true"></i> {{ clinic().marketplaceProfile?.locality }}@if (distance() !== null) { · {{ distance() }} km}</p>
       </div>
@@ -15,30 +15,6 @@
       <span class="consultation-fee"><strong>{{ consultationFee() != null ? '₹' + consultationFee() : 'Ask clinic for fee' }}</strong><span><i [class]="videoOnly() ? 'ph ph-video-camera' : 'ph ph-first-aid-kit'" aria-hidden="true"></i> {{ videoOnly() ? 'Video consultation' : 'Clinic consultation' }}</span></span>
       @if (reviewCount()) {<span><i class="ph ph-star" aria-hidden="true"></i> {{ rating().toFixed(1) }} · {{ reviewCount() }} verified {{ reviewCount() === 1 ? 'review' : 'reviews' }}</span>}
     </div>
-  </div>
-  <div class="booking-panel">
-    @if (!clinic().marketplaceProfile?.acceptingNewPatients) {
-      <p class="muted">Not accepting new patients</p>
-      <a [routerLink]="profilePath()" class="ui-btn ui-btn-secondary">View profile</a>
-    } @else {
-      @if (availabilityError()) {
-        <p class="muted">Times could not be loaded.</p>
-        <button type="button" class="ui-btn ui-btn-secondary" (click)="retryAvailability.emit()">Retry times</button>
-      } @else if (slots().length) {
-        <p class="availability-title">{{ availabilityDay() }} <span>· {{ videoOnly() ? 'Video' : 'At clinic' }} · IST</span></p>
-        <div class="slot-options" aria-label="Choose an appointment time">
-          @for (slot of slots().slice(0, 3); track slot.doctorId + slot.startsAt) {
-            <a [routerLink]="['/dentists', clinic().marketplaceSlug, 'book']" [queryParams]="bookingQuery(videoOnly() ? 'video' : 'in_person', { startsAt: slot.startsAt, doctorId: slot.doctorId })"
-              [attr.aria-label]="'Request ' + slot.doctorName + ', ' + availabilityDay() + ' at ' + slotLabel(slot) + ' IST'">{{ slotLabel(slot) }}</a>
-          }
-        </div>
-        <a [routerLink]="['/dentists', clinic().marketplaceSlug, 'book']" [queryParams]="bookingQuery(videoOnly() ? 'video' : 'in_person')" class="ui-btn ui-btn-secondary more-times">More times <i class="ph ph-arrow-right" aria-hidden="true"></i></a>
-      } @else {
-        <p class="muted">{{ nextAppointment() ? 'Next appointment: ' + nextAppointment() : 'No online times in the next 7 days' }}</p>
-        <a [routerLink]="['/dentists', clinic().marketplaceSlug, 'book']" [queryParams]="bookingQuery(videoOnly() ? 'video' : 'in_person')" class="ui-btn ui-btn-secondary">Check availability</a>
-      }
-      <p class="muted">Request now. The practice confirms.</p>
-    }
     <details class="listing-details">
       <summary>About this dentist <i class="ph ph-caret-down" aria-hidden="true"></i></summary>
       <div class="details-content">
@@ -54,5 +30,29 @@
         </div>
       </div>
     </details>
+  </div>
+  <div class="booking-panel">
+    @if (!clinic().marketplaceProfile?.acceptingNewPatients) {
+      <p class="muted">Not accepting new patients</p>
+      <a [routerLink]="profilePath()" class="ui-btn ui-btn-secondary">View profile</a>
+    } @else {
+      @if (availabilityError()) {
+        <p class="muted">Times could not be loaded.</p>
+        <button type="button" class="ui-btn ui-btn-secondary" (click)="retryAvailability.emit()">Retry times</button>
+      } @else if (slots().length) {
+        <p class="availability-title">{{ availabilityDay() }} <span>· {{ videoOnly() ? 'Video' : 'At clinic' }} · IST</span></p>
+        <div class="slot-options" role="group" [attr.aria-label]="'Appointment times for ' + (clinic().doctorName || clinic().name)">
+          @for (slot of slots().slice(0, 3); track slot.doctorId + slot.startsAt) {
+            <a [routerLink]="['/dentists', clinic().marketplaceSlug, 'book']" [queryParams]="bookingQuery(videoOnly() ? 'video' : 'in_person', { startsAt: slot.startsAt, doctorId: slot.doctorId })"
+              [attr.aria-label]="'Request ' + slot.doctorName + ', ' + availabilityDay() + ' at ' + slotLabel(slot) + ' IST'">{{ slotLabel(slot) }}</a>
+          }
+        </div>
+        <a [routerLink]="['/dentists', clinic().marketplaceSlug, 'book']" [queryParams]="bookingQuery(videoOnly() ? 'video' : 'in_person')" class="ui-btn ui-btn-secondary more-times">More times <i class="ph ph-arrow-right" aria-hidden="true"></i></a>
+      } @else {
+        <p class="muted">{{ nextAppointment() ? 'Next appointment: ' + nextAppointment() : 'No online times in the next 7 days' }}</p>
+        <a [routerLink]="['/dentists', clinic().marketplaceSlug, 'book']" [queryParams]="bookingQuery(videoOnly() ? 'video' : 'in_person')" class="ui-btn ui-btn-secondary">Check availability</a>
+      }
+      <p class="muted">Request now. The practice confirms.</p>
+    }
   </div>
 </article>

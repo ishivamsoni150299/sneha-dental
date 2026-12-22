@@ -145,6 +145,11 @@ When an unfiltered in-clinic search is empty but verified independent video
 providers exist, offer an explicit switch to video rather than a reset loop.
 Do not silently change consultation format or advertise an unsupported mode.
 
+Keep location detection beside the area selector. On narrow screens, let
+sorting and appointment times wrap rather than compressing touch targets.
+Group profile details with qualifications and fees on both clinic and dentist
+cards, leaving the booking panel for availability and appointment requests.
+
 Validation: 33 directory unit tests, lint and the production build passed.
 Local Chromium fixture checks covered 320/390/768/1440px, keyboard search and
 details, filter application, preserved doctor/time booking links, compact

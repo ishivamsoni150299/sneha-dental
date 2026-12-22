@@ -39,7 +39,7 @@
         @if (isDiscoveryHome) {Find your dentist.}
         @else { {{ pageHeading() }} }
       </h1>
-      <p class="hero-description">{{ isDiscoveryHome ? 'Compare verified dentists, see consultation fees and choose a time that works for you.' : pageLead() }}</p>
+      <p class="hero-description">{{ isDiscoveryHome ? 'Compare verified dentists, fees and appointment times.' : pageLead() }}</p>
     </div>
     <form class="directory-search" role="search" (submit)="$event.preventDefault(); findDentists()">
       <div class="consultation-switch" role="group" aria-label="Consultation format">
@@ -48,7 +48,12 @@
       </div>
       <div class="search-fields">
         <div>
-          <label for="dentist-locality" class="ui-label">Area</label>
+          <div class="area-heading">
+            <label for="dentist-locality" class="ui-label">Area</label>
+            @if (!videoOnly()) {
+              <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm nearby-action" (click)="useMyLocation()" [disabled]="locating()" aria-label="Find dentists near my location"><i class="ph ph-crosshair" aria-hidden="true"></i>{{ locating() ? 'Locating…' : 'Use my location' }}</button>
+            }
+          </div>
           <select id="dentist-locality" name="locality" class="ui-field" [ngModel]="userCoordinates() ? '__nearby' : locality()" (change)="updateLocality($event)">
             @if (userCoordinates()) { <option value="__nearby" disabled>Within 25 km</option> }
             <option value="">All Delhi NCR</option>
@@ -62,9 +67,6 @@
         </div>
         <button type="submit" class="ui-btn ui-btn-primary"><i class="ph ph-magnifying-glass" aria-hidden="true"></i> Find dentists</button>
       </div>
-      @if (!videoOnly()) {
-        <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm nearby-action" (click)="useMyLocation()" [disabled]="locating()" aria-label="Find dentists near my location"><i class="ph ph-crosshair" aria-hidden="true"></i>{{ locating() ? 'Locating…' : 'Use my location' }}</button>
-      }
       @if (locationError()) { <p role="status" class="ui-error">{{ locationError() }}</p> }
       @if (userCoordinates()) { <p role="status" class="ui-helper">Showing dentists within 25 km of you.</p> }
     </form>
@@ -73,12 +75,12 @@
 <section id="marketplace-results" class="results-section" tabindex="-1" aria-label="Dentist search results">
   <div class="ui-container">
     <div class="results-heading">
-      <div>
+      <div class="results-title">
         <h2 class="ui-title">{{ videoOnly() ? 'Video appointments' : userCoordinates() ? 'Dentists near you' : (discoveryType() === 'clinics' ? 'Clinics in ' : 'Dentists in ') + (locality() || 'Delhi NCR') }}</h2>
         <p class="ui-caption result-summary" aria-live="polite">{{ loading() ? 'Finding dentists…' : error() ? 'Listings unavailable' : resultCount() + ' verified ' + (discoveryType() === 'dentists' ? (resultCount() === 1 ? 'dentist' : 'dentists') : (resultCount() === 1 ? 'clinic' : 'clinics')) }}</p>
       </div>
       <div class="results-controls">
-        @if (hasTodaySlots() || availableTodayOnly()) { <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="availableTodayOnly.set(!availableTodayOnly()); findDentists()" [attr.aria-pressed]="availableTodayOnly()">Available today</button> }
+        @if (hasTodaySlots() || availableTodayOnly()) { <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm today-filter" (click)="availableTodayOnly.set(!availableTodayOnly()); findDentists()" [attr.aria-pressed]="availableTodayOnly()"><i class="ph" [class.ph-check]="availableTodayOnly()" [class.ph-calendar-blank]="!availableTodayOnly()" aria-hidden="true"></i> Available today</button> }
         <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="toggleMobileFilter()" [attr.aria-expanded]="isMobileFilterOpen()" aria-haspopup="dialog" aria-controls="advanced-filters"><i class="ph ph-sliders-horizontal" aria-hidden="true"></i> Filters @if (displayedFilterChips().length) {<span class="filter-count">{{ displayedFilterChips().length }}</span>}</button>
         @if (resultCount() > 0) {
           <label class="result-sort"><span class="sr-only">Sort results</span><select class="ui-field" [value]="sortBy()" (change)="updateSort($event)"><option value="recommended">Recommended</option><option value="earliest">Earliest available</option><option value="rating">Highest rated</option><option value="experience">Most experienced</option><option value="fee">Fee: low to high</option>@if (userCoordinates()) {<option value="distance">Nearest</option>}</select></label>
