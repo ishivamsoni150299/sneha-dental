@@ -7,7 +7,11 @@
       </a>
       <div class="doctor-info">
         <a [routerLink]="profilePath()"><h3 class="ui-title">{{ discoveryType() === 'dentists' ? clinic().doctorName || clinic().name : clinic().name }}</h3></a>
+        @if (clinic().marketplaceProfile?.speciality; as speciality) { <p class="speciality">{{ speciality }}</p> }
         <p>{{ clinic().doctorQualification || 'Qualifications not listed' }}@if (clinic().marketplaceProfile?.experienceYears != null) { · {{ clinic().marketplaceProfile?.experienceYears }} years experience}</p>
+        @if (videoOnly() && clinic().marketplaceProfile?.languages?.length) {
+          <p><i class="ph ph-translate" aria-hidden="true"></i> {{ clinic().marketplaceProfile?.languages?.join(', ') }}</p>
+        }
         <p><i class="ph ph-map-pin" aria-hidden="true"></i> {{ clinic().marketplaceProfile?.locality }}@if (distance() !== null) { · {{ distance() }} km}</p>
       </div>
     </div>
@@ -22,7 +26,7 @@
         <a [routerLink]="['/clinic', clinic().marketplaceSlug]" class="ui-link">{{ clinic().name }}</a>
         @if (clinic().marketplaceVerifiedAt) {<p>Verification date: {{ clinic().marketplaceVerifiedAt }}</p>}
         <p>{{ serviceLabels().join(' · ') }}</p>
-        @if (clinic().marketplaceProfile?.languages?.length) {<p>{{ clinic().marketplaceProfile?.languages?.join(', ') }}</p>}
+        @if (!videoOnly() && clinic().marketplaceProfile?.languages?.length) {<p>{{ clinic().marketplaceProfile?.languages?.join(', ') }}</p>}
         @if (!reviewCount()) {<p>No patient reviews yet.</p>}
         <div class="detail-actions">
           <a [routerLink]="profilePath()" class="ui-btn ui-btn-secondary">Full profile</a>

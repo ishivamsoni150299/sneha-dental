@@ -205,7 +205,7 @@
 
                 <div class="patient-visit-actions flex flex-wrap items-center gap-2 px-5 py-4">
                   @if (appointment.consultationMode === 'video' && (appointment.status === 'confirmed' || appointment.status === 'checked_in')) {
-                    <app-video-consultation [appointmentId]="appointment.id" [bookingRef]="appointment.bookingRef" [phone]="patientAuth.user()?.phoneNumber ?? ''" />
+                    <app-video-consultation [appointmentId]="appointment.id" [doctorName]="appointment.doctorName || appointment.clinicName" [bookingRef]="appointment.bookingRef" [phone]="patientAuth.user()?.phoneNumber ?? ''" />
                   }
                   @if (canManage(appointment) && rescheduleId() !== appointment.id && confirmCancelId() !== appointment.id) {
                     <button type="button" (click)="openReschedule(appointment)" class="ui-btn ui-btn-secondary">Change time</button>

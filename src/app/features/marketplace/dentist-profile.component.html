@@ -84,15 +84,21 @@
         <div class="mt-6 flex flex-wrap gap-3">
           @if (currentClinic.marketplaceProfile!.acceptingNewPatients) {
             @if (currentClinic.isIndependent) {
-              <a [routerLink]="['/dentists', currentClinic.bookingSlug || currentClinic.marketplaceSlug, 'book']" [queryParams]="{mode:'video'}" class="ui-btn ui-btn-primary">
+              <a [routerLink]="['/dentists', currentClinic.bookingSlug || currentClinic.marketplaceSlug, 'book']" [queryParams]="{mode:'video'}" class="profile-primary-booking ui-btn ui-btn-primary">
                 <i class="ph ph-video-camera" aria-hidden="true"></i> Book Video Consultation
               </a>
             } @else {
-              <a [routerLink]="['/dentists', currentClinic.bookingSlug || currentClinic.marketplaceSlug, 'book']" class="ui-btn ui-btn-primary">
+              <a [routerLink]="['/dentists', currentClinic.bookingSlug || currentClinic.marketplaceSlug, 'book']" class="profile-primary-booking ui-btn ui-btn-primary">
                 Request appointment
               </a>
               @if (currentClinic.marketplaceProfile!.videoConsultationEnabled) {
-                <a [routerLink]="['/dentists', currentClinic.bookingSlug || currentClinic.marketplaceSlug, 'book']" [queryParams]="{mode:'video'}" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-5 py-3 text-sm font-semibold text-blue-700"><i class="ph ph-video-camera" aria-hidden="true"></i> Video consultation {{ currentClinic.marketplaceProfile!.videoConsultationFee == null ? '' : '· ₹' + currentClinic.marketplaceProfile!.videoConsultationFee }}</a>
+                <a [routerLink]="['/dentists', currentClinic.bookingSlug || currentClinic.marketplaceSlug, 'book']" [queryParams]="{mode:'video'}" class="ui-btn ui-btn-secondary w-full sm:w-auto">
+                  <i class="ph ph-video-camera text-lg" aria-hidden="true"></i>
+                  Video consultation
+                  @if (currentClinic.marketplaceProfile!.videoConsultationFee != null) {
+                    <span class="ui-badge ui-badge-primary">₹{{ currentClinic.marketplaceProfile!.videoConsultationFee }}</span>
+                  }
+                </a>
               }
             }
           }

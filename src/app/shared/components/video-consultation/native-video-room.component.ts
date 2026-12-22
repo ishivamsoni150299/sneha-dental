@@ -17,6 +17,7 @@ export const LIVEKIT_SDK = new InjectionToken<() => Promise<typeof import('livek
 export class NativeVideoRoomComponent implements OnDestroy {
   readonly session = input.required<VideoSession>();
   readonly staff = input(false);
+  readonly doctorName = input('');
   readonly refreshSession = input<(() => Promise<VideoSession>) | null>(null);
   readonly closed = output<void>();
   readonly joined = output<void>();

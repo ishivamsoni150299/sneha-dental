@@ -5016,7 +5016,7 @@ details[open] > .ui-disclosure-summary::before { content: '−'; }
   .profile-media.profile-media-placeholder { display: flex; align-items: center; width: 100%; aspect-ratio: auto; height: auto; min-height: 2.75rem; background: transparent; }
   .profile-media-placeholder img { display: none; }
   .profile-media-placeholder > span { position: static; box-shadow: none; }
-  .marketplace-shell:has(.profile-booking-bar) section.profile-overview a[href*='/book'] { display: none; }
+  .marketplace-shell:has(.profile-booking-bar) section.profile-overview .profile-primary-booking { display: none; }
   .marketplace-shell nav[aria-label='Breadcrumb'] a { display: inline-flex; align-items: center; min-height: 44px; }
   .marketplace-shell nav[aria-label='Breadcrumb'] > div { padding-block: 0; }
 }

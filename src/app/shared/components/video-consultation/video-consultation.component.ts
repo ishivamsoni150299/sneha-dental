@@ -22,7 +22,10 @@ export const VIDEO_FRAME_FACTORY = new InjectionToken<(element: HTMLElement) => 
     <dialog #dialog appCallViewport class="video-room" aria-label="Private video consultation" (cancel)="cancelDialog($event)">
       @if (!nativeSession()) {
         <header class="flex items-center justify-between gap-2 border-b border-ui-line bg-ui-surface px-4 py-2.5 sm:px-6">
-          <h2 class="text-sm font-semibold text-ui-ink">Video consultation</h2>
+          <div class="min-w-0">
+            <h2 class="ui-title">Video consultation</h2>
+            @if (doctorName()) { <p class="ui-body">{{ doctorName() }}</p> }
+          </div>
           <div class="flex gap-2">@if (dailyReady()) { <button type="button" (click)="toggleChat(!chatOpen())" [attr.aria-expanded]="chatOpen()" class="ui-btn ui-btn-secondary"><i class="ph ph-chat-circle-text" aria-hidden="true"></i>Chat {{ unread() ? '(' + unread() + ')' : '' }}</button> }
           <button type="button" (click)="close()" aria-label="Close video consultation" class="ui-btn ui-btn-ghost ui-btn-icon"><i class="ph ph-x text-xl" aria-hidden="true"></i></button></div>
         </header>
@@ -38,7 +41,7 @@ export const VIDEO_FRAME_FACTORY = new InjectionToken<(element: HTMLElement) => 
           <div class="mt-2 flex flex-wrap justify-center gap-2"><button type="button" (click)="close()" class="ui-btn ui-btn-secondary">Close</button><button type="button" (click)="join()" class="ui-btn ui-btn-primary">Try again</button></div>
         </div>
       }
-      @if (nativeSession(); as session) { <app-native-video-room [session]="session" [staff]="staff() || dentist()" [refreshSession]="refreshSession" (joined)="trackJoined()" (closed)="close()" /> }
+      @if (nativeSession(); as session) { <app-native-video-room [session]="session" [doctorName]="doctorName()" [staff]="staff() || dentist()" [refreshSession]="refreshSession" (joined)="trackJoined()" (closed)="close()" /> }
       <div class="relative flex min-h-0 flex-1" [class.hidden]="!!error() || !!nativeSession() || loading()">
         <div #frame class="call-frame"></div>
         @if (dailyReady()) { <aside class="daily-chat" [class.chat-visible]="chatOpen()" [attr.inert]="chatOpen() ? null : ''" [attr.aria-hidden]="!chatOpen()"><app-consultation-chat [canPrescribe]="staff() || dentist()" [available]="dailyPeer()" [transport]="sendMessage" (received)="onMessage()" (dismissed)="toggleChat(false)" /></aside> }
@@ -47,14 +50,14 @@ export const VIDEO_FRAME_FACTORY = new InjectionToken<(element: HTMLElement) => 
   `,
   styles: [`
     .video-room{padding:0;border:0;border-radius:var(--ui-radius-lg);width:min(1120px,96vw);max-width:100vw;height:90dvh;max-height:100dvh;background:var(--ui-canvas);overflow:hidden;box-shadow:var(--ui-shadow-lg)}
-    .room-state{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;gap:.5rem;padding:1.5rem;text-align:center}
+    .room-state{display:flex;flex:1;min-height:0;overflow-y:auto;flex-direction:column;align-items:center;justify-content:safe center;gap:.5rem;padding:1.5rem;text-align:center;overflow-wrap:anywhere}
     .room-spinner{width:2.25rem;height:2.25rem;margin-bottom:.5rem;border-radius:50%;border:3px solid var(--ui-primary-soft);border-top-color:var(--ui-primary);animation:room-spin .9s linear infinite}
     @keyframes room-spin{to{transform:rotate(360deg)}}
     @media(prefers-reduced-motion:reduce){.room-spinner{animation-duration:2.4s}}
     .video-room::backdrop{background:rgb(17 24 39 / .72);backdrop-filter:blur(5px)}
     .video-room[open]{display:flex;flex-direction:column}
     .video-room header{flex-shrink:0}
-    .call-frame{flex:1;min-height:0}
+    .call-frame{flex:1;min-width:0;min-height:0}
     .daily-chat{display:none;position:absolute;inset:0;background:white}
     .daily-chat.chat-visible{display:block}
     @media(min-width:900px){.daily-chat{position:relative;inset:auto;width:340px;flex-shrink:0}}
@@ -63,6 +66,7 @@ export const VIDEO_FRAME_FACTORY = new InjectionToken<(element: HTMLElement) => 
 })
 export class VideoConsultationComponent implements OnDestroy {
   readonly appointmentId = input.required<string>();
+  readonly doctorName = input('');
   readonly bookingRef = input('');
   readonly phone = input('');
   readonly staff = input(false);

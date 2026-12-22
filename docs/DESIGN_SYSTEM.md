@@ -169,6 +169,14 @@ In the dentist workspace, keep Refresh beside patient search and mark the
 selected appointment filter with both colour and an underline. Show the
 weekday, date and IST time before the expandable visit details.
 
+### Video consultations
+
+Show speciality and languages on video results when supplied. A sticky
+in-clinic action must not hide the separate video option or its fee. In the
+patient's call setup, identify the booked dentist (or clinic if unassigned)
+from the appointment, not the connected participant. Keep host invitations
+reachable above the mobile test room and guest calls full-screen on phones.
+
 When no verified listings are available, make “Request help finding a dentist”
 the primary action. Keep failed loads separate from zero results, including in
 staff queues. Assistance requests allow either flexible scheduling or a complete

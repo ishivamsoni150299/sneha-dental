@@ -27,6 +27,14 @@ describe('NativeVideoRoomComponent', () => {
     const view = TestBed.createComponent(NativeVideoRoomComponent);
     view.componentRef.setInput('session', session); view.detectChanges(); return view;
   }
+  it('shows the booked provider during setup only when supplied', () => {
+    const view = fixture();
+    expect(view.nativeElement.querySelector('.consultation-identity')).toBeNull();
+    view.componentRef.setInput('doctorName', 'Dr Example');
+    view.detectChanges();
+    expect(view.nativeElement.querySelector('.prejoin').textContent).toContain('Dr Example');
+  });
+
   it('closes chat before asking to leave and lets Escape dismiss the leave confirmation', async () => {
     const view = fixture();
     await view.componentInstance.join(true);

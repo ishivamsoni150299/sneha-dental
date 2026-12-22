@@ -6,7 +6,7 @@
 <div class="call-shell" [class.in-call]="connected()" [class.chat-active]="chatOpen()">
   <header class="call-header">
     <div class="min-w-0">
-      <h2 class="call-title">Video consultation</h2>
+      <h2 class="call-title truncate">{{ connected() && doctorName() ? doctorName() : 'Video consultation' }}</h2>
       <p role="status" class="call-status" [attr.data-tone]="tone()"><span class="ui-status-dot shrink-0" aria-hidden="true"></span><span class="min-w-0 truncate">{{ status() }}</span></p>
     </div>
     @if (connected()) {
@@ -67,8 +67,14 @@
 
       @if (!connected()) {
         <section class="prejoin" aria-labelledby="prejoin-title">
+          @if (doctorName()) {
+            <div class="consultation-identity">
+              <i class="ph ph-stethoscope" aria-hidden="true"></i>
+              <div><p class="ui-caption">Your appointment with</p><p class="ui-title">{{ doctorName() }}</p></div>
+            </div>
+          }
           <h3 id="prejoin-title">Ready to join?</h3>
-          <p class="prejoin-lede">Only you can see this preview. Your {{ peer() }} sees and hears you after you join.</p>
+          <p class="prejoin-lede">Only you can see this preview. Check your devices before joining.</p>
           <ul class="device-list" aria-label="Device status">
             <li>
               <i class="ph ph-video-camera" aria-hidden="true"></i><span class="device-name">Camera</span>
@@ -91,7 +97,7 @@
           @if (devicesReady()) {
             <details class="device-settings">
               <summary><i class="ph ph-gear" aria-hidden="true"></i>Change camera or microphone</summary>
-              <div class="grid grid-cols-1 gap-3 pt-2 sm:grid-cols-2">
+              <div class="grid grid-cols-1 gap-3 pt-2">
                 <label>Camera<select aria-label="Camera" [disabled]="busy()" (change)="switchDevice('videoinput', $any($event.target).value)" class="ui-field mt-1">@for (device of cameras(); track device.deviceId) { <option [value]="device.deviceId">{{ device.label || 'Camera' }}</option> }</select></label>
                 <label>Microphone<select aria-label="Microphone" [disabled]="busy()" (change)="switchDevice('audioinput', $any($event.target).value)" class="ui-field mt-1">@for (device of microphones(); track device.deviceId) { <option [value]="device.deviceId">{{ device.label || 'Microphone' }}</option> }</select></label>
               </div>

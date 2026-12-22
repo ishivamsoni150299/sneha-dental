@@ -8,11 +8,14 @@
 .portrait-placeholder{display:grid;place-items:center;background:var(--ui-primary-soft);color:var(--ui-primary);font-size:22px;font-weight:700}
 .doctor-info h3{font-family:var(--ui-font-sans);font-size:20px;font-weight:700;line-height:1.35}
 .doctor-info a:hover h3{text-decoration:underline;text-underline-offset:4px;color:var(--ui-primary)}
-.doctor-info p{margin-top:var(--ui-space-xs);color:var(--ui-ink-muted);font-size:13px;line-height:1.5}
+.doctor-info p{margin-top:var(--ui-space-2xs);color:var(--ui-ink-muted);font-size:var(--ui-text-sm);line-height:1.5}
+.doctor-info .speciality{color:var(--ui-primary-hover);font-weight:var(--ui-weight-semibold)}
+.doctor-info p i{margin-right:var(--ui-space-2xs);color:var(--ui-primary)}
 .listing-facts{display:flex;align-items:center;flex-wrap:wrap;gap:var(--ui-space-xs) var(--ui-space-md);margin-block:var(--ui-space-md) var(--ui-space-sm);color:var(--ui-ink-muted);font-size:var(--ui-text-sm)}
 .listing-facts strong{color:var(--ui-ink);font-size:20px}
 .consultation-fee{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}
-.consultation-fee>span{display:inline-flex;align-items:center;gap:6px;font-size:12px}
+.consultation-fee>span{display:inline-flex;align-items:center;gap:6px;font-size:var(--ui-text-sm)}
+.consultation-fee .ph-video-camera{color:var(--ui-primary);font-size:1.125rem}
 .more-times{width:100%;justify-content:space-between}
 .listing-details[open] summary i{transform:rotate(180deg)}
 .listing-details{border-top:1px solid var(--ui-line)}

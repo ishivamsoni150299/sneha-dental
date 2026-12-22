@@ -135,8 +135,13 @@
                 </a>
                 <div class="doctor-info">
                   <a [routerLink]="['/dentist', dentist.slug]"><h3 class="ui-title">{{ dentist.fullName }}</h3></a>
+                  @if (dentist.speciality) { <p class="speciality">{{ dentist.speciality }}</p> }
                   <p>{{ dentist.qualification || 'Qualification not listed' }}@if (dentist.experienceYears != null) { · {{ dentist.experienceYears }} years experience}</p>
-                  <p><i class="ph ph-map-pin" aria-hidden="true"></i> {{ dentist.locality || dentist.city }}</p>
+                  @if (videoOnly() && dentist.languages.length) {
+                    <p><i class="ph ph-translate" aria-hidden="true"></i> {{ dentist.languages.join(', ') }}</p>
+                  } @else {
+                    <p><i class="ph ph-map-pin" aria-hidden="true"></i> {{ dentist.locality || dentist.city }}</p>
+                  }
                 </div>
               </div>
               <div class="listing-facts">
@@ -149,7 +154,7 @@
                 <summary>About this dentist <i class="ph ph-caret-down" aria-hidden="true"></i></summary>
                 <div class="details-content">
                   <p><i class="ph ph-seal-check" aria-hidden="true"></i> Council registration verified{{ dentist.registrationCouncil ? ' · ' + dentist.registrationCouncil : '' }}{{ dentist.verifiedAt ? ' · ' + dentist.verifiedAt.slice(0, 10) : '' }}</p>
-                  <p>{{ dentist.locationName }}@if (dentist.languages.length) { · {{ dentist.languages.join(', ') }}}</p>
+                  <p>{{ dentist.locationName }}@if (videoOnly() && dentist.languages.length) { · {{ dentist.locality || dentist.city }} } @else if (dentist.languages.length) { · {{ dentist.languages.join(', ') }}}</p>
                   <div class="detail-actions"><a [routerLink]="['/dentist', dentist.slug]" class="ui-btn ui-btn-secondary">Full profile</a></div>
                 </div>
               </details>

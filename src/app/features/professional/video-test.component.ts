@@ -12,27 +12,32 @@ import { CallViewportDirective } from '../../shared/components/video-consultatio
   template: `
     <main class="min-h-screen bg-ui-muted p-4 sm:p-6">
       <div class="mx-auto max-w-6xl">
-        @if (host) { <a routerLink="/professional/workspace" class="inline-flex min-h-11 items-center text-sm font-semibold text-blue-700">← Dentist workspace</a> }
-        <p class="mt-5 text-xs font-semibold uppercase tracking-widest text-blue-700">Video consultation</p>
-        <h1 class="mt-2 text-3xl font-semibold tracking-tight text-ui-ink">Let’s check your call.</h1>
-        <p class="mt-3 max-w-xl text-sm leading-6 text-ui-ink-muted">Open a private room, check your camera and microphone, and invite a second device. No appointment needed for this test.</p>
+        @if (host) { <a routerLink="/professional/workspace" class="ui-link inline-flex min-h-11 items-center text-sm">← Dentist workspace</a> }
+        <div class="ui-card mx-auto my-4" [class.max-w-xl]="!joined()">
+        <p class="ui-eyebrow">Video consultation</p>
+        <h1 class="ui-heading ui-heading-interface mt-2">{{ host ? 'Test your camera and microphone' : 'Join a private test call' }}</h1>
+        <p class="ui-body mt-3">{{ host ? 'Start a test call, then open the invitation on a second device. Use headphones to avoid feedback.' : 'Use the invitation from your dentist to check your camera and microphone. This is not an appointment.' }}</p>
         @if (guestLink()) {
-          <section class="mt-4 rounded-xl border border-blue-200 bg-blue-50 p-4">
-            <div class="flex flex-wrap items-center justify-between gap-3"><div><p class="text-sm font-semibold text-blue-900">Invite your second device</p><p class="mt-1 text-xs text-ui-ink-muted">Private link · expires {{ expires() }}</p></div><button (click)="copy()" class="min-h-11 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white">{{ copied() ? 'Copied' : 'Copy invitation' }}</button></div>
-            <details class="mt-2 text-xs text-ui-ink-muted"><summary class="cursor-pointer py-2">Show invitation link</summary><input aria-label="Temporary guest invitation" readonly [value]="guestLink()" class="mt-2 min-h-11 w-full rounded-lg border border-ui-line-strong p-3 text-sm" (focus)="$any($event.target).select()"></details>
+          <section class="mt-4 rounded-xl bg-ui-muted p-4">
+            <div class="flex flex-wrap items-center justify-between gap-3"><div><h2 class="ui-title">Invite your second device</h2><p class="ui-caption mt-1">Private link · expires {{ expires() }}</p></div><button (click)="copy()" class="ui-btn ui-btn-primary" aria-live="polite">{{ copied() ? 'Copied' : 'Copy invitation' }}</button></div>
+            <details class="mt-2"><summary class="ui-disclosure-summary">Show invitation link</summary><input aria-label="Temporary guest invitation" readonly [value]="guestLink()" class="ui-field" (focus)="$any($event.target).select()"></details>
           </section>
         }
-        @if (error()) { <p role="alert" class="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-800">{{ error() }}</p> }
-        <div class="my-4 flex gap-3" [class.hidden]="!!nativeSession()">
-          <button (click)="join()" [disabled]="busy() || joined()" class="min-h-12 rounded-xl bg-blue-600 px-5 font-semibold text-white disabled:opacity-50">{{ busy() ? 'Opening room…' : host ? 'Start test call' : 'Join test call' }}</button>
-          @if (joined()) { <button (click)="leave()" class="min-h-12 rounded-xl border border-ui-line-strong px-5 font-semibold">Leave call</button> }
+        @if (error()) { <p role="alert" class="ui-alert ui-alert-danger mt-4">{{ error() }}</p> }
+        <div class="mt-5" [class.hidden]="!!nativeSession()">
+          @if (joined()) { <button (click)="leave()" class="ui-btn ui-btn-danger">Leave call</button> }
+          @else { <button (click)="join()" [disabled]="busy()" class="ui-btn ui-btn-primary w-full sm:w-auto"><i class="ph ph-video-camera text-lg" aria-hidden="true"></i>{{ busy() ? 'Opening room…' : host ? 'Start test call' : 'Join test call' }}</button> }
         </div>
-        @if (nativeSession(); as session) { <section appCallViewport class="test-room fixed inset-0 z-50 flex flex-col overflow-hidden bg-white sm:relative sm:inset-auto sm:h-[80dvh] sm:min-h-[28rem] sm:rounded-2xl sm:border sm:border-ui-line"><app-native-video-room [session]="session" [staff]="host" [refreshSession]="refreshSession" (closed)="leave()" /></section> }
+        </div>
+        @if (nativeSession(); as session) { <section appCallViewport [class.host-room]="host" class="test-room fixed inset-0 z-50 flex flex-col overflow-hidden bg-white sm:relative sm:inset-auto sm:h-[80dvh] sm:min-h-[28rem] sm:rounded-2xl sm:border sm:border-ui-line"><app-native-video-room [session]="session" [staff]="host" [refreshSession]="refreshSession" (closed)="leave()" /></section> }
         <div #frame class="overflow-hidden rounded-2xl border border-ui-line bg-white" style="height: 65dvh; min-height: 360px" [class.hidden]="!!nativeSession() || (!joined() && !busy())"></div>
       </div>
     </main>
   `,
-  styles: [`@media(max-width:639px){.test-room{top:var(--call-viewport-top,0px);bottom:auto;height:var(--call-viewport-height,100dvh)}}`],
+  styles: [`@media(max-width:639px){
+    .test-room{top:var(--call-viewport-top,0px);bottom:auto;height:var(--call-viewport-height,100dvh)}
+    .test-room.host-room{position:relative;inset:auto;margin-inline:-1rem}
+  }`],
 })
 export class VideoTestComponent implements OnDestroy {
   readonly host = inject(ActivatedRoute).snapshot.data['host'] === true;
@@ -76,6 +81,7 @@ export class VideoTestComponent implements OnDestroy {
       if (generation !== this.generation) return;
       const session = validateVideoSession((this.host ? data.session : data) as VideoSession);
       if (this.host) {
+        this.copied.set(false);
         this.invitation = data.guestToken;
         this.guestLink.set(`${location.origin}/video-test#${data.guestToken}`);
         this.expires.set(new Date(data.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));

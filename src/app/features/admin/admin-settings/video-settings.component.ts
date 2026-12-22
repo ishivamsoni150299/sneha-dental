@@ -12,8 +12,13 @@ import { VideoConsultationService } from '../../../core/services/video-consultat
         @if (!providerReady()) {<p class="mt-4 rounded-xl bg-amber-50 p-4 text-sm leading-6 text-amber-900">Video calling is awaiting platform setup. Contact the platform administrator to activate it.</p>}
         <form (ngSubmit)="save()" class="mt-5 space-y-4">
           <label class="flex min-h-11 items-center gap-3 text-sm font-semibold text-ui-ink-soft"><input type="checkbox" name="videoEnabled" [(ngModel)]="enabled" [disabled]="!providerReady() && !enabled" class="size-5 rounded border-ui-line-strong text-blue-600"> Accept video consultation requests</label>
-          <div><label for="video-fee" class="block text-sm font-semibold text-ui-ink-soft">Video consultation fee (₹)</label><input id="video-fee" name="videoFee" type="number" min="0" max="100000" step="1" [(ngModel)]="fee" class="mt-2 min-h-11 w-full rounded-xl border border-ui-line-strong px-4 sm:max-w-xs" placeholder="Confirm with patient"><p class="mt-2 text-xs leading-5 text-gray-500">Uses your verified dentists’ existing appointment slots. Patients join from My appointments after you confirm; clinic staff join from the dashboard. Fees are settled directly with your clinic.</p></div>
-          <button type="submit" [disabled]="saving() || failedToLoad()" class="min-h-11 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white disabled:opacity-60">{{ saving() ? 'Saving…' : 'Save video settings' }}</button>
+          <div>
+            <label for="video-fee" class="ui-label">Video consultation fee (₹)</label>
+            <input id="video-fee" name="videoFee" type="number" min="0" max="100000" step="1" [(ngModel)]="fee" class="ui-field sm:max-w-xs" placeholder="Confirm with patient" aria-describedby="video-fee-help">
+            <p id="video-fee-help" class="ui-helper">Patients pay your clinic directly.</p>
+          </div>
+          <p class="ui-body">Video visits use your verified dentists’ existing slots. After confirmation, patients join from My appointments and staff join from the dashboard.</p>
+          <button type="submit" [disabled]="saving() || failedToLoad()" class="ui-btn ui-btn-primary w-full sm:w-auto">{{ saving() ? 'Saving…' : 'Save video settings' }}</button>
         </form>
       }
       @if (message()) {<p role="status" class="mt-4 text-sm text-blue-700">{{ message() }}</p>}

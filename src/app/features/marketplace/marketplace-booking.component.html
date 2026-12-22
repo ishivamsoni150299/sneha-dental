@@ -116,7 +116,12 @@
           <div class="selected-time mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-ui-line p-4" role="group" aria-label="Selected appointment">
             <p class="text-sm font-semibold text-ui-ink">
               {{ formattedDate(slot.date) }} · <span class="whitespace-nowrap">{{ formatSlotDisplay(slot.time) }} IST</span>
-              @if (slot.doctorName) { <span class="ui-caption mt-1 block font-normal">{{ slot.doctorName }}</span> }
+              @if (slot.doctorName) {
+                <span class="ui-body mt-1 block font-normal">
+                  <i [class]="consultationMode() === 'video' ? 'ph ph-video-camera' : 'ph ph-stethoscope'" aria-hidden="true"></i>
+                  {{ slot.doctorName }}
+                </span>
+              }
             </p>
             <button type="button" [disabled]="submitting()" (click)="setEditingTime(!editingTime())" [attr.aria-expanded]="editingTime()" aria-controls="booking-time-picker" class="ui-btn ui-btn-secondary">{{ editingTime() ? 'Keep this time' : 'Change time' }}</button>
           </div>
@@ -139,7 +144,7 @@
         @if (consultationMode() === 'video' && (!accountReady() || !patientAuth.isSignedIn())) {
           <section [hidden]="editingTime()" class="video-signin mx-auto mb-10 max-w-lg rounded-2xl border border-ui-line bg-white p-6" aria-labelledby="video-signin-heading">
             <h2 id="video-signin-heading" tabindex="-1" class="scroll-mt-20 text-xl font-semibold text-ui-ink">Sign in to continue</h2>
-            <p class="mb-4 mt-2 text-sm text-ui-ink-muted">Use your patient account to request this time. You can join the call after your dentist confirms.</p>
+            <p class="ui-body mb-4 mt-2">Use your patient account to request this time. After your dentist confirms, join the call from My appointments.</p>
             @if (patientAuth.role()) {
               <p class="ui-body mb-4">You are signed in with a work account. Switch to a patient account to book.</p>
               <button type="button" class="ui-btn ui-btn-primary" (click)="switchAccount()">Switch account</button>
