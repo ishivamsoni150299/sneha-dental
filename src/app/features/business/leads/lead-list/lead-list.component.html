@@ -21,7 +21,7 @@
             <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
           </svg>
         </summary>
-        <div class="absolute right-0 top-full z-40 mt-2 w-48 rounded-md border border-ui-line bg-white p-1.5 shadow-xl">
+        <div class="absolute right-0 top-full z-40 mt-2 w-48 rounded-md border border-ui-line bg-white p-1.5 shadow-xl [&>*]:min-h-11 [&>*]:py-3">
           <a routerLink="/business/leads/discover" class="block rounded px-3 py-2 text-xs font-semibold text-ui-ink-soft hover:bg-ui-muted">Discover clinics</a>
           <label class="block cursor-pointer rounded px-3 py-2 text-xs font-semibold text-ui-ink-soft hover:bg-ui-muted" [class.opacity-50]="importingCsv()">
             {{ importingCsv() ? 'Importing...' : 'Import CSV' }}
@@ -190,15 +190,15 @@
 
     <!-- Search and filters -->
     <div class="lead-filters grid gap-2 sm:grid-cols-[minmax(0,1fr)_10rem_10rem]">
-        <input type="search" placeholder="Search leads"
-               [ngModel]="search()" (ngModelChange)="search.set($event)" class="w-full"/>
-        <select [ngModel]="activeTab()" (ngModelChange)="activeTab.set($event)" class="bg-white text-ui-ink-muted" aria-label="Filter by stage">
+        <input type="search" placeholder="Search leads" aria-label="Search leads"
+               [ngModel]="search()" (ngModelChange)="search.set($event)" class="ui-field"/>
+        <select [ngModel]="activeTab()" (ngModelChange)="activeTab.set($event)" class="ui-field" aria-label="Filter by stage">
           <option value="all">All stages</option>
           @for (status of statuses; track status.value) {
             <option [value]="status.value">{{ status.label }}</option>
           }
         </select>
-        <select [ngModel]="sortBy()" (ngModelChange)="sortBy.set($event)" class="bg-white text-ui-ink-muted" aria-label="Sort leads">
+        <select [ngModel]="sortBy()" (ngModelChange)="sortBy.set($event)" class="ui-field" aria-label="Sort leads">
           <option value="newest">Newest first</option>
           <option value="followup">By follow-up</option>
           <option value="score">Highest priority</option>

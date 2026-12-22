@@ -308,17 +308,15 @@
               }
             </div>
             <div class="sm:col-span-2">
-              <label class="block text-xs font-semibold text-ui-ink-muted mb-1.5">Google Maps Embed URL</label>
-              <input aria-label="Google Maps Embed URL" formControlName="mapEmbedUrl" type="url" placeholder="https://www.google.com/maps/embed?…"
-                     class="w-full text-sm border border-ui-line rounded-xl px-3 py-2.5
-                            focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-200"/>
+              <label for="clinic-map-embed" class="ui-label">Google Maps Embed URL</label>
+              <input id="clinic-map-embed" formControlName="mapEmbedUrl" type="url" placeholder="https://www.google.com/maps/embed?…"
+                     class="ui-field text-base" autocapitalize="none" spellcheck="false"/>
               <p class="text-[11px] text-gray-400 mt-1">Google Maps → Share → Embed a map → copy the src URL</p>
             </div>
             <div class="sm:col-span-2">
-              <label class="block text-xs font-semibold text-ui-ink-muted mb-1.5">Google Maps Directions URL</label>
-              <input aria-label="Google Maps Directions URL" formControlName="mapDirectionsUrl" type="url" placeholder="https://maps.google.com/…"
-                     class="w-full text-sm border border-ui-line rounded-xl px-3 py-2.5
-                            focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-200"/>
+              <label for="clinic-map-directions" class="ui-label">Google Maps Directions URL</label>
+              <input id="clinic-map-directions" formControlName="mapDirectionsUrl" type="url" placeholder="https://maps.google.com/…"
+                     class="ui-field text-base" autocapitalize="none" spellcheck="false"/>
             </div>
           </div>
 

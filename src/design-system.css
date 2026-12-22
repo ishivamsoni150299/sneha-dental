@@ -5397,7 +5397,17 @@ details[open] > .ui-disclosure-summary::before { content: '−'; }
 @media (max-width: 767px) {
   .ui-container,
   .ui-container-reading {
-    width: min(100% - 1.5rem, var(--ui-content));
+    width: min(100% - var(--ui-mobile-gutter-left) - var(--ui-mobile-gutter-right), var(--ui-content));
+    margin-left: max(var(--ui-mobile-gutter-left), (100% - var(--ui-content)) / 2);
+    margin-right: auto;
+  }
+
+  :is(.ui-btn, .ui-link, .ui-disclosure-summary, .ui-nav-link, .ui-tab) {
+    touch-action: manipulation;
+  }
+
+  :is(.ui-btn, .ui-nav-link, .ui-tab, .ui-disclosure-summary, .ui-field):focus-visible {
+    scroll-margin-block: var(--ui-space-sm);
   }
 
   .ui-card {

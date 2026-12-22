@@ -644,7 +644,7 @@ body {
   .clinic-settings-shell .settings-form-card input:not([type='radio']):not([type='checkbox']):not([type='hidden']),
   .clinic-settings-shell .settings-form-card select,
   .clinic-settings-shell .settings-form-card textarea {
-    @apply rounded-xl border px-3.5 py-2.5 text-sm focus:outline-none transition-all;
+    @apply rounded-xl border px-3.5 py-2.5 text-base md:text-sm focus:outline-none transition-all;
     border-color: var(--color-line);
     background: var(--color-surface-elevated);
     color: var(--color-text);
@@ -965,8 +965,8 @@ body {
   position: relative;
   z-index: 1;
   display: inline-flex;
-  min-width: 40px;
-  min-height: 40px;
+  min-width: 44px;
+  min-height: 44px;
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;

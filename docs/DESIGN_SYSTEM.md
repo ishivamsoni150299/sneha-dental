@@ -177,6 +177,15 @@ patient's call setup, identify the booked dentist (or clinic if unassigned)
 from the appointment, not the connected participant. Keep host invitations
 reachable above the mobile test room and guest calls full-screen on phones.
 
+### Phone layout checks
+
+Check 320 × 568 and 390 × 844 with touch emulation. Keep content inside the
+shared safe-area gutters, use 44px minimum touch targets for standalone
+actions and 16px text for editable fields. Expand optional panels when
+checking their layout: the clinic colour picker uses a single column below
+380px. Verify the destination of each guarded route; a login redirect is not
+evidence of the workspace layout.
+
 When no verified listings are available, make “Request help finding a dentist”
 the primary action. Keep failed loads separate from zero results, including in
 staff queues. Assistance requests allow either flexible scheduling or a complete

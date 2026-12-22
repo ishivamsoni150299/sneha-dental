@@ -25,7 +25,7 @@ import { ClinicConfigService } from '../../../core/services/clinic-config.servic
               <span class="text-ui-ink">mydental</span><span class="text-blue-600">platform</span>
             </span>
           </a>
-          <button (click)="logout()" class="text-xs text-gray-400 transition-colors hover:text-ui-ink-muted">
+          <button (click)="logout()" class="ui-btn ui-btn-ghost ui-btn-sm shrink-0">
             Sign out
           </button>
         </div>

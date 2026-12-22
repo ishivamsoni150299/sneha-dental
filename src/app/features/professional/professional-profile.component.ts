@@ -60,13 +60,13 @@ interface ProviderProfile {
                 @if (photoPreview()) { <img [src]="photoPreview()" alt="Your dentist profile photo" class="mt-3 h-28 w-28 rounded-xl object-cover" width="112" height="112"> }
                 @else { <p class="mt-3 text-sm text-ui-ink-muted">No photo added yet.</p> }
                 <label for="dentist-photo" class="mt-3 block text-sm font-semibold">{{ profile()?.photoUrl ? 'Replace photo' : 'Add photo' }}</label>
-                <input id="dentist-photo" type="file" accept="image/jpeg,image/png" aria-describedby="dentist-photo-help" [disabled]="saving()" (change)="uploadPhoto($event)" class="mt-2 block w-full min-w-0 text-sm">
+                <input id="dentist-photo" type="file" accept="image/jpeg,image/png" aria-describedby="dentist-photo-help" [disabled]="saving()" (change)="uploadPhoto($event)" class="mt-2 block min-h-11 w-full min-w-0 text-sm file:mr-2 file:min-h-11 file:rounded-lg file:border-0 file:bg-ui-muted file:px-3 file:font-semibold file:text-ui-ink">
                 @if (profile()?.photoUrl) { <button type="button" (click)="removePhoto()" [disabled]="saving()" class="ui-btn ui-btn-ghost mt-3">Remove photo</button> }
                 <p class="mt-2 text-xs text-ui-ink-muted">Photo changes save immediately. Save other details below.</p>
                 </div>
               </details>
               <details class="mt-5 rounded-xl border border-ui-line p-4">
-                <summary class="cursor-pointer text-sm font-semibold text-blue-700">Optional profile details</summary>
+                <summary class="ui-disclosure-summary">Optional profile details</summary>
                 <div class="mt-4 grid gap-4 sm:grid-cols-2">
                   <label class="text-sm font-semibold">Experience in years<input formControlName="experienceYears" type="number" min="0" max="80" class="ui-field mt-1.5 text-base"></label>
                   <label class="text-sm font-semibold">Phone in international format<input formControlName="phoneE164" class="ui-field mt-1.5 text-base" placeholder="+919876543210"></label>

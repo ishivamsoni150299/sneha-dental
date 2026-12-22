@@ -34,7 +34,7 @@
   }
 
   @if (!loading()) {
-    <form [formGroup]="form" (ngSubmit)="onSubmit()" class="platform-panel overflow-hidden">
+    <form [formGroup]="form" (ngSubmit)="onSubmit()" class="platform-panel overflow-hidden [&_input]:min-h-11">
 
       <div class="px-6 py-5 grid grid-cols-1 sm:grid-cols-2 gap-5">
 
@@ -182,8 +182,7 @@
           ← Cancel
         </a>
         <button type="submit" [disabled]="saving()"
-                class="bg-gray-900 hover:bg-gray-800 text-white font-semibold text-sm
-                       px-6 py-2.5 rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+                class="ui-btn ui-btn-primary">
           {{ saving() ? 'Saving…' : (editId() ? 'Update Lead' : 'Add Lead') }}
         </button>
       </div>
