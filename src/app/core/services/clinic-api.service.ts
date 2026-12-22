@@ -94,6 +94,22 @@ export interface StoredClinic extends ClinicConfig {
   createdAt?: string;
 }
 
+export class ClinicRemovalError extends Error {
+  get canRefresh(): boolean {
+    return ![401, 403, 409].includes(this.status);
+  }
+
+  constructor(readonly status: number) {
+    super(status === 409
+      ? 'Linked records prevent deletion. Check for users, appointments or billing records. To take the website offline instead, disable it under Website access.'
+      : status === 404
+        ? 'This clinic no longer exists. Refresh the list to see the latest clinics.'
+        : status === 401 || status === 403
+          ? 'Sign in with a platform administrator account to delete a clinic.'
+          : 'Deletion could not be confirmed. Refresh the clinic list before trying again.');
+  }
+}
+
 @Injectable({ providedIn: 'root' })
 export class ClinicApiService {
   private readonly api = inject(AuthenticatedApiService);
@@ -163,7 +179,8 @@ export class ClinicApiService {
   }
 
   async remove(id: string): Promise<void> {
-    await this.write(`/api/admin/clinics/${encodeURIComponent(id)}`, 'DELETE');
+    const response = await this.api.fetch(`/api/admin/clinics/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    if (!response.ok) throw new ClinicRemovalError(response.status);
   }
 
   async getAllAppointments(): Promise<AppointmentDoc[]> {

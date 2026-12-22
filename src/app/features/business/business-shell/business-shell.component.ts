@@ -1,7 +1,6 @@
-import { Component, ChangeDetectionStrategy, inject, signal, HostListener, type OnInit } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, signal, HostListener } from '@angular/core';
 import { RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthFacade } from '../../../core/services/auth-facade.service';
-import { ClinicApiService } from '../../../core/services/clinic-api.service';
 import { Router } from '@angular/router';
 import { PlatformBrandComponent } from '../../../shared/components/platform-brand/platform-brand.component';
 import { ModalDirective } from '../../../shared/directives/modal.directive';
@@ -13,12 +12,10 @@ import { ModalDirective } from '../../../shared/directives/modal.directive';
   templateUrl: './business-shell.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class BusinessShellComponent implements OnInit {
+export class BusinessShellComponent {
   readonly auth        = inject(AuthFacade);
   private readonly router      = inject(Router);
-  private readonly clinicStore = inject(ClinicApiService);
 
-  clinicCount  = signal<number | null>(null);
   menuOpen     = signal(false);
   readonly primaryLinks = [
     { path: '/business/dentists/verification', label: 'Dentists', icon: 'ph-seal-check' },
@@ -36,17 +33,6 @@ export class BusinessShellComponent implements OnInit {
 
   @HostListener('document:keydown.escape')
   closeMenu(): void { this.menuOpen.set(false); }
-
-  ngOnInit(): void {
-    void this.loadClinicCount();
-  }
-
-  private async loadClinicCount(): Promise<void> {
-    try {
-      const list = await this.clinicStore.getAll();
-      this.clinicCount.set(list.length);
-    } catch { /* non-critical */ }
-  }
 
   async logout(): Promise<void> {
     await this.auth.logout();

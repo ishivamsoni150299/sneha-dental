@@ -1,42 +1,38 @@
-<div class="platform-page">
-  @if (toast()) {
-    <div
-      role="status"
-      aria-live="polite"
-      aria-atomic="true"
-      class="ui-alert fixed right-4 top-4 z-50 w-[min(24rem,calc(100vw-2rem))] shadow-ui-md"
-      [class.ui-alert-success]="toast()!.type === 'success'"
-      [class.ui-alert-danger]="toast()!.type === 'error'">
-      <span class="ui-status-dot mt-1" aria-hidden="true"></span>
-      <div class="flex min-w-0 items-start justify-between gap-3">
-        <p class="text-sm font-semibold text-ui-ink">{{ toast()!.msg }}</p>
-        <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" (click)="toast.set(null)">
-          Close
-        </button>
-      </div>
-    </div>
-  }
-
+<div class="platform-page clinic-index">
   <header class="platform-page-header clinic-index-header">
     <div>
-      <p class="ui-eyebrow">Platform operations</p>
-      <h1 class="ui-heading mt-1">Clinics</h1>
-      <p class="ui-body mt-1 text-ui-ink-muted">Find a clinic, or open Needs attention to review setup issues.</p>
+      <h1 class="ui-heading">Clinics</h1>
+      <p class="ui-body">Manage clinic websites, setup and subscriptions.</p>
     </div>
     <a routerLink="/business/clinics/new" class="ui-btn ui-btn-primary sm:self-auto">
-      <span aria-hidden="true">+</span>
+      <i class="ph ph-plus" aria-hidden="true"></i>
       Add clinic
     </a>
   </header>
+  <ng-template #feedback>
+    @if (toast(); as notice) {
+    <div class="ui-alert clinic-notice" [class.ui-alert-success]="notice.type === 'success'"
+         [class.ui-alert-danger]="notice.type === 'error'" [attr.role]="notice.type === 'error' ? 'alert' : 'status'">
+      <p class="ui-body">{{ notice.msg }}</p>
+      <button type="button" aria-label="Dismiss notification" class="ui-btn ui-btn-ghost ui-btn-icon shrink-0" (click)="toast.set(null)">
+        <i class="ph ph-x" aria-hidden="true"></i>
+      </button>
+    </div>
+    }
+  </ng-template>
+  @if (toast() && toast()?.clinicId !== expandedClinicId()) {
+    <ng-container [ngTemplateOutlet]="feedback" />
+  }
 
-  @if (!loading() && totalCount() > 0) {
-    <nav aria-label="Clinic status filters" class="clinic-status-filters flex flex-wrap gap-1 border-y border-ui-line py-2">
+  @if (!loading() && !error() && totalCount() > 0) {
+    <div class="clinic-tools">
+    <nav aria-label="Clinic status filters" class="clinic-status-filters">
       <button
         type="button"
         class="ui-tab shrink-0"
         [class.ui-tab-active]="statusFilter() === 'all'"
         [attr.aria-pressed]="statusFilter() === 'all'"
-        (click)="statusFilter.set('all')">
+        (click)="closeOperations(); statusFilter.set('all')">
         All clinics
         <span class="ui-badge">{{ totalCount() }}</span>
       </button>
@@ -45,8 +41,8 @@
         class="ui-tab shrink-0"
         [class.ui-tab-active]="statusFilter() === 'live'"
         [attr.aria-pressed]="statusFilter() === 'live'"
-        (click)="statusFilter.set('live')">
-        Live
+        (click)="closeOperations(); statusFilter.set('live')">
+        Website live
         <span class="ui-badge ui-badge-success">{{ activeCount() }}</span>
       </button>
       <button
@@ -54,7 +50,7 @@
         class="ui-tab shrink-0"
         [class.ui-tab-active]="statusFilter() === 'inactive'"
         [attr.aria-pressed]="statusFilter() === 'inactive'"
-        (click)="statusFilter.set('inactive')">
+        (click)="closeOperations(); statusFilter.set('inactive')">
         Not live
         <span class="ui-badge">{{ inactiveCount() }}</span>
       </button>
@@ -63,29 +59,31 @@
         class="ui-tab shrink-0"
         [class.ui-tab-active]="statusFilter() === 'attention'"
         [attr.aria-pressed]="statusFilter() === 'attention'"
-        (click)="statusFilter.set('attention')">
+        (click)="closeOperations(); statusFilter.set('attention')">
         Needs attention
         <span class="ui-badge ui-badge-warning">{{ attentionCount() }}</span>
       </button>
     </nav>
 
-    <div class="clinic-list-tools grid gap-3 lg:grid-cols-[minmax(0,1fr)_13rem_auto] lg:items-end">
+    <div class="clinic-list-tools">
       <div>
         <label for="clinic-search" class="ui-label">Find a clinic</label>
         <div class="relative">
-          <input
+          <i class="ph ph-magnifying-glass clinic-search-icon" aria-hidden="true"></i>
+          <input #clinicSearch
             id="clinic-search"
             type="search"
-            class="ui-field" [class.pr-20]="search()"
+            class="ui-field"
             [ngModel]="search()"
-            (ngModelChange)="search.set($event)"
-            aria-label="Find a clinic by name, doctor, city or domain" placeholder="Name or city">
+            (ngModelChange)="closeOperations(); search.set($event)"
+            aria-label="Find a clinic by name, doctor, city or domain" placeholder="Name, doctor, city or domain">
           @if (search()) {
             <button
               type="button"
-              class="ui-btn ui-btn-ghost ui-btn-sm absolute right-1.5 top-1/2 -translate-y-1/2"
-              (click)="search.set('')">
-              Clear
+              class="ui-btn ui-btn-ghost ui-btn-icon absolute right-0 top-0"
+              aria-label="Clear clinic search"
+              (click)="search.set(''); clinicSearch.focus()">
+              <i class="ph ph-x" aria-hidden="true"></i>
             </button>
           }
         </div>
@@ -97,14 +95,15 @@
           class="ui-field"
           [ngModel]="sortBy()"
           (ngModelChange)="sortBy.set($event)">
-          <option value="attention">Setup</option>
+          <option value="attention">Least complete</option>
           <option value="name">Name</option>
           <option value="subscription">Plan</option>
         </select>
       </div>
-      <p class="ui-caption pb-3 lg:text-right">
+      <p class="ui-caption" role="status">
         Showing <strong class="text-ui-ink">{{ filteredClinics().length }}</strong> of {{ totalCount() }}
       </p>
+    </div>
     </div>
   }
 
@@ -155,7 +154,7 @@
     </div>
   }
 
-  @if (!loading() && totalCount() > 0 && filteredClinics().length === 0) {
+  @if (!loading() && !error() && totalCount() > 0 && filteredClinics().length === 0) {
     <div class="ui-empty-state">
       <div class="max-w-sm">
         <p class="ui-title">No matching clinics</p>
@@ -165,15 +164,15 @@
     </div>
   }
 
-  @if (!loading() && filteredClinics().length > 0) {
-    <div class="ui-table-shell">
-      <table class="ui-table block lg:table">
+  @if (!loading() && !error() && filteredClinics().length > 0) {
+    <div class="ui-table-shell clinic-table-shell">
+      <table class="ui-table clinic-table block lg:table">
         <caption class="sr-only">Clinic workspaces and operational status</caption>
         <thead class="hidden lg:table-header-group">
           <tr>
             <th scope="col">Clinic</th>
-            <th scope="col">Status</th>
-            <th scope="col">Readiness</th>
+            <th scope="col">Website &amp; plan</th>
+            <th scope="col">Setup</th>
             <th scope="col">Contact</th>
             <th scope="col" class="text-right">Actions</th>
           </tr>
@@ -181,18 +180,20 @@
         <tbody class="block divide-y divide-ui-line lg:table-row-group lg:divide-y-0">
           @for (clinic of filteredClinics(); track clinic.id) {
             @let readiness = clinicReadiness(clinic);
-            <tr class="block lg:table-row">
+            <tr class="clinic-entry block lg:table-row" [class.is-open]="expandedClinicId() === clinic.id">
               <td class="block !border-0 !p-4 lg:table-cell lg:!border-t lg:!p-4">
                 <div class="flex items-start gap-3">
-                  <div class="grid h-10 w-10 shrink-0 place-items-center rounded-[var(--ui-radius-sm)] border border-ui-line bg-ui-muted text-sm font-bold uppercase text-ui-ink">
+                  <div aria-hidden="true" class="clinic-mark">
                     {{ clinic.name.slice(0, 1) }}
                   </div>
                   <div class="min-w-0">
-                    <p class="ui-title truncate text-sm">{{ clinic.name }}</p>
-                    <p class="ui-caption mt-0.5 truncate">{{ clinic.doctorName || 'Doctor not assigned' }}</p>
+                    <p class="ui-title">{{ clinic.name }}</p>
+                    @if ((clinic.doctorName || '').trim().toLowerCase() !== clinic.name.trim().toLowerCase()) {
+                      <p class="ui-caption mt-0.5">{{ clinic.doctorName || 'Doctor not assigned' }}</p>
+                    }
                     @if (clinic.domain || clinic.hostedDomain) {
                       <a
-                        class="ui-link mt-1 block truncate text-xs"
+                        class="ui-link mt-1 block text-xs"
                         [href]="'https://' + (clinic.domain || clinic.hostedDomain)"
                         target="_blank"
                         rel="noopener noreferrer"
@@ -202,36 +203,21 @@
                     } @else {
                       <p class="ui-caption mt-1">Domain not connected</p>
                     }
-                    <div class="mt-3 flex flex-wrap gap-2 lg:hidden">
-                      <span
-                        class="ui-badge"
-                        [class.ui-badge-success]="clinic.active && !clinic.comingSoon"
-                        [class.ui-badge-warning]="clinic.comingSoon">
-                        <span class="ui-status-dot" aria-hidden="true"></span>
-                        {{ clinic.active ? (clinic.comingSoon ? 'Coming soon' : 'Live') : 'Inactive' }}
-                      </span>
-                      <span [class]="subscriptionBadge(clinic).classes">{{ subscriptionBadge(clinic).label }}</span>
-                      <span [class]="marketplaceBadge(clinic).classes">{{ marketplaceBadge(clinic).label }}</span>
-                    </div>
-                    <p class="ui-caption mt-3 lg:hidden">
-                      {{ clinic.phone || 'Phone missing' }}<br>
-                      {{ clinic.city || 'City missing' }}
-                    </p>
+                    <p class="ui-caption mt-1">{{ marketplaceLabel(clinic) }}</p>
                   </div>
                 </div>
               </td>
 
-              <td class="hidden lg:table-cell">
-                <div class="flex flex-col items-start gap-2">
+              <td class="block lg:table-cell">
+                <div class="flex flex-wrap items-start gap-2 lg:flex-col">
                   <span
                     class="ui-badge"
                     [class.ui-badge-success]="clinic.active && !clinic.comingSoon"
-                    [class.ui-badge-warning]="clinic.comingSoon">
+                    [class.ui-badge-warning]="clinic.active && clinic.comingSoon">
                     <span class="ui-status-dot" aria-hidden="true"></span>
-                    {{ clinic.active ? (clinic.comingSoon ? 'Coming soon' : 'Live') : 'Inactive' }}
+                    {{ clinic.active ? (clinic.comingSoon ? 'Coming soon' : 'Website live') : 'Website off' }}
                   </span>
                   <span [class]="subscriptionBadge(clinic).classes">{{ subscriptionBadge(clinic).label }}</span>
-                  <span [class]="marketplaceBadge(clinic).classes">{{ marketplaceBadge(clinic).label }}</span>
                 </div>
               </td>
 
@@ -245,7 +231,7 @@
                 <div
                   class="mt-1.5 h-1.5 w-full min-w-28 overflow-hidden rounded-full bg-ui-muted"
                   role="progressbar"
-                  aria-label="Clinic setup readiness"
+                  [attr.aria-label]="'Setup for ' + clinic.name"
                   [attr.aria-valuenow]="readiness.percentage"
                   aria-valuemin="0"
                   aria-valuemax="100">
@@ -255,117 +241,98 @@
                     [style.background]="readiness.percentage === 100 ? 'var(--ui-success)' : 'var(--ui-warning)'"></div>
                 </div>
                 @if (readiness.missing.length > 0) {
-                  <p class="ui-caption mt-1.5 truncate" [title]="'Missing: ' + readiness.missing.join(', ')">
+                  <p class="ui-caption mt-1.5" [title]="'Missing: ' + readiness.missing.join(', ')">
                     Missing {{ readiness.missing[0] }} @if (readiness.missing.length > 1) { +{{ readiness.missing.length - 1 }} }
                   </p>
                 } @else {
-                  <p class="ui-caption mt-1.5 text-emerald-700">Ready for launch</p>
+                  <p class="ui-caption mt-1.5">Setup complete</p>
                 }
               </td>
 
-              <td class="hidden lg:table-cell">
+              <td class="clinic-contact block lg:table-cell">
                 <p class="text-sm font-semibold text-ui-ink-soft">{{ clinic.phone || 'Phone missing' }}</p>
-                <p class="ui-caption mt-1 truncate">{{ clinic.city || 'City missing' }}</p>
+                <p class="ui-caption mt-1">{{ clinic.city || 'City missing' }}</p>
               </td>
 
               <td class="block !border-0 !px-4 !pb-4 !pt-0 lg:table-cell lg:!border-t lg:!p-4">
                 <div class="flex justify-end gap-2">
-                  <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="edit(clinic.id)">
+                  <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" [attr.aria-label]="'Edit ' + clinic.name" (click)="edit(clinic.id)">
                     Edit
                   </button>
                   <button
                     type="button"
-                    class="ui-btn ui-btn-ghost ui-btn-sm"
+                    class="ui-btn ui-btn-secondary ui-btn-sm"
+                    [attr.aria-label]="(expandedClinicId() === clinic.id ? 'Close controls for ' : 'Manage ') + clinic.name"
                     [class.ui-tab-active]="expandedClinicId() === clinic.id"
                     [attr.aria-expanded]="expandedClinicId() === clinic.id"
-                    [attr.aria-controls]="'clinic-operations-' + clinic.id"
+                    [attr.aria-controls]="expandedClinicId() === clinic.id ? 'clinic-operations-' + clinic.id : null"
                     (click)="toggleOperations(clinic.id)">
                     {{ expandedClinicId() === clinic.id ? 'Close' : 'Manage' }}
+                    <i class="ph" [class.ph-caret-up]="expandedClinicId() === clinic.id" [class.ph-caret-down]="expandedClinicId() !== clinic.id" aria-hidden="true"></i>
                   </button>
                 </div>
               </td>
             </tr>
 
             @if (expandedClinicId() === clinic.id) {
-              <tr class="block lg:table-row">
+              <tr class="clinic-operations block lg:table-row">
                 <td colspan="5" class="block !border-t !border-ui-line !bg-ui-muted !p-0 lg:table-cell">
-                  <div [id]="'clinic-operations-' + clinic.id" class="p-4 sm:p-5">
-                    <div class="grid gap-5 md:grid-cols-2 xl:grid-cols-4 xl:gap-0">
-                      <section class="xl:pr-5">
-                        <p class="ui-label">Website availability</p>
+                  <div [id]="'clinic-operations-' + clinic.id" class="p-4 sm:p-5" role="region" [attr.aria-label]="'Manage ' + clinic.name">
+                    @if (readiness.missing.length) {
+                      <p class="ui-body mb-4"><strong>Missing setup:</strong> {{ readiness.missing.join(', ') }}.</p>
+                    }
+                    <div class="clinic-operation-grid">
+                      <section>
+                        <h2 class="ui-title">Website access</h2>
                         <div class="flex items-center justify-between gap-3 py-2">
                           <div>
-                            <p class="text-sm font-semibold text-ui-ink">{{ clinic.active ? 'Clinic enabled' : 'Clinic disabled' }}</p>
-                            <p class="ui-caption mt-0.5">Controls public access.</p>
+                            <p class="ui-body">{{ toggling() === clinic.id ? 'Updating…' : clinic.active ? 'Enabled' : 'Disabled' }}</p>
                           </div>
                           <button
                             type="button"
                             role="switch"
-                            class="relative h-6 w-11 shrink-0 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--ui-focus)]"
-                            [class.bg-emerald-600]="clinic.active"
-                            [class.bg-gray-300]="!clinic.active"
-                            [disabled]="toggling() === clinic.id"
+                            class="clinic-access-switch"
+                            [disabled]="updating()"
                             [attr.aria-checked]="clinic.active"
-                            [attr.aria-label]="clinic.active ? 'Disable clinic website' : 'Enable clinic website'"
+                            [attr.aria-label]="'Website access for ' + clinic.name"
                             (click)="toggleActive(clinic)">
-                            <span
-                              class="absolute top-1 h-4 w-4 rounded-full bg-white shadow-sm transition-[left]"
-                              [style.left]="clinic.active ? '24px' : '4px'"></span>
+                            <span aria-hidden="true"></span>
                           </button>
                         </div>
                         <button
                           type="button"
                           class="ui-btn ui-btn-secondary ui-btn-sm mt-2"
-                          [disabled]="togglingComingSoon() === clinic.id"
+                          [disabled]="updating()"
                           (click)="toggleComingSoon(clinic)">
-                          {{ clinic.comingSoon ? 'Publish website' : 'Set coming soon' }}
+                          {{ togglingComingSoon() === clinic.id ? 'Updating…' : clinic.comingSoon ? 'Turn off coming soon' : 'Set coming soon' }}
                         </button>
                       </section>
 
-                      <section class="border-t border-ui-line pt-5 md:border-l md:border-t-0 md:pl-5 md:pt-0 xl:border-l xl:px-5">
-                        <p class="ui-label">Subscription</p>
-                        <span [class]="subscriptionBadge(clinic).classes">{{ subscriptionBadge(clinic).label }}</span>
-                        @if ((clinic.subscriptionStatus ?? 'trial') !== 'active') {
-                          <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm mt-3" (click)="openBilling(clinic.id)">
-                            Create payment link
+                      <section>
+                        <h2 class="ui-title">Subscription</h2>
+                        <p class="ui-body mt-2">{{ subscriptionBadge(clinic).label }}</p>
+                        @if ((clinic.subscriptionPlan ?? 'trial') === 'trial' || clinic.subscriptionStatus !== 'active') {
+                          <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm mt-3" [disabled]="updating()" [attr.aria-expanded]="billingClinicId() === clinic.id" (click)="billingClinicId() === clinic.id ? closeBilling() : openBilling(clinic.id)">
+                            {{ billingClinicId() === clinic.id ? 'Close billing' : 'Payment options' }}
                           </button>
                         } @else {
                           <p class="ui-caption mt-3">Billing is active for this clinic.</p>
                         }
                       </section>
 
-                      <section class="border-t border-ui-line pt-5 xl:border-l xl:border-t-0 xl:px-5 xl:pt-0">
-                        <p class="ui-label">Voice receptionist</p>
-                        @if (!hasVoiceAccess(clinic)) {
-                          <p class="ui-caption">Requires an active Pro subscription.</p>
-                        } @else if (clinic.voiceAgentEnabled) {
-                          <span class="ui-badge ui-badge-success">
-                            <span class="ui-status-dot" aria-hidden="true"></span>
-                            OpenAI active
-                          </span>
-                          <p class="ui-caption mt-3">The clinic website can accept voice enquiries.</p>
-                        } @else {
-                          <p class="ui-caption">OpenAI voice is not enabled for this clinic.</p>
-                          <button
-                            type="button"
-                            class="ui-btn ui-btn-secondary ui-btn-sm mt-3"
-                            [disabled]="creatingVoiceAgent() === clinic.id"
-                            (click)="enableVoiceAgent(clinic)">
-                            {{ creatingVoiceAgent() === clinic.id ? 'Enabling...' : 'Enable OpenAI voice' }}
-                          </button>
-                        }
-                      </section>
-
-                      <section class="border-t border-ui-line pt-5 md:border-l md:border-t-0 md:pl-5 md:pt-0 xl:border-l xl:pl-5">
-                        <p class="ui-label">Workspace</p>
-                        <p class="ui-caption">Theme: {{ clinic.theme || 'Default' }}</p>
+                      <section>
+                        <h2 class="ui-title">Workspace</h2>
+                        <p class="ui-caption mt-2">Theme: {{ clinic.theme || 'Default' }}</p>
                         <p class="ui-caption mt-1">Reference: {{ clinic.bookingRefPrefix || 'Not set' }}</p>
-                        <button type="button" class="ui-btn ui-btn-danger ui-btn-sm mt-3" (click)="requestDelete(clinic.id)">
+                        <button type="button" class="ui-btn ui-btn-danger ui-btn-sm mt-3" [disabled]="updating()" (click)="requestDelete(clinic)">
                           Delete clinic
                         </button>
                       </section>
                     </div>
 
+                    @if (toast()?.clinicId === clinic.id) {
+                      <div class="mt-4"><ng-container [ngTemplateOutlet]="feedback" /></div>
+                    }
                     @if (preparedPayment()?.clinicId === clinic.id) {
                       <div class="mt-4 flex flex-wrap gap-2" role="status">
                         <a class="ui-btn ui-btn-secondary" [href]="preparedPayment()!.url" target="_blank" rel="noopener">Open payment link</a>
@@ -374,22 +341,23 @@
                     }
                     @if (billingClinicId() === clinic.id) {
                       <details class="mt-4 ui-card p-4">
-                        <summary class="cursor-pointer text-sm font-semibold">Recover or reconcile a Razorpay checkout</summary>
+                        <summary class="ui-disclosure-summary">Recover or reconcile a Razorpay checkout</summary>
                         <p class="ui-helper mt-3">Use the subscription ID from Razorpay. Only a subscription matching this clinic's recorded checkout can be reconciled.</p>
                         <label class="ui-label mt-3" [for]="'recover-' + clinic.id">Razorpay subscription ID</label>
-                        <input class="ui-field" [id]="'recover-' + clinic.id" [(ngModel)]="recoverySubscriptionId" placeholder="sub_…">
-                        <button type="button" class="ui-btn ui-btn-secondary mt-3" [disabled]="reconcilingPayment() || !recoverySubscriptionId.trim()" (click)="reconcilePayment(clinic)">{{ reconcilingPayment() ? 'Checking…' : 'Reconcile payment' }}</button>
+                        <input class="ui-field" [id]="'recover-' + clinic.id" [disabled]="updating()" [(ngModel)]="recoverySubscriptionId" placeholder="sub_…">
+                        <button type="button" class="ui-btn ui-btn-secondary mt-3" [disabled]="updating() || !recoverySubscriptionId.trim()" (click)="reconcilePayment(clinic)">{{ reconcilingPayment() ? 'Checking…' : 'Reconcile payment' }}</button>
                       </details>
                       <section class="mt-5 border-t border-ui-line pt-5">
                         <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
                           <div>
                             <p class="ui-title text-sm">Create a Razorpay payment link</p>
-                            <p class="ui-caption mt-1">Choose the plan to send to {{ clinic.name }} through WhatsApp.</p>
+                            <p class="ui-caption mt-1">Choose a monthly plan for {{ clinic.name }}. You can share the link after creating it.</p>
                           </div>
                           <div class="flex flex-wrap gap-2">
                             <button
                               type="button"
                               class="ui-tab border border-ui-line"
+                              [disabled]="updating()" [attr.aria-pressed]="billingPlan() === 'starter'"
                               [class.ui-tab-active]="billingPlan() === 'starter'"
                               (click)="billingPlan.set('starter')">
                               Basic {{ billingPlanPrice('starter') }}
@@ -397,6 +365,7 @@
                             <button
                               type="button"
                               class="ui-tab border border-ui-line"
+                              [disabled]="updating()" [attr.aria-pressed]="billingPlan() === 'pro'"
                               [class.ui-tab-active]="billingPlan() === 'pro'"
                               (click)="billingPlan.set('pro')">
                               Pro {{ billingPlanPrice('pro') }}
@@ -407,35 +376,42 @@
                           <button
                             type="button"
                             class="ui-btn ui-btn-primary"
-                            [disabled]="sendingPayment() === clinic.id"
+                            [disabled]="updating()"
                             (click)="sendPaymentLink(clinic)">
                             {{ sendingPayment() === clinic.id ? 'Creating link...' : 'Create payment link' }}
                           </button>
-                          <button type="button" class="ui-btn ui-btn-ghost" (click)="closeBilling()">Cancel</button>
+                          <button type="button" class="ui-btn ui-btn-ghost" [disabled]="updating()" (click)="closeBilling()">Cancel</button>
                         </div>
                       </section>
                     }
 
-                    @if (confirmDelete() === clinic.id) {
-                      <section class="ui-alert ui-alert-danger mt-5" role="alert">
-                        <span class="ui-status-dot mt-1" aria-hidden="true"></span>
-                        <div>
-                          <p class="text-sm font-bold text-ui-ink">Delete {{ clinic.name }}?</p>
-                          <p class="ui-body mt-1">This permanently removes the clinic workspace. This action cannot be undone.</p>
-                          <div class="mt-4 flex flex-wrap gap-2">
-                            <button
-                              type="button"
-                              class="ui-btn ui-btn-danger"
-                              [disabled]="deleting() === clinic.id"
-                              (click)="confirmRemove(clinic)">
-                              {{ deleting() === clinic.id ? 'Deleting...' : 'Delete permanently' }}
-                            </button>
-                            <button type="button" class="ui-btn ui-btn-ghost" (click)="cancelDelete()">Cancel</button>
-                          </div>
-                        </div>
-                      </section>
-                    }
                   </div>
+                  @if (confirmDelete(); as clinic) {
+                    <dialog appModal class="ui-modal max-w-md rounded-2xl [overflow-wrap:anywhere]" aria-labelledby="remove-clinic-title"
+                            aria-describedby="remove-clinic-description" (dismissed)="cancelDelete()">
+                      <div class="p-5 sm:p-6">
+                        <h2 id="remove-clinic-title" class="ui-title">Delete {{ clinic.name }}?</h2>
+                        <p id="remove-clinic-description" class="ui-body mt-2">
+                          This permanently removes the clinic workspace. It does not delete an independent dentist profile.
+                        </p>
+                        @if (deleteError(); as problem) {
+                          <p role="alert" class="ui-alert ui-alert-danger ui-body mt-4">{{ problem.message }}</p>
+                        }
+                        <div class="mt-5 flex flex-wrap justify-end gap-2">
+                          <button type="button" class="ui-btn ui-btn-secondary" [disabled]="!!deleting()" (click)="cancelDelete()">
+                            {{ deleteError() ? 'Close' : 'Cancel' }}
+                          </button>
+                          @if (!deleteError()) {
+                            <button type="button" class="ui-btn ui-btn-danger" [disabled]="!!deleting()" (click)="confirmRemove()">
+                              {{ deleting() ? 'Deleting…' : 'Delete permanently' }}
+                            </button>
+                          } @else if (deleteError()?.canRefresh) {
+                            <button type="button" class="ui-btn ui-btn-primary" (click)="closeOperations(); load()">Refresh clinics</button>
+                          }
+                        </div>
+                      </div>
+                    </dialog>
+                  }
                 </td>
               </tr>
             }

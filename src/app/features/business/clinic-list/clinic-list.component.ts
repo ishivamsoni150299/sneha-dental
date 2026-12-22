@@ -1,28 +1,28 @@
 import {
-  Component, signal, computed, ChangeDetectionStrategy, inject, OnInit,
+  Component, signal, computed, ChangeDetectionStrategy, inject, OnInit, OnDestroy,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { ClinicApiService, StoredClinic } from '../../../core/services/clinic-api.service';
-import { BillingService, BillingPlan, BillingCycle } from '../../../core/services/billing.service';
-import { clinicHasPlatformFeature, PLATFORM_PLANS } from '../../../core/config/clinic.config';
-import { AuthenticatedApiService } from '../../../core/services/authenticated-api.service';
+import { ClinicApiService, ClinicRemovalError, StoredClinic } from '../../../core/services/clinic-api.service';
+import { ModalDirective } from '../../../shared/directives/modal.directive';
+import { BillingService, BillingPlan } from '../../../core/services/billing.service';
+import { PLATFORM_PLANS } from '../../../core/config/clinic.config';
 
-interface Toast { msg: string; type: 'success' | 'error' }
+interface Toast { msg: string; type: 'success' | 'error'; clinicId?: string }
 type ClinicStatusFilter = 'all' | 'live' | 'inactive' | 'attention';
 type ClinicSort = 'attention' | 'name' | 'subscription';
 
 @Component({
   selector: 'app-clinic-list',
   standalone: true,
-  imports: [RouterLink, FormsModule],
+  imports: [RouterLink, FormsModule, ModalDirective, NgTemplateOutlet],
   templateUrl: './clinic-list.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ClinicListComponent implements OnInit {
+export class ClinicListComponent implements OnInit, OnDestroy {
   private clinicStore = inject(ClinicApiService);
   private billing     = inject(BillingService);
-  private api         = inject(AuthenticatedApiService);
   private router      = inject(Router);
 
   clinics          = signal<StoredClinic[]>([]);
@@ -30,7 +30,8 @@ export class ClinicListComponent implements OnInit {
   error            = signal<string | null>(null);
   deleting         = signal<string | null>(null);
   toggling         = signal<string | null>(null);
-  confirmDelete    = signal<string | null>(null);   // id awaiting inline confirm
+  confirmDelete    = signal<StoredClinic | null>(null);
+  deleteError      = signal<ClinicRemovalError | null>(null);
   search           = signal('');
   statusFilter     = signal<ClinicStatusFilter>('all');
   sortBy           = signal<ClinicSort>('attention');
@@ -41,14 +42,12 @@ export class ClinicListComponent implements OnInit {
   // ── Billing ───────────────────────────────────────────────────────────────
   billingClinicId  = signal<string | null>(null);   // which card is showing plan picker
   billingPlan      = signal<BillingPlan>('starter'); // selected plan in picker
-  billingCycle     = signal<BillingCycle>('monthly');
   sendingPayment   = signal<string | null>(null);    // id being processed
-
-  // ── Voice Agent ───────────────────────────────────────────────────────────
-  creatingVoiceAgent = signal<string | null>(null);  // id being processed
 
   // ── Coming Soon ───────────────────────────────────────────────────────────
   togglingComingSoon = signal<string | null>(null);
+  readonly updating = computed(() => Boolean(this.deleting() || this.toggling() || this.togglingComingSoon()
+    || this.sendingPayment() || this.reconcilingPayment()));
 
   // ── Derived ───────────────────────────────────────────────────────────────
   filteredClinics = computed(() => {
@@ -119,6 +118,7 @@ export class ClinicListComponent implements OnInit {
   }
 
   clearFilters(): void {
+    this.closeOperations();
     this.search.set('');
     this.statusFilter.set('all');
     this.sortBy.set('attention');
@@ -126,9 +126,14 @@ export class ClinicListComponent implements OnInit {
 
   toggleOperations(clinicId: string): void {
     const nextClinicId = this.expandedClinicId() === clinicId ? null : clinicId;
+    this.closeOperations();
     this.expandedClinicId.set(nextClinicId);
-    this.billingClinicId.set(null);
-    this.confirmDelete.set(null);
+  }
+
+  closeOperations(): void {
+    this.expandedClinicId.set(null);
+    this.closeBilling();
+    this.cancelDelete();
   }
 
   private subscriptionPriority(clinic: StoredClinic): number {
@@ -148,6 +153,10 @@ export class ClinicListComponent implements OnInit {
     await this.load();
   }
 
+  ngOnDestroy(): void {
+    if (this.toastTimer) clearTimeout(this.toastTimer);
+  }
+
   async load() {
     this.loading.set(true);
     this.error.set(null);
@@ -160,27 +169,34 @@ export class ClinicListComponent implements OnInit {
     }
   }
 
-  // ── Delete (inline confirm) ───────────────────────────────────────────────
-  requestDelete(id: string) {
-    this.expandedClinicId.set(id);
-    this.confirmDelete.set(id);
-    this.billingClinicId.set(null);
+  requestDelete(clinic: StoredClinic) {
+    if (this.updating()) return;
+    this.closeBilling();
+    this.toast.set(null);
+    this.deleteError.set(null);
+    this.confirmDelete.set(clinic);
   }
 
   cancelDelete() {
+    if (this.deleting()) return;
     this.confirmDelete.set(null);
+    this.deleteError.set(null);
   }
 
-  async confirmRemove(clinic: StoredClinic) {
-    this.confirmDelete.set(null);
+  async confirmRemove() {
+    const clinic = this.confirmDelete();
+    if (!clinic || this.updating() || this.deleteError()) return;
     this.deleting.set(clinic.id);
     try {
       await this.clinicStore.remove(clinic.id);
       this.clinics.update(list => list.filter(c => c.id !== clinic.id));
+      this.confirmDelete.set(null);
       this.expandedClinicId.set(null);
+      if (this.preparedPayment()?.clinicId === clinic.id) this.preparedPayment.set(null);
+      if (!this.totalCount()) this.clearFilters();
       this.showToast(`"${clinic.name}" deleted.`, 'success');
-    } catch {
-      this.showToast('Failed to delete. Please try again.', 'error');
+    } catch (error) {
+      this.deleteError.set(error instanceof ClinicRemovalError ? error : new ClinicRemovalError(0));
     } finally {
       this.deleting.set(null);
     }
@@ -188,6 +204,7 @@ export class ClinicListComponent implements OnInit {
 
   // ── Quick active toggle ───────────────────────────────────────────────────
   async toggleActive(clinic: StoredClinic) {
+    if (this.updating()) return;
     this.toggling.set(clinic.id);
     try {
       const newActive = !clinic.active;
@@ -195,9 +212,9 @@ export class ClinicListComponent implements OnInit {
       this.clinics.update(list =>
         list.map(c => c.id === clinic.id ? { ...c, active: newActive } : c)
       );
-      this.showToast(`"${clinic.name}" ${newActive ? 'activated' : 'deactivated'}.`, 'success');
+      this.showToast(`Website ${newActive ? 'enabled' : 'disabled'} for ${clinic.name}.`, 'success', clinic.id);
     } catch {
-      this.showToast('Failed to update status.', 'error');
+      this.showToast(`Could not update website access for ${clinic.name}.`, 'error', clinic.id);
     } finally {
       this.toggling.set(null);
     }
@@ -220,39 +237,31 @@ export class ClinicListComponent implements OnInit {
       return { label: `${planLabel} · Pending`, classes: 'ui-badge ui-badge-warning' };
     }
     if (status === 'expired') {
-      return { label: 'Expired', classes: 'ui-badge ui-badge-danger' };
+      return { label: `${planLabel} · Expired`, classes: 'ui-badge ui-badge-danger' };
     }
     if (status === 'cancelled') {
-      return { label: 'Cancelled', classes: 'ui-badge' };
+      return { label: `${planLabel} · Cancelled`, classes: 'ui-badge' };
     }
     return { label: 'Plan not set', classes: 'ui-badge ui-badge-warning' };
   }
 
-  marketplaceBadge(clinic: StoredClinic): { label: string; classes: string } {
-    const status = clinic.marketplaceStatus ?? 'unlisted';
-    if (status === 'verified') {
-      return { label: 'Marketplace · Verified', classes: 'ui-badge ui-badge-success' };
+  marketplaceLabel(clinic: StoredClinic): string {
+    switch (clinic.marketplaceStatus) {
+      case 'verified': return 'Marketplace verified';
+      case 'pending': return 'Marketplace pending';
+      case 'suspended': return 'Marketplace suspended';
+      default: return 'Not on marketplace';
     }
-    if (status === 'pending') {
-      return { label: 'Marketplace · Pending', classes: 'ui-badge ui-badge-warning' };
-    }
-    if (status === 'suspended') {
-      return { label: 'Marketplace · Suspended', classes: 'ui-badge ui-badge-danger' };
-    }
-    return { label: 'Marketplace · Not listed', classes: 'ui-badge' };
-  }
-
-  hasVoiceAccess(clinic: StoredClinic): boolean {
-    return clinicHasPlatformFeature(clinic, 'aiVoiceReceptionist');
   }
 
   // ── Billing ───────────────────────────────────────────────────────────────
   openBilling(clinicId: string) {
+    if (this.updating()) return;
+    this.recoverySubscriptionId = '';
     this.expandedClinicId.set(clinicId);
     this.billingClinicId.set(clinicId);
     this.confirmDelete.set(null);
     this.billingPlan.set('starter');
-    this.billingCycle.set('monthly');
   }
 
   closeBilling() {
@@ -261,9 +270,8 @@ export class ClinicListComponent implements OnInit {
   }
 
   billingPlanPrice(plan: BillingPlan): string {
-    const amount = this.billing.planAmount(plan, this.billingCycle());
-    const suffix = this.billingCycle() === 'yearly' ? '/year' : '/month';
-    return `₹${amount.toLocaleString('en-IN')}${suffix}`;
+    const amount = this.billing.planAmount(plan, 'monthly');
+    return `₹${amount.toLocaleString('en-IN')}/month`;
   }
 
   readonly preparedPayment = signal<{ clinicId: string; url: string; whatsappUrl: string } | null>(null);
@@ -271,89 +279,68 @@ export class ClinicListComponent implements OnInit {
   readonly reconcilingPayment = signal(false);
 
   async reconcilePayment(clinic: StoredClinic): Promise<void> {
-    if (this.reconcilingPayment()) return;
+    if (this.updating() || !this.recoverySubscriptionId.trim()) return;
     this.reconcilingPayment.set(true);
     try {
       const status = await this.billing.reconcileClinic(clinic.id, this.recoverySubscriptionId.trim());
-      this.showToast(`Payment status checked: ${status.status ?? 'pending'}.`, 'success');
       if (status.plan && status.status) this.clinics.update(list => list.map(c => c.id === clinic.id
         ? { ...c, subscriptionPlan: status.plan!, subscriptionStatus: status.status as StoredClinic['subscriptionStatus'] } : c));
+      if (status.status === 'active') {
+        this.closeBilling();
+        if (this.preparedPayment()?.clinicId === clinic.id) this.preparedPayment.set(null);
+      }
+      this.showToast(`Payment status for ${clinic.name}: ${status.status ?? 'pending'}.`, 'success', clinic.id);
     } catch (error) {
-      this.showToast(error instanceof Error ? error.message : 'Could not reconcile payment.', 'error');
+      this.showToast(error instanceof Error ? error.message : 'Could not reconcile payment.', 'error', clinic.id);
     } finally { this.reconcilingPayment.set(false); }
   }
 
   async sendPaymentLink(clinic: StoredClinic) {
-    if (this.sendingPayment()) return;
+    if (this.updating()) return;
+    const plan = this.billingPlan();
+    const cycle = 'monthly';
     this.sendingPayment.set(clinic.id);
     try {
       const phone = clinic.whatsappNumber || clinic.phone?.replace(/\D/g, '');
       const result = await this.billing.createSubscription(
         clinic.id,
-        this.billingPlan(),
-        this.billingCycle(),
+        plan,
+        cycle,
         clinic.name,
         phone,
       );
 
-      // Open WhatsApp with payment link — clinic owner clicks once, Razorpay does the rest
       const waUrl = this.billing.whatsappPaymentMessage(
         clinic.name,
-        this.billingPlan(),
-        this.billingCycle(),
+        plan,
+        cycle,
         result.paymentUrl,
         result.paymentMode,
       );
       this.preparedPayment.set({ clinicId: clinic.id, url: result.paymentUrl, whatsappUrl: waUrl });
-      this.showToast('Payment link ready. Open it or share it with the clinic.', 'success');
+      this.closeBilling();
+      this.showToast(`Payment link ready for ${clinic.name}.`, 'success', clinic.id);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to create payment link.';
-      this.showToast(msg, 'error');
+      this.showToast(msg, 'error', clinic.id);
     } finally {
       this.sendingPayment.set(null);
     }
   }
 
-  // ── OpenAI Voice Receptionist ────────────────────────────────────────────
-  async enableVoiceAgent(clinic: StoredClinic) {
-    this.creatingVoiceAgent.set(clinic.id);
-    try {
-      const res = await this.api.fetch('/api/openai-voice?action=enable', {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ clinicId: clinic.id }),
-      });
-      const data = await res.json() as { voice?: string; error?: string };
-      if (!res.ok) throw new Error(data.error || 'OpenAI voice could not be enabled.');
-      this.clinics.update(list =>
-        list.map(c => c.id === clinic.id ? {
-          ...c,
-          voiceAgentEnabled: true,
-          voiceProvider: 'openai',
-          voiceAgentVoiceId: data.voice ?? 'marin',
-        } : c)
-      );
-      this.showToast('OpenAI voice enabled. The receptionist is live on the clinic site.', 'success');
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Could not enable OpenAI voice.';
-      this.showToast(message, 'error');
-    } finally {
-      this.creatingVoiceAgent.set(null);
-    }
-  }
-
   // ── Coming Soon toggle ────────────────────────────────────────────────────
   async toggleComingSoon(clinic: StoredClinic) {
+    if (this.updating()) return;
     this.togglingComingSoon.set(clinic.id);
     try {
       const next = !clinic.comingSoon;
-      await this.clinicStore.update(clinic.id, { comingSoon: next } as Parameters<typeof this.clinicStore.update>[1]);
+      await this.clinicStore.update(clinic.id, { comingSoon: next });
       this.clinics.update(list =>
         list.map(c => c.id === clinic.id ? { ...c, comingSoon: next } : c)
       );
-      this.showToast(`"${clinic.name}" ${next ? 'set to Coming Soon' : 'restored to live site'}.`, 'success');
+      this.showToast(`Coming soon page ${next ? 'enabled' : 'disabled'} for ${clinic.name}.`, 'success', clinic.id);
     } catch {
-      this.showToast('Failed to update coming soon status.', 'error');
+      this.showToast(`Could not update the coming soon page for ${clinic.name}.`, 'error', clinic.id);
     } finally {
       this.togglingComingSoon.set(null);
     }
@@ -365,9 +352,12 @@ export class ClinicListComponent implements OnInit {
   }
 
   // ── Toast ─────────────────────────────────────────────────────────────────
-  private showToast(msg: string, type: Toast['type']) {
+  private showToast(msg: string, type: Toast['type'], clinicId?: string) {
     if (this.toastTimer) clearTimeout(this.toastTimer);
-    this.toast.set({ msg, type });
-    this.toastTimer = setTimeout(() => this.toast.set(null), 3500);
+    if (clinicId && this.expandedClinicId() === clinicId && !this.filteredClinics().some(c => c.id === clinicId)) {
+      this.closeOperations();
+    }
+    this.toast.set({ msg, type, clinicId });
+    if (type === 'success') this.toastTimer = setTimeout(() => this.toast.set(null), 6000);
   }
 }

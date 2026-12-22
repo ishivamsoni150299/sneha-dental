@@ -186,6 +186,16 @@ checking their layout: the clinic colour picker uses a single column below
 380px. Verify the destination of each guarded route; a login redirect is not
 evidence of the workspace layout.
 
+### Platform clinic list
+
+Show website access, marketplace status and setup completeness separately.
+The setup percentage is not a publication or compliance check. Use a table
+on desktop and a single card per clinic on phones, with all four filters
+visible. Keep billing and workspace controls inside the selected clinic.
+Confirm permanent removal in the shared modal and show any failure there.
+Linked records prevent deletion; disabling a website is a separate action,
+not a way to remove an independent dentist profile.
+
 When no verified listings are available, make “Request help finding a dentist”
 the primary action. Keep failed loads separate from zero results, including in
 staff queues. Assistance requests allow either flexible scheduling or a complete
