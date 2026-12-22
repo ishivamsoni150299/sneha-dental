@@ -165,6 +165,10 @@ time-change action a full row on narrow phones.
 On My appointments, keep date, time zone and visit type visible outside
 the details disclosure. Do not show joining instructions on cancelled visits.
 
+In the dentist workspace, keep Refresh beside patient search and mark the
+selected appointment filter with both colour and an underline. Show the
+weekday, date and IST time before the expandable visit details.
+
 When no verified listings are available, make “Request help finding a dentist”
 the primary action. Keep failed loads separate from zero results, including in
 staff queues. Assistance requests allow either flexible scheduling or a complete

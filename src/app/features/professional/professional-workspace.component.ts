@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { DatePipe } from '@angular/common';
+import { formatSlotDisplay } from '../../core/services/doctor.service';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthenticatedApiService } from '../../core/services/authenticated-api.service';
 import { AuthFacade } from '../../core/services/auth-facade.service';
@@ -16,7 +18,7 @@ interface Day { enabled: boolean; start: string; end: string; breaks: { start: s
 interface Practice { id: string; name: string; city: string; status: string; schedule: string | Record<string, unknown> }
 
 @Component({
-  selector: 'app-professional-workspace', standalone: true, imports: [FormsModule, RouterLink, VideoConsultationComponent, ProfessionalProfileComponent],
+  selector: 'app-professional-workspace', standalone: true, imports: [DatePipe, FormsModule, RouterLink, VideoConsultationComponent, ProfessionalProfileComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="professional-workspace min-h-screen bg-ui-muted pb-10">
@@ -60,12 +62,17 @@ interface Practice { id: string; name: string; city: string; status: string; sch
           <div class="professional-visit-toolbar my-5 flex flex-wrap items-center justify-between gap-3">
             <div class="professional-visit-filters flex flex-wrap gap-2" role="group" aria-label="Appointment views">
               @for (option of appointmentViews; track option.id) {
-                <button type="button" (click)="changeView(option.id)" [disabled]="busy() || loading()" [attr.aria-label]="option.label" [attr.aria-pressed]="view() === option.id" [class.ui-tab-active]="view() === option.id" class="ui-btn ui-btn-secondary">{{ option.id === 'pending' ? 'Pending' : option.label }}</button>
+                <button type="button" (click)="changeView(option.id)" [disabled]="busy() || loading()" [attr.aria-pressed]="view() === option.id" [class.ui-tab-active]="view() === option.id" class="ui-btn ui-btn-secondary">{{ option.label }}</button>
               }
             </div>
-            <button (click)="loadVisits()" [disabled]="busy() || loading()" class="ui-btn ui-btn-ghost">{{ loading() ? 'Refreshing…' : 'Refresh' }}</button>
           </div>
-          <label class="block mb-4"><span class="ui-label">Find a patient</span><input type="search" [ngModel]="search()" (ngModelChange)="search.set($event)" class="ui-field" placeholder="Name, phone or reference"></label>
+          <div class="mb-4 flex items-end gap-2">
+            <label class="min-w-0 flex-1"><span class="ui-label">Find a patient</span><input type="search" [ngModel]="search()" (ngModelChange)="search.set($event)" class="ui-field" placeholder="Name, phone or reference"></label>
+            <button type="button" (click)="loadVisits()" [disabled]="busy() || loading()" class="ui-btn ui-btn-secondary">
+              <i class="ph ph-arrow-clockwise" aria-hidden="true"></i>
+              <span class="sr-only sm:not-sr-only">{{ loading() ? 'Refreshing…' : 'Refresh' }}</span>
+            </button>
+          </div>
           @if (loading()) { <p role="status" class="py-8 text-ui-ink-muted">Loading appointments…</p> }
           @else {
             @for (visit of visibleVisits(); track visit.id) {
@@ -79,10 +86,18 @@ interface Practice { id: string; name: string; city: string; status: string; sch
                       <span class="rounded-lg bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">In-clinic</span>
                     }
                   </div>
-                  <span class="rounded-lg bg-blue-100 px-3 py-1 text-sm text-blue-700">{{ visit.status.replace('_', ' ') }}</span>
+                  <span class="ui-badge capitalize" [class.ui-badge-warning]="visit.status === 'pending'" [class.ui-badge-success]="visit.status === 'confirmed' || visit.status === 'checked_in'">{{ visit.status.replace('_', ' ') }}</span>
                 </div>
-                <p class="mt-2 font-semibold text-ui-ink">{{ visit.date }} · {{ visit.time }}</p>
-                <details class="mt-1"><summary class="ui-link flex min-h-11 cursor-pointer items-center text-sm">Visit details</summary><p class="ui-caption">{{ visit.location_name }} · {{ visit.service }} · {{ visit.booking_ref }}</p><a [href]="'tel:' + visit.phone_e164" class="ui-btn ui-btn-ghost">Call {{ visit.phone_e164 }}</a></details>
+                <div class="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 font-semibold tabular-nums text-ui-ink">
+                  <time [attr.datetime]="visit.date">{{ visit.date | date:'EEE, d MMM y' }}</time>
+                  <span>{{ formatSlotDisplay(visit.time) }} <span class="ui-caption font-normal">IST</span></span>
+                </div>
+                <details class="mt-1">
+                  <summary class="ui-disclosure-summary">Visit details</summary>
+                  <p class="ui-body">{{ visit.location_name }} · {{ visit.service }}</p>
+                  <p class="ui-caption">Booking reference <span class="font-mono text-ui-ink">{{ visit.booking_ref }}</span></p>
+                  <a [href]="'tel:' + visit.phone_e164" class="ui-btn ui-btn-ghost">Call {{ visit.phone_e164 }}</a>
+                </details>
                 @if (visit.status === 'pending') {
                   <div class="mt-3 flex flex-wrap gap-2">
                     <button (click)="updateVisit(visit, 'confirmed')" [disabled]="busy()" class="ui-btn ui-btn-primary">Confirm</button>
@@ -180,7 +195,8 @@ export class ProfessionalWorkspaceComponent implements OnInit {
   readonly verificationStatus = signal('');
   readonly view = signal('upcoming');
   readonly search = signal('');
-  readonly appointmentViews = [{ id: 'upcoming', label: 'Upcoming' }, { id: 'pending', label: 'Needs confirmation' }, { id: 'history', label: 'Past visits' }];
+  readonly formatSlotDisplay = formatSlotDisplay;
+  readonly appointmentViews = [{ id: 'upcoming', label: 'Upcoming' }, { id: 'pending', label: 'Pending' }, { id: 'history', label: 'Past visits' }];
   readonly visibleVisits = computed(() => {
     const query = this.search().trim().toLowerCase();
     return this.visits().filter(visit => !query || [visit.patient_name, visit.phone_e164, visit.booking_ref].some(value => value.toLowerCase().includes(query)))

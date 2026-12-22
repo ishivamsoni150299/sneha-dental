@@ -93,6 +93,21 @@ describe('ProfessionalWorkspaceComponent', () => {
     expect(component.error()).toBe('Appointment update failed');
   });
 
+  it('shows a readable visit date and time without expanding private details', () => {
+    const visit = { id: 'one', booking_ref: 'REF-ONE', patient_name: 'Asha', phone_e164: '+919999999999', service: 'Consultation', date: '2026-10-11', time: '14:30:00', status: 'pending', source: 'marketplace', location_name: 'Practice' };
+    const fixture = TestBed.createComponent(ProfessionalWorkspaceComponent);
+    const component = fixture.componentInstance;
+    spyOn(component, 'loadVisits').and.resolveTo();
+    spyOn(component, 'loadPractices').and.resolveTo();
+    component.tab.set('appointments');
+    component.visits.set([visit]);
+    fixture.detectChanges();
+    const card = fixture.nativeElement.querySelector('.professional-visit-card');
+    expect(card.querySelector('time').textContent).toContain('Sun, 11 Oct 2026');
+    expect(card.textContent).toMatch(/2:30\s*PM\s+IST/i);
+    expect(card.querySelector('details').open).toBeFalse();
+  });
+
   it('prioritizes pending requests and finds patients without another screen', () => {
     const component = TestBed.createComponent(ProfessionalWorkspaceComponent).componentInstance;
     const visit = { id: 'one', booking_ref: 'REF-ONE', patient_name: 'Asha', phone_e164: '+919999999999', service: 'Consultation', date: '2026-10-11', time: '10:00', status: 'confirmed', source: 'marketplace', location_name: 'Practice' };
