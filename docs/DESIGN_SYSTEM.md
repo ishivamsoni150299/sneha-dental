@@ -162,6 +162,9 @@ primary booking action in the overview and mobile bar. In checkout, show the
 selected dentist when supplied, keep the time and IST together, and give the
 time-change action a full row on narrow phones.
 
+On My appointments, keep date, time zone and visit type visible outside
+the details disclosure. Do not show joining instructions on cancelled visits.
+
 When no verified listings are available, make “Request help finding a dentist”
 the primary action. Keep failed loads separate from zero results, including in
 staff queues. Assistance requests allow either flexible scheduling or a complete

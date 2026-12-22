@@ -66,6 +66,17 @@ async function createFixture(options: { signedIn?: boolean; claim?: string } = {
 }
 
 describe('PatientAppointmentsComponent', () => {
+  it('keeps the visit type but removes joining instructions for cancelled video visits', async () => {
+    const { fixture } = await createFixture({ signedIn: true });
+    fixture.componentInstance.appointments.set([{
+      ...appointmentSummary(), consultationMode: 'video', status: 'cancelled', date: '2099-10-01',
+    }]);
+    fixture.detectChanges();
+    const card = fixture.nativeElement.querySelector('.patient-visit-card');
+    expect(card.textContent).toContain('Video consultation');
+    expect(card.textContent).not.toContain('Join here');
+  });
+
   it('keeps booking-link failures beside the form without hiding the empty appointment state', async () => {
     const { fixture, api } = await createFixture({ signedIn: true });
     const component = fixture.componentInstance;

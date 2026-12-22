@@ -90,11 +90,17 @@
                 }
 
                 <div class="px-5 py-4">
-                  <div class="patient-visit-time font-semibold text-ui-ink"><p>{{ formatDate(appointment.date) }}</p><p>{{ formatSlotDisplay(appointment.time) }} <span class="text-xs font-normal text-ui-ink-muted">IST</span></p></div>
+                  <div class="patient-visit-time font-semibold text-ui-ink">
+                    <p><i class="ph ph-calendar-blank" aria-hidden="true"></i> {{ formatDate(appointment.date) }}</p>
+                    <p><i class="ph ph-clock" aria-hidden="true"></i> {{ formatSlotDisplay(appointment.time) }} <span class="ui-caption font-normal">IST</span></p>
+                    <p class="ui-body">{{ appointment.consultationMode === 'video' ? 'Video consultation' : 'In-clinic visit' }}</p>
+                  </div>
                   @if (appointment.doctorName) {<p class="ui-body mt-1">{{ appointment.doctorName }}</p>}
-                  @if (appointment.consultationMode === 'video') {<p class="ui-caption mt-2">Join here 10 minutes before your confirmed appointment.</p>}
+                  @if (appointment.consultationMode === 'video' && appointment.status === 'confirmed' && appointment.date >= minDate) {
+                    <p class="ui-caption mt-2">Join here 10 minutes before your confirmed appointment.</p>
+                  }
                   <details class="mt-1">
-                    <summary class="ui-link flex min-h-11 cursor-pointer items-center text-sm">Visit details</summary>
+                    <summary class="ui-disclosure-summary">Visit details</summary>
                     <p class="ui-caption mb-2">Booking reference <span class="font-mono font-semibold text-ui-ink">{{ appointment.bookingRef }}</span></p>
                     <p class="ui-body">{{ appointment.service }}</p>
                     @if (appointment.consultationMode !== 'video') {<p class="ui-caption mt-2">{{ appointment.clinicAddress || 'Address available from the clinic' }}</p>}

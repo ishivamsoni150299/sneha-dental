@@ -4894,6 +4894,14 @@ html:has(.ui-mobile-sheet[open]) { overflow: hidden; }
 body:has(app-native-video-room .call-shell) .mili-launcher { display: none; }
 
 .patient-visit-card.ui-card { padding: 0; }
+.patient-visit-time {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .5rem 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+.patient-visit-time i { color: var(--ui-primary); margin-right: .25rem; }
 .professional-account summary::-webkit-details-marker { display: none; }
 .professional-workspace-tabs i { display: none; }
 .settings-section-picker { display: none; }
