@@ -21,7 +21,7 @@ import { RouterLink } from '@angular/router';
           <span class="sr-only" role="status">{{ copyMessage() }}</span>
         }
         @if (error()) { <p role="alert" class="ui-error">Your account was created. Generate a recovery code from Account recovery after signing in.</p> }
-        <button type="button" (click)="continueAfterSignup()" class="ui-btn ui-btn-primary ui-btn-block">{{ recoveryCode() ? 'I saved my code — continue' : 'Continue to my account' }}<i class="ph ph-arrow-right" aria-hidden="true"></i></button>
+        <button type="button" [disabled]="busy()" (click)="continueAfterSignup()" class="ui-btn ui-btn-primary ui-btn-block">{{ busy() ? 'Generating recovery code…' : recoveryCode() ? 'I saved my code — continue' : 'Continue' }}<i class="ph ph-arrow-right" aria-hidden="true"></i></button>
       </section>
     } @else {
     <form [formGroup]="form" (ngSubmit)="submit()" class="space-y-5">

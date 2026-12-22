@@ -12,7 +12,7 @@ The default remains `daily` for existing deployments. Daily Prebuilt remains sup
 
 ## Simple call flow
 
-1. A verified dentist publishes working hours. A patient selects an available video slot, signs in or creates a patient account on the same booking page, and submits their details. The clinic/dentist confirms the request. Independent profiles show the video time picker directly without an in-clinic mode choice.
+1. A verified dentist publishes working hours. A patient selects an available video slot and signs in or creates a patient account on the same booking page. New patients save their recovery code before continuing. The selected dentist and time stay visible as focus moves to Your details. Signing in does not submit the request; the patient submits their details and the clinic/dentist confirms the request. Independent profiles show the video time picker directly without an in-clinic mode choice.
 2. The patient opens **My appointments**. The assigned dentist or authorized clinic administrator opens the appointment in their workspace. Select the video-call button during the join window.
 3. Select **Join call**. The native room requests camera and microphone access and connects in one action. A failed camera does not prevent using an available microphone. **Camera & microphone options** contains an optional preview, device selection, microphone meter and an option to join with both devices off.
 4. The other person appears when they join. Microphone, camera, chat and leave controls stay within reach on mobile. A disabled or unavailable device can be enabled individually using its call control, without reopening the room.

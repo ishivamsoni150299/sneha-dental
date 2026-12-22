@@ -10,6 +10,7 @@ import { MarketplaceBookingComponent } from './marketplace-booking.component';
 import { PatientAuthService } from '../../core/services/patient-auth.service';
 import { AppointmentService } from '../../core/services/appointment.service';
 import { AuthFacade } from '../../core/services/auth-facade.service';
+import { PasswordLoginComponent } from '../../shared/components/password-login/password-login.component';
 
 function clinic(): MarketplaceClinic {
   return {
@@ -321,7 +322,7 @@ describe('MarketplaceBookingComponent', () => {
     fixture.componentInstance.onSlotSelected({ doctorId: provider.id, doctorName: 'Dr. Asha', date: '2026-12-01', time: '10:00:00' });
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Sign in to continue');
-    expect(fixture.nativeElement.querySelector('a[href^="/account"]')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.video-signin input[type="email"]')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('app-appointment')).toBeNull();
     expect(fixture.componentInstance.selectedSlot()?.time).toBe('10:00:00');
     expect(fixture.nativeElement.querySelector('#booking-time-picker').hidden).toBeTrue();
@@ -330,6 +331,43 @@ describe('MarketplaceBookingComponent', () => {
     expect(fixture.nativeElement.querySelector('#booking-time-picker').hidden).toBeFalse();
     expect(fixture.nativeElement.querySelector('[aria-labelledby="video-signin-heading"]').hidden).toBeTrue();
   });
+
+  for (const signup of [false, true]) {
+    it(`continues the selected video slot after inline ${signup ? 'signup and recovery' : 'sign-in'}`, async () => {
+      const provider = clinic(); provider.isIndependent = true;
+      const fixture = await createStateFixture(provider, true, 'video');
+      const slot = { doctorId: provider.id, doctorName: 'Dr. Asha', date: '2030-01-10', time: '10:00:00' };
+      fixture.componentInstance.onSlotSelected(slot);
+      fixture.detectChanges();
+      const patient = TestBed.inject(PatientAuthService);
+      const signedIn = signal(false);
+      spyOn(patient, 'isSignedIn').and.callFake(signedIn);
+      Object.assign(TestBed.inject(AuthFacade), {
+        signInWithEmail: async () => { signedIn.set(true); return 'patient'; },
+        createPatientAccount: async () => signedIn.set(true),
+        generateRecoveryCode: async () => 'sample-code',
+        role: signal('patient'),
+      });
+      if (signup) fixture.nativeElement.querySelector('.video-signin .ui-link').click();
+      fixture.detectChanges();
+      const login: PasswordLoginComponent = fixture.debugElement.query(By.directive(PasswordLoginComponent)).componentInstance;
+      login.form.patchValue({ email: 'patient@example.test', password: 'test-only', confirm: 'test-only' });
+      await login.submit();
+      fixture.detectChanges();
+      if (signup) {
+        expect(fixture.nativeElement.querySelector('[aria-label="Recovery code"]').value).toBe('sample-code');
+        expect(fixture.nativeElement.querySelector('app-appointment')).toBeNull();
+        fixture.nativeElement.querySelector('.video-signin .ui-btn-primary').click();
+        fixture.detectChanges();
+      }
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const form: AppointmentComponent = fixture.debugElement.query(By.directive(AppointmentComponent)).componentInstance;
+      expect(form.preselectedSlot).toEqual(slot);
+      expect(fixture.nativeElement.querySelector('.video-signin')).toBeNull();
+      expect(TestBed.inject(AppointmentService).bookAppointment).not.toHaveBeenCalled();
+    });
+  }
 
   it('shows a concise video receipt with one next action and no confirmation promise', async () => {
     const provider = clinic(); provider.isIndependent = true;

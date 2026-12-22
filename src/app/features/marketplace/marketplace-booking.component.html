@@ -141,15 +141,22 @@
         }
       </section>
       @if (!videoUnavailable() && selectedSlot()) {
-        @if (consultationMode() === 'video' && (!accountReady() || !patientAuth.isSignedIn())) {
+        @if (consultationMode() === 'video' && (signup() || !patientAuth.isSignedIn())) {
           <section [hidden]="editingTime()" class="video-signin mx-auto mb-10 max-w-lg rounded-2xl border border-ui-line bg-white p-6" aria-labelledby="video-signin-heading">
-            <h2 id="video-signin-heading" tabindex="-1" class="scroll-mt-20 text-xl font-semibold text-ui-ink">Sign in to continue</h2>
-            <p class="ui-body mb-4 mt-2">Use your patient account to request this time. After your dentist confirms, join the call from My appointments.</p>
-            @if (patientAuth.role()) {
+            <h2 id="video-signin-heading" tabindex="-1" class="scroll-mt-20 text-xl font-semibold text-ui-ink">{{ signup() ? 'Create your patient account' : 'Sign in to continue' }}</h2>
+            @if (patientAuth.role() && patientAuth.role() !== 'patient') {
               <p class="ui-body mb-4">You are signed in with a work account. Switch to a patient account to book.</p>
               <button type="button" class="ui-btn ui-btn-primary" (click)="switchAccount()">Switch account</button>
             } @else {
-              <a routerLink="/account" [queryParams]="accountQuery()" class="ui-btn ui-btn-primary">Sign in or create an account</a>
+              <p class="ui-body mb-4 mt-2">Next, enter your details to request this video consultation. Your time is not booked yet.</p>
+              <app-password-login #loginForm portal="patient" [signup]="signup()" (authenticated)="setSignup(false)" />
+              @if (!loginForm.accountCreated()) {
+                <div class="mt-3 text-center">
+                  <button type="button" class="ui-link min-h-11 px-2" [disabled]="loginForm.busy()" (click)="setSignup(!signup())">
+                    {{ signup() ? 'Already have an account? Sign in' : 'Create a patient account' }}
+                  </button>
+                </div>
+              }
             }
           </section>
         } @else {

@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, ElementRef, EventEmitter, Injector, Input, OnInit, Output, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { PasswordLoginComponent } from '../../shared/components/password-login/password-login.component';
 import {
   isClinicOpenAt,
   type BookingClinicContext,
@@ -20,7 +21,7 @@ import { AnalyticsService } from '../../core/services/analytics.service';
 @Component({
   selector: 'app-marketplace-booking',
   standalone: true,
-  imports: [AppointmentComponent, RouterLink, SlotPickerComponent],
+  imports: [AppointmentComponent, RouterLink, SlotPickerComponent, PasswordLoginComponent],
   templateUrl: './marketplace-booking.component.html',
   styleUrl: './marketplace-booking.component.css',
   host: { class: 'booking-checkout', '[class.embedded-checkout]': '!!embeddedSlug' },
@@ -36,19 +37,12 @@ export class MarketplaceBookingComponent implements OnInit {
   private readonly injector = inject(Injector);
   readonly formatSlotDisplay = formatSlotDisplay;
   readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
   private readonly marketplace = inject(MarketplaceService);
   private readonly doctors = inject(DoctorService);
   readonly patientAuth = inject(PatientAuthService);
   private readonly analytics = inject(AnalyticsService);
-  readonly accountReady = signal(false);
-  readonly accountQuery = computed(() => {
-    const slot = this.selectedSlot();
-    const returnUrl = this.router.serializeUrl(this.router.createUrlTree(['/dentists', this.bookingSlug(), 'book'], {
-      queryParams: { mode: this.consultationMode(), date: slot?.date, time: slot?.time, doctorId: slot?.doctorId },
-    }));
-    return { returnUrl };
-  });
+  readonly signup = signal(false);
+  private readonly login = viewChild(PasswordLoginComponent);
 
   readonly clinic = signal<MarketplaceClinic | null>(null);
   readonly context = signal<BookingClinicContext | null>(null);
@@ -57,7 +51,7 @@ export class MarketplaceBookingComponent implements OnInit {
   readonly editingTime = signal(false);
   private readonly slotPicker = viewChild(SlotPickerComponent);
   private readonly appointmentForm = viewChild(AppointmentComponent);
-  readonly submitting = computed(() => this.appointmentForm()?.submitting() ?? false);
+  readonly submitting = computed(() => !!(this.appointmentForm()?.submitting() || this.login()?.busy() || this.login()?.accountCreated()));
   readonly consultationMode = signal<'in_person' | 'video'>('in_person');
   readonly videoReady = signal(false);
   readonly videoUnavailable = signal(false);
@@ -90,7 +84,6 @@ export class MarketplaceBookingComponent implements OnInit {
     const slug = this.bookingSlug();
     try {
       const [clinic] = await Promise.all([this.marketplace.getVerifiedClinicBySlug(slug), this.patientAuth.ready]);
-      this.accountReady.set(this.patientAuth.isSignedIn());
       if (!clinic) {
         this.notFound.set(true);
         return;
@@ -222,7 +215,12 @@ export class MarketplaceBookingComponent implements OnInit {
 
   async switchAccount(): Promise<void> {
     await this.patientAuth.logout();
-    await this.router.navigate(['/account'], { queryParams: this.accountQuery() });
+    this.setSignup(false);
+  }
+
+  setSignup(signup: boolean): void {
+    this.signup.set(signup);
+    this.focusBookingStep(false);
   }
 
   onSlotSelected(slot: SelectedSlot): void {
@@ -254,6 +252,7 @@ export class MarketplaceBookingComponent implements OnInit {
     if (mode === 'in_person' && this.isIndependent()) return;
     if (mode === 'video' && (!this.videoReady() || (!this.isIndependent() && !this.clinic()?.marketplaceProfile?.videoConsultationEnabled))) return;
     if (mode !== this.consultationMode()) {
+      this.signup.set(false);
       this.selectedSlot.set(null);
       this.slotPicker()?.selectedSlotKey.set(null);
     }
