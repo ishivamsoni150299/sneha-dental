@@ -17,16 +17,34 @@ Core features use the Spring API and PostgreSQL. Patients sign in to manage appo
 
 The full marketplace release requirements and remaining live checks are maintained in [Launch readiness](docs/LAUNCH_READINESS.md).
 
+## Project map
+
+| Working on | Start here |
+| --- | --- |
+| Patient, dentist and clinic screens | [App routes](src/app/app.routes.ts), [business routes](src/app/features/business/business.routes.ts) and [feature folders](src/app/features/) |
+| Shared UI | [Design system](docs/DESIGN_SYSTEM.md), [styles](src/design-system.css) and [shared components](src/app/shared/) |
+| API and business rules | [Spring domain packages](backend/src/main/java/com/mydentalplatform/) and [backend tests](backend/src/test/java/) |
+| Database changes | [Flyway migrations](backend/src/main/resources/db/migration/) (add a numbered migration rather than editing an applied one) |
+| Builds and checks | [npm commands](package.json), [verification sequence](scripts/verify.mjs) and [CI](.github/workflows/ci.yml) |
+
+Keep local QA logs, screenshots and generated reports under `artifacts/`. Git ignores common output formats there, not new scripts or written audits. Put reusable checks in [scripts](scripts/). Docker excludes `artifacts/` and `tmp/` from the build context.
+
 ## Local Development
 
 Prerequisites: Node 22, Java 25 or newer, and PostgreSQL. Automated database tests use disposable PostgreSQL 18.3 and do not need deployment credentials.
 
-For the simplest local setup, run `docker compose up --build` and open `http://localhost:8080`. This provisions the database and serves the Angular application through Spring. For frontend development, run `docker compose up -d db`, then the commands below with the Compose database password `mydentalplatform`. Compose credentials and HTTP settings are for local development only. Docker is not required to run the automated tests.
+For the simplest local setup, run `docker compose up --build` and open `http://localhost:8080`. This provisions the database and serves the Angular application through Spring. For frontend development, run `docker compose up -d db`, then use two terminals from the repository root. Compose credentials and HTTP settings are for local development only. Docker is not required to run the automated tests.
+
+**Terminal 1: Angular**
 
 ```powershell
 npm ci
 npm start
+```
 
+**Terminal 2: Spring Boot** (use your local database password in place of `change-me`; the Compose default is `mydentalplatform`)
+
+```powershell
 $env:JAVA_HOME = 'C:\path\to\jdk-25'
 $env:JDBC_DATABASE_URL = 'jdbc:postgresql://localhost:5432/mydentalplatform'
 $env:DATABASE_USERNAME = 'mydentalplatform'

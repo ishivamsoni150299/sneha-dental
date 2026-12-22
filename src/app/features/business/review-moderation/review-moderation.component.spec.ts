@@ -29,6 +29,19 @@ function reportedReview(): AppointmentReviewReport {
 }
 
 describe('ReviewModerationComponent', () => {
+  it('distinguishes a failed queue from a successfully loaded empty queue', async () => {
+    const service = jasmine.createSpyObj<AppointmentReviewManagementService>('Reviews', ['getModerationQueue', 'getOpenReports']);
+    service.getModerationQueue.and.resolveTo([]);
+    service.getOpenReports.and.rejectWith(new Error('Could not load reports'));
+    TestBed.configureTestingModule({ imports: [ReviewModerationComponent], providers: [{ provide: AppointmentReviewManagementService, useValue: service }] });
+    const fixture = TestBed.createComponent(ReviewModerationComponent);
+    fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+    const badges = () => Array.from(fixture.nativeElement.querySelectorAll('.ui-badge') as NodeListOf<HTMLElement>, el => el.textContent?.trim());
+    expect(badges()).toEqual(['Unavailable', 'Unavailable']);
+    service.getOpenReports.and.resolveTo([]);
+    await fixture.componentInstance.load(); fixture.detectChanges();
+    expect(badges()).toEqual(['0', '0']);
+  });
   it('shows reported content and removes the review through one moderation decision', async () => {
     const service = jasmine.createSpyObj<AppointmentReviewManagementService>(
       'AppointmentReviewManagementService',

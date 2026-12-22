@@ -1,5 +1,7 @@
 import { Component, OnInit, signal, ChangeDetectionStrategy, inject } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { Location } from '@angular/common';
+import { Router, RouterLink } from '@angular/router';
+import type { BookingSubmission } from '../appointment.component';
 import { ClinicConfigService } from '../../../core/services/clinic-config.service';
 import { formatSlotDisplay } from '../../../core/services/doctor.service';
 import { AnalyticsService } from '../../../core/services/analytics.service';
@@ -12,7 +14,8 @@ import { AnalyticsService } from '../../../core/services/analytics.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ConfirmedComponent implements OnInit {
-  private route = inject(ActivatedRoute);
+  private readonly location = inject(Location);
+  private readonly router = inject(Router);
   private analytics = inject(AnalyticsService);
   readonly clinic = inject(ClinicConfigService);
 
@@ -24,20 +27,22 @@ export class ConfirmedComponent implements OnInit {
   copied = signal(false);
 
   ngOnInit() {
-    const p = this.route.snapshot.queryParamMap;
-    this.bookingRef.set(p.get('ref') ?? '');
-    this.name.set(p.get('name') ?? '');
-    this.date.set(p.get('date') ?? '');
-    this.time.set(p.get('time') ?? '');
-    this.service.set(p.get('service') ?? '');
-
-    if (this.bookingRef()) {
-      this.analytics.trackEvent('appointment_confirmed_view', {
-        booking_ref: this.bookingRef(),
-        service: this.service() || undefined,
-        date: this.date() || undefined,
-      });
+    const navigation = this.router.currentNavigation();
+    const state = navigation?.extras.state ?? this.location.getState();
+    if (!state || typeof state !== 'object' || !('submittedRequestRef' in state)
+      || typeof state.submittedRequestRef !== 'string' || !state.submittedRequestRef.trim()) return;
+    this.bookingRef.set(state.submittedRequestRef);
+    // Keep personal details out of URLs and browser history. A refresh retains just the receipt reference.
+    const details = navigation?.extras.info as BookingSubmission | undefined;
+    if (details?.ref === this.bookingRef()) {
+      this.name.set(details.name);
+      this.date.set(details.date);
+      this.time.set(details.time);
+      this.service.set(details.service);
     }
+    this.analytics.trackEvent('appointment_confirmed_view', {
+      booking_ref: this.bookingRef(), service: this.service() || undefined, date: this.date() || undefined,
+    });
   }
 
   get formattedTime(): string {

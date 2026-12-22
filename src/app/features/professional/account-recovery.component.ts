@@ -43,7 +43,10 @@ import { AuthFacade } from '../../core/services/auth-facade.service';
             @if (form.controls.confirm.touched && (form.controls.confirm.invalid || form.controls.confirm.value !== form.controls.password.value)) { <p id="recovery-confirm-error" class="ui-error">Enter the same password in both fields.</p> }
             <button [disabled]="busy()" class="ui-btn ui-btn-primary ui-btn-block">{{ busy() ? 'Resetting…' : 'Reset password' }}</button>
           </form>
-          <details><summary class="ui-btn ui-btn-ghost cursor-pointer">Lost your recovery code?</summary><p class="ui-body mt-2">If you lost your password and recovery code, or previously used an email link, contact the platform owner to verify your identity and recover your account.</p></details>
+          <details><summary class="ui-btn ui-btn-ghost cursor-pointer">Lost your recovery code?</summary>
+            <p class="ui-body mt-2">Account support can guide you through identity verification. Do not send your password or recovery code.</p>
+            <a class="ui-btn ui-btn-secondary mt-3" href="mailto:support@mydentalplatform.com">Contact account support</a>
+          </details>
         }
         @if (error()) { <p role="alert" class="ui-alert ui-alert-danger text-sm">{{ error() }}</p> }
       </section>

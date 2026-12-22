@@ -278,10 +278,20 @@ describe('DentistDirectoryComponent', () => {
 
   it('keeps promotions out of the urgent-care guidance journey', async () => {
     const { fixture, component } = await setupComponent({ initialServiceId: 'emergency-dental-care' });
+    const note = fixture.nativeElement.querySelector('[aria-labelledby="emergency-guidance-heading"]') as HTMLElement;
+    expect(note.compareDocumentPosition(fixture.nativeElement.querySelector('form[role="search"]')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(fixture.nativeElement.querySelector('.discovery-promotions')).toBeNull();
     component.promotionsPaused.set(false);
     component.rotatePromotion();
     expect(component.promotionIndex()).toBe(0);
+  });
+
+  it('makes assistance primary when the whole directory is empty, without offering a redundant reset', async () => {
+    marketplaceSpy.getVerifiedClinics.and.resolveTo({ dentists: [], totalCount: 0, limit: 50, offset: 0 });
+    marketplaceSpy.getVerifiedProviders.and.resolveTo([]);
+    const { fixture } = await setupComponent();
+    expect(fixture.nativeElement.querySelector('.care-request summary.request-primary').textContent).toContain('Request help');
+    expect(fixture.nativeElement.querySelector('.empty-actions button')).toBeNull();
   });
 
   it('cleans up highlight rotation when the directory is destroyed', async () => {

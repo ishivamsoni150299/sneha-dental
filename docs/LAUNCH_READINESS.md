@@ -2,6 +2,14 @@
 
 Scope: public dentist discovery, independent dentist accounts, clinic onboarding and subscriptions, patient booking and appointment management, video consultations with chat and prescription sharing, and platform administration.
 
+## Dentist request verification — 22 December 2026
+
+When a search returns no listings, a patient can request help without booking an appointment. The form preserves edited search suggestions, explains individual field errors and limits date preferences to today through one year ahead in India. Flexible requests send neither a date nor a time.
+
+Local Chrome checks at 375 and 1440 pixels covered keyboard opening, incomplete submission, switching from preferred to flexible scheduling and a single successful request with a mocked API. The platform inbox now reports save outcomes per request. A regression test covers overlapping saves where one fails and the other succeeds.
+
+The final `npm run verify` passed: lint, 358 Angular tests, production build, compiled assets and 198 backend tests (one skipped, no failures). This is not a deployed patient-to-admin test. Before launch, confirm a synthetic request appears in the platform inbox with the expected scheduling preference and can be marked contacted and closed.
+
 ## Release verification — 22 November 2026
 
 At `813b5bb`, [CI](https://github.com/ishivamsoni150299/sneha-dental/actions/runs/44568947377)
@@ -147,6 +155,11 @@ V22 preserves legacy notification history and consolidates delivery into `notifi
 When email is unconfigured, rows remain pending. Inspect counts by `status` and `attempts`; never treat queued as delivered. Investigate exhausted failures before manually resetting attempts. Do not blindly replay old messages: provider idempotency retention is limited. Legacy `notifications` remains audit history and is no longer a delivery queue.
 
 ## Production acceptance still required
+
+Current acceptance tracking: [4 October 2026 release ledger](RELEASE_ACCEPTANCE_2026-10-04.md).
+The HTTP release check now also checks discovery/appointments routes and the
+same-origin scripts/styles referenced by the app shell. An HTML page alone is
+not sufficient: missing assets, HTML fallbacks and empty assets fail the gate.
 
 Passing local tests is not full marketplace launch acceptance. Record evidence for each item against the actual deployment before inviting paying clients:
 

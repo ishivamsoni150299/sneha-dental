@@ -33,7 +33,13 @@ yarn-error.log
 .sass-cache/
 /connect.lock
 /coverage
+# Local QA output; keep scripts and written audits visible.
 /artifacts/ux-route-checks/
+/artifacts/**/*.log
+/artifacts/**/*.png
+/artifacts/**/*.jpg
+/artifacts/**/responsive-checks.json
+/artifacts/**/directory-route-checks.json
 /libpeerconnection.log
 testem.log
 /typings

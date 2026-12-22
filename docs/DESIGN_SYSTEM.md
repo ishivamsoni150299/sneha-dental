@@ -150,6 +150,14 @@ sorting and appointment times wrap rather than compressing touch targets.
 Group profile details with qualifications and fees on both clinic and dentist
 cards, leaving the booking panel for availability and appointment requests.
 
+When no verified listings are available, make “Request help finding a dentist”
+the primary action. Keep failed loads separate from zero results, including in
+staff queues. Assistance requests allow either flexible scheduling or a complete
+preferred date/time pair; neither is a booked appointment. Emergency pages put
+urgent guidance before search controls. Keep typed search text and coordinates
+out of saved history and shareable links. A clinic receipt is shown only after
+a successful submission, never because a URL includes a booking reference.
+
 Validation: 33 directory unit tests, lint and the production build passed.
 Local Chromium fixture checks covered 320/390/768/1440px, keyboard search and
 details, filter application, preserved doctor/time booking links, compact

@@ -99,6 +99,15 @@ class MarketplaceLaunchTest {
                 var inbox = request("GET", "/api/admin/dentist-requests", null, admin, 200);
                 assertEquals(requestId, inbox.get(0).path("id").asText());
                 assertEquals("new", inbox.get(0).path("status").asText());
+                var flexibleRequest = new java.util.HashMap<>(dentistRequest);
+                flexibleRequest.remove("preferredTime");
+                request("POST", "/api/public/dentist-requests", flexibleRequest, null, 400);
+                flexibleRequest.remove("preferredDate");
+                String flexibleId = request("POST", "/api/public/dentist-requests", flexibleRequest, null, 201).path("id").asText();
+                var flexible = request("GET", "/api/admin/dentist-requests", null, admin, 200).get(0);
+                assertEquals(flexibleId, flexible.path("id").asText());
+                assertTrue(flexible.path("preferred_date").isNull());
+                assertTrue(flexible.path("preferred_time").isNull());
                 request("PATCH", "/api/admin/dentist-requests/" + requestId, Map.of("status", "contacted"), patient, 403);
                 request("PATCH", "/api/admin/dentist-requests/" + requestId, Map.of("status", "contacted"), admin, 200);
                 request("PATCH", "/api/admin/dentist-requests/" + requestId, Map.of("status", "invented"), admin, 400);

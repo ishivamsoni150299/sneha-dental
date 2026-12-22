@@ -20,7 +20,10 @@ public class DentistRequestController {
     @ResponseStatus(HttpStatus.CREATED)
     Map<String, String> create(@Valid @RequestBody Request request) {
         var date = request.preferredDate();
-        if (date.isBefore(LocalDate.now(ZoneId.of("Asia/Kolkata"))) || date.isAfter(LocalDate.now(ZoneId.of("Asia/Kolkata")).plusYears(1)))
+        if ((date == null) != (request.preferredTime() == null))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose both a preferred date and time, or leave both blank.");
+        var today = LocalDate.now(ZoneId.of("Asia/Kolkata"));
+        if (date != null && (date.isBefore(today) || date.isAfter(today.plusYears(1))))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a preferred date within the next year.");
         UUID id = UUID.randomUUID();
         jdbc.update("""
@@ -52,8 +55,8 @@ public class DentistRequestController {
 
     record Update(@NotNull @Pattern(regexp = "new|contacted|closed") String status) {}
     record Request(@NotBlank @Size(max = 160) String location,
-        @NotBlank @Size(max = 500) String problem, @NotNull LocalDate preferredDate,
-        @NotNull LocalTime preferredTime, @NotBlank @Size(max = 160) String name,
+        @NotBlank @Size(max = 500) String problem, LocalDate preferredDate,
+        LocalTime preferredTime, @NotBlank @Size(max = 160) String name,
         @NotNull @Pattern(regexp = "\\+91[6-9][0-9]{9}") String mobile,
         @Email @Size(max = 254) String email) {}
 }

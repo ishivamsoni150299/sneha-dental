@@ -1,4 +1,14 @@
 <div class="clinic-workflow-page clinic-confirmed-page min-h-screen px-4 py-10 sm:py-16">
+  @if (!bookingRef()) {
+    <section class="ui-card mx-auto max-w-xl p-6 sm:p-8">
+      <h1 class="ui-heading">We couldn’t verify an appointment request</h1>
+      <p class="ui-body mt-3">This page has no receipt. If you already submitted a request, check your appointments or contact the clinic before starting another.</p>
+      <div class="ui-cluster mt-5">
+        <a routerLink="/appointments" class="ui-btn ui-btn-primary">View my appointments</a>
+        <a routerLink="/appointment" class="ui-btn ui-btn-secondary">Start a request</a>
+      </div>
+    </section>
+  } @else {
   <div class="clinic-confirmed-grid mx-auto grid w-full max-w-5xl gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
     <div class="w-full">
       <div class="clinic-confirmed-main clinic-result-card clinic-workflow-card ui-card p-5 sm:p-8">
@@ -13,7 +23,7 @@
           <p class="clinic-workflow-kicker mt-6 text-xs font-bold uppercase tracking-[0.14em] text-status-success">Request received</p>
           <h1 class="clinic-result-title mt-3 text-ui-ink">Request submitted</h1>
           <p class="mx-auto max-w-sm text-sm leading-relaxed text-gray-500">
-            We've received your request@if (name()) {, <strong class="text-ui-ink-soft">{{ name() }}</strong>}. Your visit is pending until the clinic confirms the time.
+            We've received your request@if (name()) {, <strong class="text-ui-ink-soft">{{ name() }}</strong>}. This receipt is not confirmation of your visit. Check your appointments for the latest status.
           </p>
         </div>
 
@@ -192,4 +202,5 @@
       </div>
     </aside>
   </div>
+  }
 </div>

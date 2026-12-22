@@ -2,6 +2,8 @@
 .github
 .angular
 .agents
+artifacts
+tmp
 dist
 node_modules
 backend/target

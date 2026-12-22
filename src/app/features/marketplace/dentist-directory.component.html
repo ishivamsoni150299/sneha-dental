@@ -39,6 +39,16 @@
         @if (isDiscoveryHome) {Find your dentist.}
         @else { {{ pageHeading() }} }
       </h1>
+      @if (showUrgentGuidance()) {
+        <aside role="note" class="ui-alert ui-alert-danger mt-3" aria-labelledby="emergency-guidance-heading">
+          <div>
+          <h2 id="emergency-guidance-heading" class="font-bold">Get urgent medical help when symptoms are severe</h2>
+          <a href="tel:112" class="ui-btn ui-btn-secondary mt-2">Call 112 (India)</a>
+          <p class="mt-1">For difficulty breathing or swallowing, rapidly spreading facial or neck swelling, uncontrolled bleeding, loss of consciousness or major facial trauma, call emergency services or go to the nearest hospital emergency department now. Do not wait for an online booking.</p>
+          <p class="mt-2">For a knocked-out adult tooth, hold it by the crown, avoid touching the root, keep it moist in milk or saline if possible, and seek urgent dental care.</p>
+          </div>
+        </aside>
+      }
       <p class="hero-description">{{ isDiscoveryHome ? 'Compare verified dentists, fees and appointment times.' : pageLead() }}</p>
     </div>
     <form class="directory-search" role="search" (submit)="$event.preventDefault(); findDentists()">
@@ -89,13 +99,6 @@
     </div>
     @if (videoOnly()) {
       <p class="ui-caption mb-2">Join from My appointments after confirmation. Some treatments need an in-clinic visit.</p>
-    }
-    @if (serviceId() === 'emergency-dental-care') {
-      <aside role="note" class="mb-5 rounded-2xl border border-red-200 bg-red-50 p-5 text-sm leading-6 text-red-950" aria-labelledby="emergency-guidance-heading">
-        <h2 id="emergency-guidance-heading" class="font-bold">Get urgent medical help when symptoms are severe</h2>
-        <p class="mt-1">Difficulty breathing or swallowing, rapidly spreading facial or neck swelling, uncontrolled bleeding, loss of consciousness, or major facial trauma can require emergency medical care. Call local emergency services or go to the nearest hospital emergency department now; do not wait for an online dental booking.</p>
-        <p class="mt-2">For a knocked-out adult tooth, hold it by the crown, avoid touching the root, keep it moist in milk or saline if possible, and seek urgent dental care.</p>
-      </aside>
     }
     <dialog #filtersDialog id="advanced-filters" class="filter-dialog" aria-labelledby="filter-heading" (close)="isMobileFilterOpen.set(false)">
       <div class="filter-header"><div><h2 id="filter-heading">Filter results</h2><p>Choose only what matters to you. Everything is optional.</p></div><button type="button" (click)="closeFilters()" class="ui-btn ui-btn-ghost ui-btn-icon" aria-label="Close filters"><i class="ph ph-x" aria-hidden="true"></i></button></div>
@@ -189,22 +192,21 @@
         @if (resultCount() === 0) {
           <div class="empty-state empty-state-helpful">
             <div class="empty-copy">
-              <span class="empty-label">{{ clinics().length + providers().length ? 'No exact matches' : 'Directory opening soon' }}</span>
-              <h2>{{ canSuggestVideo() ? 'No in-clinic dentists listed yet.' : clinics().length + providers().length ? 'Let’s widen your search.' : 'We’re verifying the first dentists.' }}</h2>
-              <p>{{ canSuggestVideo() ? 'You can explore video consultations, or ask us to help find in-clinic care. Some treatments require an in-clinic visit.' : clinics().length + providers().length ? 'Try all Delhi NCR, remove a filter, or choose another treatment.' : 'Every dentist must complete our checks before appearing here. You can still explore treatment costs while verified profiles are prepared.' }}</p>
-              <div class="empty-actions mt-5 flex flex-wrap justify-center gap-3">
+              <h2>{{ canSuggestVideo() ? 'No in-clinic dentists listed yet.' : canWidenSearch() ? 'No matches with these filters.' : 'No verified listings here yet.' }}</h2>
+              <p>{{ canSuggestVideo() ? 'Explore video appointments or request help with in-clinic care.' : canWidenSearch() ? 'Remove a filter or ask us to help find care.' : 'Tell us where you need care. Our team can contact you about a suitable dentist.' }}</p>
+              @if (canSuggestVideo() || canWidenSearch()) {
+                <div class="empty-actions mt-5 flex flex-wrap justify-center gap-3">
                 @if (canSuggestVideo()) {
                   <button type="button" class="ui-btn ui-btn-primary" (click)="chooseVideo(); findDentists()">Explore video appointments</button>
-                } @else if (clinics().length + providers().length) {
+                } @else {
                   <button type="button" (click)="clearFilters()" class="ui-btn ui-btn-primary">Reset filters</button>
                   <button type="button" (click)="changeLocation()" class="ui-btn ui-btn-secondary">Change location</button>
-                } @else {
-                  <p>You can leave a request for the care you need.</p>
                 }
-              </div>
+                </div>
+              }
             </div>
             <details class="care-request">
-              <summary>Request help finding a dentist <i class="ph ph-plus" aria-hidden="true"></i></summary>
+              <summary [class.request-primary]="!canSuggestVideo() && !canWidenSearch()">Request help finding a dentist <i class="ph ph-plus" aria-hidden="true"></i></summary>
               <div class="care-request-content"><app-request-dentist [location]="locality()" [problem]="searchTerm() || currentBreadcrumbTreatment()" /></div>
             </details>
           </div>

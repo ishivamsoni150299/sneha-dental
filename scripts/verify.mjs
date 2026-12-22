@@ -18,7 +18,7 @@ run(process.execPath, ['scripts/sync-public-env.mjs', 'development']);
 run(process.execPath, ['node_modules/@angular/cli/bin/ng.js', 'test', '--watch=false', '--browsers=ChromeHeadless']);
 run(process.execPath, ['scripts/sync-public-env.mjs', 'production']);
 run(process.execPath, ['node_modules/@angular/cli/bin/ng.js', 'build']);
-run(process.execPath, ['-e', "const fs=require('node:fs'); const p='dist/mydentalplatform/browser/'; if(fs.existsSync(p+'index.csr.html')) fs.copyFileSync(p+'index.csr.html',p+'index.html');"]);
+run(process.execPath, ['scripts/prepare-browser-index.mjs']);
 run(process.execPath, ['scripts/e2e-smoke-test.mjs']);
 run(wrapper, ['-B', 'verify'], backend);
 console.log('PASS local verification: lint, browser unit tests, production build, artifacts, backend tests and disposable PostgreSQL journeys.');

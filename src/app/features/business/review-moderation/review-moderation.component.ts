@@ -16,6 +16,7 @@ export class ReviewModerationComponent implements OnInit {
   readonly reviews = signal<ManagedAppointmentReview[]>([]);
   readonly reports = signal<AppointmentReviewReport[]>([]);
   readonly loading = signal(true);
+  readonly queueUnavailable = signal(false);
   readonly updatingId = signal<string | null>(null);
   readonly error = signal<string | null>(null);
 
@@ -25,6 +26,7 @@ export class ReviewModerationComponent implements OnInit {
 
   async load(): Promise<void> {
     this.loading.set(true);
+    this.queueUnavailable.set(false);
     this.error.set(null);
     try {
       const [reviews, reports] = await Promise.all([
@@ -34,6 +36,9 @@ export class ReviewModerationComponent implements OnInit {
       this.reviews.set(reviews);
       this.reports.set(reports);
     } catch (error) {
+      this.queueUnavailable.set(true);
+      this.reviews.set([]);
+      this.reports.set([]);
       this.error.set(error instanceof Error ? error.message : 'Review moderation could not be loaded.');
     } finally {
       this.loading.set(false);

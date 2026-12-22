@@ -16,7 +16,7 @@ import {
 import { AnalyticsService } from '../../core/services/analytics.service';
 import { RequestDentistComponent } from './request-dentist.component';
 import { appointmentDayLabel, formatDateInTimeZone } from '../../core/utils/date-input';
-import { DirectoryStateService } from './directory-state.service';
+import { DirectoryStateService, type DirectoryPreferences } from './directory-state.service';
 
 export interface ActiveFilterChip {
   id: string;
@@ -82,12 +82,28 @@ export class DentistDirectoryComponent implements OnInit {
 
   constructor() {
     if (!this.isBrowser) return;
-    inject(DestroyRef).onDestroy(() => this.directoryState.save(this.preferenceKey, {
+    const preferences = (): DirectoryPreferences => ({
       search: this.searchTerm(), locality: this.locality(), treatment: this.serviceId(), video: this.videoOnly(),
       type: this.discoveryType(), today: this.availableTodayOnly(), fee: this.maxFee(), experience: this.minExperience(),
       gender: this.gender(), rating: this.minRating(), language: this.language(),
       sort: this.sortBy() === 'distance' ? 'recommended' : this.sortBy(),
-    }));
+    });
+    const destroy = inject(DestroyRef);
+    destroy.onDestroy(() => this.directoryState.save(this.preferenceKey, preferences()));
+    const rememberForReload = () => {
+      const values = preferences();
+      // Retain only the last directory's controlled filters for a reload in this tab.
+      const safe = { ...values, search: '', locality: this.locationChoices.includes(values.locality)
+        || values.locality === this.route.snapshot.data['initialLocation'] ? values.locality : '',
+        treatment: this.services.some(service => service.id === values.treatment) ? values.treatment : '' };
+      try {
+        if (!window.location.search) window.sessionStorage.setItem('directory-reload', JSON.stringify({ path: window.location.pathname, filters: safe }));
+        else window.sessionStorage.removeItem('directory-reload');
+      }
+      catch (error) { console.warn('[Marketplace] Search preferences could not be kept for refresh.', error); }
+    };
+    window.addEventListener('pagehide', rememberForReload);
+    destroy.onDestroy(() => window.removeEventListener('pagehide', rememberForReload));
     const zone = inject(NgZone);
     const timer = zone.runOutsideAngular(() => window.setInterval(() => {
       if (!this.document.hidden) zone.run(() => this.rotatePromotion());
@@ -552,6 +568,9 @@ export class DentistDirectoryComponent implements OnInit {
   readonly displayedFilterChips = computed(() => this.activeFilterChips().filter(chip => chip.id !== 'video'));
   readonly canSuggestVideo = computed(() => !this.hasFilters() && this.providers().some(provider =>
     provider.isIndependent && (provider.eligibleForVideo || provider.consultationModes?.includes('video'))));
+  readonly canWidenSearch = computed(() => this.hasFilters() && this.clinics().length + this.providers().length > 0);
+  readonly showUrgentGuidance = computed(() => this.serviceId() === 'emergency-dental-care'
+    || this.route.snapshot.data['initialServiceId'] === 'emergency-dental-care');
 
   readonly comparedClinics = computed(() => {
     const selected = new Set(this.compareIds());
@@ -566,9 +585,21 @@ export class DentistDirectoryComponent implements OnInit {
       this.locality.set(initialLocation);
     }
     this.serviceId.set(String(this.route.snapshot.queryParamMap?.get('treatment') ?? this.route.snapshot.data['initialServiceId'] ?? ''));
-    const saved = this.isBrowser ? this.directoryState.read(this.preferenceKey) : undefined;
+    const memory = this.isBrowser ? this.directoryState.read(this.preferenceKey) : undefined;
+    let saved = memory;
+    if (!saved && this.isBrowser && !window.location.search) {
+      try {
+        const cached = window.sessionStorage.getItem('directory-reload');
+        window.sessionStorage.removeItem('directory-reload');
+        if (cached && (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload') {
+          const entry = JSON.parse(cached);
+          if (entry?.path === window.location.pathname && typeof entry.filters?.video === 'boolean') saved = entry.filters;
+        }
+      } catch (error) { console.warn('[Marketplace] Search preferences could not be restored.', error); }
+    }
     if (saved) {
-      this.searchTerm.set(saved.search); this.locality.set(saved.locality); this.serviceId.set(saved.treatment);
+      if (memory) this.searchTerm.set(memory.search);
+      this.locality.set(saved.locality); this.serviceId.set(saved.treatment);
       this.videoOnly.set(saved.video); this.discoveryType.set(saved.type); this.availableTodayOnly.set(saved.today);
       this.maxFee.set(saved.fee); this.minExperience.set(saved.experience); this.gender.set(saved.gender);
       this.minRating.set(saved.rating); this.language.set(saved.language); this.sortBy.set(saved.sort);
@@ -578,7 +609,6 @@ export class DentistDirectoryComponent implements OnInit {
         this.meta.updateTag({ name: 'robots', content: 'noindex,follow' });
         this.meta.updateTag({ name: 'googlebot', content: 'noindex,follow' });
       }
-      this.loading.set(false);
       return;
     }
     if (!saved && !initialLocation && !this.videoOnly() && this.isDiscoveryHome) void this.useGrantedLocation();

@@ -631,7 +631,8 @@ export class AppointmentComponent implements OnInit, OnChanges, OnDestroy {
         return;
       }
       void this.router.navigate(['/appointment/confirmed'], {
-        queryParams: submission,
+        state: { submittedRequestRef: submission.ref },
+        info: submission,
       });
     } catch (e) {
       console.error('[Appointment] Booking failed:', e);

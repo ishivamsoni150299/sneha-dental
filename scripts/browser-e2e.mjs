@@ -188,6 +188,7 @@ try {
   await dentistRequest.getByLabel('Location', { exact: true }).fill('Noida');
   await dentistRequest.getByLabel('Treatment or problem', { exact: true }).fill('Root canal advice');
   const preferredDate = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
+  await dentistRequest.getByRole('radio', { name: 'Choose a preferred date and time' }).check();
   await dentistRequest.getByLabel('Preferred date', { exact: true }).fill(preferredDate);
   await dentistRequest.getByLabel('Preferred time (India)', { exact: true }).fill('11:00');
   await dentistRequest.getByLabel('Your name', { exact: true }).fill(`Request ${suffix}`);

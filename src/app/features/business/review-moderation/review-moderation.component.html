@@ -4,7 +4,7 @@
     <h1 class="mt-2 text-2xl font-bold text-ui-ink">Review moderation</h1>
     <p class="mt-2 text-sm text-ui-ink-muted">Publish appointment-verified reviews and resolve patient reports.</p>
   </div>
-  <button type="button" (click)="load()" [disabled]="loading()" class="ui-btn ui-btn-secondary">{{ loading() ? 'Refreshing...' : 'Refresh' }}</button>
+  <button type="button" (click)="load()" [disabled]="loading() || updatingId()" class="ui-btn ui-btn-secondary">{{ loading() ? 'Refreshing...' : queueUnavailable() ? 'Try again' : 'Refresh' }}</button>
 </header>
 
 @if (error()) { <div role="alert" class="mt-5 border-l-4 border-ui-danger bg-red-50 px-4 py-3 text-sm text-red-800">{{ error() }}</div> }
@@ -12,7 +12,7 @@
 <section class="mt-7" aria-labelledby="pending-reviews-heading">
   <div class="flex items-center justify-between gap-3">
     <h2 id="pending-reviews-heading" class="text-lg font-bold text-ui-ink">Pending reviews</h2>
-    <span class="ui-badge">{{ reviews().length }}</span>
+    <span class="ui-badge">{{ loading() ? 'Loading…' : queueUnavailable() ? 'Unavailable' : reviews().length }}</span>
   </div>
   <div class="mt-4 space-y-3">
     @for (review of reviews(); track review.id) {
@@ -34,7 +34,7 @@
 </section>
 
 <section class="mt-9 border-t border-ui-line pt-7" aria-labelledby="reports-heading">
-  <div class="flex items-center justify-between gap-3"><h2 id="reports-heading" class="text-lg font-bold text-ui-ink">Open reports</h2><span class="ui-badge">{{ reports().length }}</span></div>
+  <div class="flex items-center justify-between gap-3"><h2 id="reports-heading" class="text-lg font-bold text-ui-ink">Open reports</h2><span class="ui-badge">{{ loading() ? 'Loading…' : queueUnavailable() ? 'Unavailable' : reports().length }}</span></div>
   <div class="mt-4 space-y-3">
     @for (report of reports(); track report.id) {
       <article class="ui-card p-5">
