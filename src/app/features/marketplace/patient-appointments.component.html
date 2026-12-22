@@ -226,7 +226,7 @@
         </div>
 
         <details class="ui-card p-5 sm:p-6" [open]="claimForm.controls.bookingRef.value || claimChallengeId() || claimMessage() || claimError()">
-          <summary class="cursor-pointer text-lg font-semibold text-ui-ink">Add a booking made while signed out</summary>
+          <summary class="ui-disclosure-summary">Add a booking made while signed out</summary>
           <p class="mt-2 text-sm leading-6 text-ui-ink-muted">For an older guest booking, request a one-time code sent to the email on that booking. If it has no email, contact the clinic.</p>
           <form [formGroup]="claimForm" (ngSubmit)="claimBooking()" class="mt-5">
             <label for="claim-booking-ref" class="ui-label">Booking reference</label>
@@ -241,7 +241,10 @@
             @if (claimMessage()) {
               <p role="status" class="mt-3 ui-alert ui-alert-success">{{ claimMessage() }}</p>
             }
-            <button type="submit" [disabled]="claiming()" class="ui-btn ui-btn-primary mt-4 w-full">{{ claiming() ? 'Sending...' : 'Send linking code' }}</button>
+            <button type="submit" [disabled]="claiming()" class="ui-btn mt-4 w-full"
+                    [class.ui-btn-primary]="!claimChallengeId()" [class.ui-btn-secondary]="!!claimChallengeId()">
+              {{ claimChallengeId() ? 'Send a new code' : claiming() ? 'Sending code…' : 'Send linking code' }}
+            </button>
           </form>
           @if (claimError()) {
             <p role="alert" class="ui-alert ui-alert-danger mt-3">{{ claimError() }}</p>

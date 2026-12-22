@@ -12,6 +12,7 @@ import { PlatformAgentComponent } from './shared/components/platform-agent/platf
   standalone: true,
   imports: [RouterOutlet, PlatformAgentComponent],
   template: `
+    <button type="button" class="ui-skip" (click)="skipToContent()">Skip to main content</button>
     <!-- Route progress bar -->
     @if (navigating()) {
       <div role="status" class="route-progress fixed top-0 left-0 right-0 z-[9999] h-0.5 overflow-hidden">
@@ -47,6 +48,14 @@ export class AppComponent {
   readonly miliPage = signal(false);
   readonly failedNavigation = signal<string | null>(null);
   private readonly router = inject(Router);
+
+  skipToContent(): void {
+    const target = document.querySelector<HTMLElement>(this.miliPage() ? '#mili-title' : 'main');
+    if (!target) return;
+    target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }
 
   @HostListener('submit', ['$event'])
   onFormSubmit(event: Event): void {

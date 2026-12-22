@@ -1,7 +1,6 @@
 <div class="marketplace-shell">
-  <button type="button" class="ui-skip" (click)="content.focus()">Skip to content</button>
   <app-platform-header />
-  <main #content id="marketplace-content" tabindex="-1"><router-outlet /></main>
+  <main id="marketplace-content" tabindex="-1"><router-outlet /></main>
   <app-platform-navigation />
   <footer>
     <div class="footer-brand"><a routerLink="/mili" aria-label="My Dental Platform home"><app-platform-brand size="sm" /></a><p>Find verified dental care in Delhi NCR.</p></div>

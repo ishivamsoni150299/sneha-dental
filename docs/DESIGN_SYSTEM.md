@@ -186,6 +186,19 @@ checking their layout: the clinic colour picker uses a single column below
 380px. Verify the destination of each guarded route; a login redirect is not
 evidence of the workspace layout.
 
+### Touch, keyboard and form recovery
+
+Check tablet widths as well as phone and desktop layouts. Keep shared actions
+at least 44px high and editable fields at least 16px on touch devices.
+Use one skip control at the application root. Route layouts provide the main
+landmark; the Mili heading follows its navigation.
+
+On submit, reveal the section containing the first editable error before
+focusing the field. Show save failures near the action, with room for the
+mobile navigation. Never replace a failed clinic edit load with a blank form.
+In the dentist workspace, save professional changes before an action that
+reloads the profile or switches to practice hours.
+
 ### Platform clinic list
 
 Show website access, marketplace status and setup completeness separately.

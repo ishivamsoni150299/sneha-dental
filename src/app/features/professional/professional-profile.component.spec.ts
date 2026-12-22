@@ -70,8 +70,20 @@ describe('Professional profile feedback', () => {
     const component = TestBed.createComponent(ProfessionalProfileComponent).componentInstance;
     component.locationForm.setValue({ name: 'Practice', addressLine1: 'Address', locality: '', city: 'Noida', consultationFee: -1 });
     await component.addLocation();
-    expect(component.error()).toContain('zero or more');
+    expect(component.locationError()).toContain('zero or more');
     expect(api.fetch).not.toHaveBeenCalled();
+  });
+
+  it('keeps unsaved credentials and practice entries on the page instead of navigating away', async () => {
+    const component = TestBed.createComponent(ProfessionalProfileComponent).componentInstance;
+    component.locationForm.patchValue({ name: 'Example', addressLine1: 'Sector 18', city: 'Noida' });
+    component.profileForm.controls.fullName.setValue('Edited name');
+    component.profileForm.controls.fullName.markAsDirty();
+    await component.addLocation();
+    expect(api.fetch).not.toHaveBeenCalled();
+    expect(component.locationError()).toContain('Save your professional details');
+    expect(component.profileForm.controls.fullName.value).toBe('Edited name');
+    expect(component.locationForm.controls.name.value).toBe('Example');
   });
 
   it('does not reload or emit from a destroyed practice editor', async () => {

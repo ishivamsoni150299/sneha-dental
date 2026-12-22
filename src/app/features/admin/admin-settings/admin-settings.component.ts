@@ -327,6 +327,7 @@ export class AdminSettingsComponent implements OnInit, OnDestroy {
   isTabDirty(tab: TabId) { return this.dirtyTabs().has(tab); }
 
   selectTab(tab: TabId): void {
+    if (tab !== this.activeTab()) this.toast.set(null);
     this.activeTab.set(tab);
     void this.router.navigate([], { relativeTo: this.route, queryParams: { tab }, queryParamsHandling: 'merge' });
   }
@@ -980,6 +981,6 @@ export class AdminSettingsComponent implements OnInit, OnDestroy {
   private showToast(msg: string, type: 'success' | 'error') {
     if (this.toastTimer) clearTimeout(this.toastTimer);
     this.toast.set({ msg, type });
-    this.toastTimer = setTimeout(() => this.toast.set(null), 2500);
+    if (type === 'success') this.toastTimer = setTimeout(() => this.toast.set(null), 5000);
   }
 }

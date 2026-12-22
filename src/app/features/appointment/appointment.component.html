@@ -158,8 +158,9 @@
                     <button type="button"
                             (click)="goToStep(step.num)"
                             [disabled]="currentStep() <= step.num"
-                            [attr.aria-label]="currentStep() > step.num ? 'Go back to step ' + step.num + ': ' + step.short : null"
-                            class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all duration-300 border-2 focus:outline-none"
+                            [attr.aria-current]="currentStep() === step.num ? 'step' : null"
+                            [attr.aria-label]="(currentStep() > step.num ? 'Go back to step ' : 'Step ') + step.num + ': ' + step.short"
+                            class="w-11 h-11 rounded-full flex items-center justify-center text-sm font-bold transition-colors border-2"
                             [ngClass]="currentStep() > step.num
                               ? 'bg-green-500 border-green-500 text-white cursor-pointer hover:bg-green-600 focus-visible:ring-2 focus-visible:ring-green-400 focus-visible:ring-offset-1'
                               : currentStep() === step.num

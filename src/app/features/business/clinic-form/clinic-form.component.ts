@@ -1,7 +1,8 @@
 import {
-  Component, signal, ChangeDetectionStrategy, inject, OnInit, OnDestroy,
+  Component, signal, ChangeDetectionStrategy, inject, OnInit, OnDestroy, ElementRef, afterNextRender, Injector,
 } from '@angular/core';
 import { Subscription } from 'rxjs';
+import { focusFirstInvalidControl } from '../../../shared/utils/form-focus';
 import {
   ReactiveFormsModule, FormBuilder, FormArray, FormGroup, Validators,
 } from '@angular/forms';
@@ -94,6 +95,8 @@ export class ClinicFormComponent implements OnInit, OnDestroy {
   private superAuth   = inject(AuthFacade);
   private api         = inject(AuthenticatedApiService);
   private route       = inject(ActivatedRoute);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   private router      = inject(Router);
 
   readonly platformPlans = PLATFORM_PLANS;
@@ -108,6 +111,7 @@ export class ClinicFormComponent implements OnInit, OnDestroy {
   ] as const;
 
   loading        = signal(false);
+  loadError      = signal<string | null>(null);
   saving         = signal(false);
   error          = signal<string | null>(null);
   success        = signal(false);
@@ -117,7 +121,7 @@ export class ClinicFormComponent implements OnInit, OnDestroy {
 
   readonly TABS = [
     { num: 1, label: 'Essentials',       required: true,  hint: 'Clinic name, contact details, and opening hours — needed to go live.' },
-    { num: 2, label: 'Brand',            required: false, hint: 'Theme colour, website address, and social links.' },
+    { num: 2, label: 'Brand',            required: true,  hint: 'Check the booking reference, theme colour, website address and social links.' },
     { num: 3, label: 'Services',         required: false, hint: 'Treatment menu and patient health plans.' },
     { num: 4, label: 'Website Content',  required: false, hint: 'Homepage copy, clinic photos, and patient testimonials.' },
     { num: 5, label: 'Billing & Access', required: true,  hint: 'Subscription plan and the clinic owner login credentials.' },
@@ -192,8 +196,16 @@ export class ClinicFormComponent implements OnInit, OnDestroy {
     lastPaymentRef:      [''],
     billingEmail:        [''],
     billingNotes:        [''],
-    ownerLoginEmail:     [''],
-    ownerLoginPassword:  [''],
+    ownerLoginEmail: this.fb.nonNullable.control('', control => {
+      const email = control.value.trim();
+      if (!email) return this.isEdit ? null : { required: true };
+      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? null : { email: true };
+    }),
+    ownerLoginPassword: this.fb.nonNullable.control('', control => {
+      const password = control.value.trim();
+      if (!password) return this.isEdit ? null : { required: true };
+      return password.length >= 8 ? null : { passwordLength: true };
+    }),
 
     // Brand
     theme:            ['blue', Validators.required],
@@ -267,7 +279,11 @@ export class ClinicFormComponent implements OnInit, OnDestroy {
   async ngOnInit() {
     this.clinicId = this.route.snapshot.paramMap.get('id');
     this.isEdit   = !!this.clinicId;
+    await this.loadClinic();
+  }
 
+  async loadClinic(): Promise<void> {
+    this.loadError.set(null);
     if (this.isEdit) {
       this.loading.set(true);
       try {
@@ -276,26 +292,31 @@ export class ClinicFormComponent implements OnInit, OnDestroy {
           this.clinicStore.getProviderVerification(this.clinicId!),
         ]);
         if (clinic) this.patchForm(clinic, verification);
-        else this.error.set('Clinic not found.');
+        else this.loadError.set('Clinic not found. Return to the clinic list to check the workspace.');
       } catch {
-        this.error.set('Failed to load clinic data.');
+        this.loadError.set('Could not load this clinic. Check your connection and try again.');
       } finally {
         this.loading.set(false);
       }
     } else {
-      this.addHour();
-
-      this.form.controls.subscriptionPlan.setValue('trial');
-      this.form.controls.subscriptionStatus.setValue('trial');
-
-      await this.superAuth.authReady;
-      const uid = this.superAuth.currentUser()?.uid;
-      if (uid) {
-        this.ownedClinic.set(await this.clinicStore.getByAdminUid(uid));
+      this.loading.set(true);
+      try {
+        await this.superAuth.authReady;
+        const uid = this.superAuth.currentUser()?.uid;
+        if (uid && this.superAuth.role() !== 'platform-admin') {
+          this.ownedClinic.set(await this.clinicStore.getByAdminUid(uid));
+        }
+        this.addHour();
+        this.form.controls.subscriptionPlan.setValue('trial');
+        this.form.controls.subscriptionStatus.setValue('trial');
+      } catch {
+        this.loadError.set('Could not open clinic setup. Check your connection and try again.');
+      } finally {
+        this.loading.set(false);
       }
     }
 
-    this.setupAutoFills();
+    if (!this.loadError()) this.setupAutoFills();
   }
 
   // ── Auto-fill helpers ─────────────────────────────────────────────────────
@@ -561,13 +582,39 @@ export class ClinicFormComponent implements OnInit, OnDestroy {
     ].some(field => this.form.get(field)?.dirty === true);
   }
 
+  private showInvalidSection(section: number, message: string): void {
+    this.activeTab.set(section);
+    this.error.set(message);
+    afterNextRender(() => {
+      const form = this.host.nativeElement.querySelector<HTMLFormElement>('#clinicForm');
+      if (form) focusFirstInvalidControl(form);
+    }, { injector: this.injector });
+  }
+
   // ── Submit ────────────────────────────────────────────────────────────────
   async onSubmit() {
+    if (this.loading() || this.loadError() || this.saving() || this.success() || this.accountAlreadyLinked) return;
     this.form.markAllAsTouched();
-    if (this.form.invalid) {
-      this.error.set('Fix the highlighted required fields before saving.');
-      return;
+    const fields = this.form.controls;
+    if ([fields.name, fields.doctorName, fields.phone, fields.addressLine1, fields.city].some(field => field.invalid)) {
+      return this.showInvalidSection(1, 'Complete the required fields in Essentials.');
     }
+    if (fields.theme.invalid || fields.bookingRefPrefix.invalid) {
+      return this.showInvalidSection(2, 'Check the theme and booking reference in Brand.');
+    }
+    if (fields.services.invalid || fields.plans.invalid) {
+      return this.showInvalidSection(3, 'Enter a name for each service and plan, or remove empty rows.');
+    }
+    if (fields.testimonials.invalid) {
+      return this.showInvalidSection(4, 'Enter the patient name for each testimonial, or remove empty rows.');
+    }
+    if (fields.ownerLoginEmail.invalid) {
+      return this.showInvalidSection(5, 'Enter a valid clinic owner email in Billing & Access.');
+    }
+    if (fields.ownerLoginPassword.invalid) {
+      return this.showInvalidSection(5, 'Enter a temporary password of at least 8 characters in Billing & Access.');
+    }
+    if (this.form.invalid) return this.showInvalidSection(this.activeTab(), 'Check the highlighted fields before saving.');
 
     this.saving.set(true);
     this.error.set(null);
@@ -575,20 +622,10 @@ export class ClinicFormComponent implements OnInit, OnDestroy {
 
     try {
       const v = this.form.getRawValue();
-      const hostedDomain = await this.resolveHostedDomain(v.name, v.hostedDomain);
-      const shouldRegisterHostedDomain = !this.isEdit || hostedDomain !== this.originalHostedDomain;
       const ownerEmail = v.ownerLoginEmail.trim().toLowerCase();
       const ownerPassword = v.ownerLoginPassword.trim();
-
-      if (!this.isEdit && (!ownerEmail || !ownerPassword)) {
-        throw new Error('Enter the clinic owner login email and temporary password before creating the clinic.');
-      }
-      if (ownerEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ownerEmail)) {
-        throw new Error('Enter a valid clinic owner login email.');
-      }
-      if (ownerPassword && ownerPassword.length < 8) {
-        throw new Error('Temporary password must be at least 8 characters.');
-      }
+      const hostedDomain = await this.resolveHostedDomain(v.name, v.hostedDomain);
+      const shouldRegisterHostedDomain = !this.isEdit || hostedDomain !== this.originalHostedDomain;
 
       // The API accepts explicit nulls for optional fields, so
       // existing values are cleared when the admin empties them.

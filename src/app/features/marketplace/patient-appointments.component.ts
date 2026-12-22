@@ -125,7 +125,7 @@ export class PatientAppointmentsComponent implements OnInit {
     this.claimCodeForm.reset();
     try {
       this.claimChallengeId.set(await this.patientApi.requestClaim(this.claimForm.controls.bookingRef.value));
-      this.claimMessage.set('If this guest booking has an email address, we sent a linking code there. Enter it below. Otherwise, contact the clinic.');
+      this.claimMessage.set('Check the email used for the booking, including spam. Enter the latest 8-digit code below. If you booked without an email, contact the clinic.');
     } catch (error) {
       this.claimError.set(this.errorMessage(error));
     } finally {

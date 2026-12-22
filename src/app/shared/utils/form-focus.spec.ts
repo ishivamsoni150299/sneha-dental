@@ -23,4 +23,15 @@ describe('Invalid form focus', () => {
     form.remove();
     expect(() => focusFirstInvalidControl(form)).not.toThrow();
   });
+
+  it('reveals a collapsed invalid field without opening unrelated sections', () => {
+    form.innerHTML = `<details><summary>Photo</summary><input hidden required></details>
+      <details><summary>Experience</summary><input min="0" type="number" value="-1"></details>
+      <input required>`;
+    focusFirstInvalidControl(form);
+    const sections = form.querySelectorAll('details');
+    expect(sections[0].open).toBeFalse();
+    expect(sections[1].open).toBeTrue();
+    expect(document.activeElement).toBe(sections[1].querySelector('input'));
+  });
 });

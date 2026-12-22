@@ -27,9 +27,17 @@ interface ProviderProfile {
   template: `
     @if (embedded()) {
       <section class="mt-5" aria-label="Dentist profile setup">
-        @if (profile()) { <p class="ui-caption">Verification: <strong>{{ profile()!.verificationStatus }}</strong></p> }
+        @if (profile(); as dentist) {
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p class="ui-title">{{ dentist.fullName }}</p>
+            <span class="ui-badge" [class.ui-badge-success]="dentist.verificationStatus === 'verified'"
+                  [class.ui-badge-warning]="dentist.verificationStatus === 'pending'">
+              {{ dentist.verificationStatus === 'verified' ? 'Verified' : dentist.verificationStatus === 'pending' ? 'In review' : dentist.verificationStatus === 'rejected' ? 'Changes needed' : 'Draft profile' }}
+            </span>
+          </div>
+        }
         @if (profile()?.verificationStatus === 'rejected' && profile()?.verificationReason) { <p class="mt-4 ui-alert ui-alert-danger" role="status">Verification rejected: {{ profile()?.verificationReason }}. Update your details and submit again.</p> }
-        @if (message()) { <p class="mt-4 ui-alert" role="status">{{ message() }}</p> }
+        @if (message()) { <p class="mt-4 ui-alert ui-alert-success" role="status">{{ message() }}</p> }
         @if (error()) { <p class="mt-4 ui-alert ui-alert-danger" role="alert">{{ error() }}</p> }
         @if (loading()) { <p role="status" class="mt-8 ui-body">Loading your profile…</p> }
         @else if (!profile()) {
@@ -40,8 +48,8 @@ interface ProviderProfile {
           </div>
         }
         @else {
-          <div class="mt-5 grid gap-5 lg:grid-cols-[1.35fr_0.9fr]">
-            <form [formGroup]="profileForm" (ngSubmit)="saveProfile()" class="ui-card p-5 sm:p-6">
+          <div class="mt-5 grid items-start gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,0.9fr)]">
+            <form [formGroup]="profileForm" (ngSubmit)="saveProfile()" class="ui-card min-w-0 p-4 sm:p-6">
               <h2 class="text-lg font-bold text-ui-ink">1. Professional details</h2>
               <p class="mt-1 text-sm text-ui-ink-muted">Confirm your name and professional credentials. Optional details can wait.</p>
               <div class="mt-5 grid gap-4 sm:grid-cols-2">
@@ -60,21 +68,29 @@ interface ProviderProfile {
                 @if (photoPreview()) { <img [src]="photoPreview()" alt="Your dentist profile photo" class="mt-3 h-28 w-28 rounded-xl object-cover" width="112" height="112"> }
                 @else { <p class="mt-3 text-sm text-ui-ink-muted">No photo added yet.</p> }
                 <label for="dentist-photo" class="mt-3 block text-sm font-semibold">{{ profile()?.photoUrl ? 'Replace photo' : 'Add photo' }}</label>
-                <input id="dentist-photo" type="file" accept="image/jpeg,image/png" aria-describedby="dentist-photo-help" [disabled]="saving()" (change)="uploadPhoto($event)" class="mt-2 block min-h-11 w-full min-w-0 text-sm file:mr-2 file:min-h-11 file:rounded-lg file:border-0 file:bg-ui-muted file:px-3 file:font-semibold file:text-ui-ink">
-                @if (profile()?.photoUrl) { <button type="button" (click)="removePhoto()" [disabled]="saving()" class="ui-btn ui-btn-ghost mt-3">Remove photo</button> }
+                <input id="dentist-photo" type="file" accept="image/jpeg,image/png" aria-describedby="dentist-photo-help" [disabled]="saving() || savingLocation()" (change)="uploadPhoto($event)" class="mt-2 block min-h-11 w-full min-w-0 text-base file:mr-2 file:min-h-11 file:rounded-lg file:border-0 file:bg-ui-muted file:px-3 file:font-semibold file:text-ui-ink">
+                @if (profile()?.photoUrl) { <button type="button" (click)="removePhoto()" [disabled]="saving() || savingLocation()" class="ui-btn ui-btn-ghost mt-3">Remove photo</button> }
                 <p class="mt-2 text-xs text-ui-ink-muted">Photo changes save immediately. Save other details below.</p>
                 </div>
               </details>
               <details class="mt-5 rounded-xl border border-ui-line p-4">
                 <summary class="ui-disclosure-summary">Optional profile details</summary>
                 <div class="mt-4 grid gap-4 sm:grid-cols-2">
-                  <label class="text-sm font-semibold">Experience in years<input formControlName="experienceYears" type="number" min="0" max="80" class="ui-field mt-1.5 text-base"></label>
-                  <label class="text-sm font-semibold">Phone in international format<input formControlName="phoneE164" class="ui-field mt-1.5 text-base" placeholder="+919876543210"></label>
+                  <label class="text-sm font-semibold">Experience in years<input formControlName="experienceYears" type="number" min="0" max="80" class="ui-field mt-1.5 text-base"
+                    [attr.aria-invalid]="profileForm.controls.experienceYears.touched && profileForm.controls.experienceYears.invalid">
+                    @if (profileForm.controls.experienceYears.touched && profileForm.controls.experienceYears.invalid) {
+                      <span class="ui-error">Enter a number from 0 to 80.</span>
+                    }
+                  </label>
+                  <label class="text-sm font-semibold">Phone with country code<input formControlName="phoneE164" type="tel" autocomplete="tel" class="ui-field mt-1.5 text-base" placeholder="+919876543210"></label>
                   <label class="text-sm font-semibold sm:col-span-2">Languages<input formControlName="languages" class="ui-field mt-1.5 text-base" placeholder="Hindi, English"></label>
                   <label class="text-sm font-semibold sm:col-span-2">Biography<textarea formControlName="biography" rows="3" class="ui-field mt-1.5 text-base"></textarea></label>
                 </div>
               </details>
-              <button class="ui-btn ui-btn-primary mt-5" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Save professional details' }}</button>
+              @if (profileForm.dirty) {
+                <p class="ui-helper mt-4" role="status">Save your changes before adding a practice or submitting for verification.</p>
+              }
+              <button class="ui-btn ui-btn-primary mt-5" [disabled]="saving() || savingLocation()">{{ saving() ? 'Saving…' : 'Save professional details' }}</button>
             </form>
             <div class="space-y-5">
               <section class="ui-card p-5 sm:p-6">
@@ -87,14 +103,25 @@ interface ProviderProfile {
                   <label class="block text-sm font-semibold">Street address<input formControlName="addressLine1" autocomplete="address-line1" required class="ui-field mt-1 text-base"></label>
                   <div class="grid gap-3 sm:grid-cols-2"><label class="text-sm font-semibold">Locality (optional)<input formControlName="locality" class="ui-field mt-1 text-base"></label><label class="text-sm font-semibold">City<input formControlName="city" autocomplete="address-level2" required class="ui-field mt-1 text-base"></label></div>
                   <label class="block text-sm font-semibold">Consultation fee (₹)<input formControlName="consultationFee" type="number" min="0" required class="ui-field mt-1 text-base"></label>
-                  <button class="ui-btn ui-btn-secondary w-full" [disabled]="savingLocation()">{{ savingLocation() ? 'Saving practice…' : 'Add practice and set hours' }}</button>
+                  @if (locationError()) { <p role="alert" class="ui-alert ui-alert-danger">{{ locationError() }}</p> }
+                  @if (profileForm.dirty) { <p class="ui-helper">Save your professional details first. Your practice entries will stay here.</p> }
+                  <button class="ui-btn ui-btn-secondary w-full" [disabled]="savingLocation() || saving() || profileForm.dirty">{{ savingLocation() ? 'Saving practice…' : 'Add practice and set hours' }}</button>
                 </form>
                 </details>
               </section>
               <section class="ui-card p-5 sm:p-6">
                 <h2 class="text-lg font-bold">3. Verification</h2>
                 <p class="ui-body mt-2">{{ profile()?.verificationStatus === 'verified' ? 'Your credentials have been verified. Keep your professional details and practice hours up to date.' : profile()?.verificationStatus === 'pending' ? 'Your details are under review. You can check the outcome here.' : 'After saving your details, adding a practice and setting hours, submit for review. Your profile appears to patients once approved.' }}</p>
-                @if (!hasHours() && profile()?.verificationStatus !== 'verified') { <p class="mt-2 text-sm font-semibold text-amber-800">Set at least one bookable day in Hours to enable submission.</p> }
+                @if (profile()?.verificationStatus !== 'verified' && profile()?.verificationStatus !== 'pending') {
+                  <ol class="mt-3 grid gap-2 text-sm">
+                    @for (step of verificationSteps(); track step.label) {
+                      <li class="flex items-start gap-2">
+                        <i class="ph mt-0.5" [class.ph-check-circle]="step.done" [class.ph-circle]="!step.done" aria-hidden="true"></i>
+                        <span [class.font-semibold]="!step.done"><span class="sr-only">{{ step.done ? 'Complete: ' : 'Required: ' }}</span>{{ step.label }}</span>
+                      </li>
+                    }
+                  </ol>
+                }
                 <button (click)="submitVerification()" class="ui-btn ui-btn-primary mt-4 w-full" [disabled]="!canSubmitVerification()">{{ saving() ? 'Saving…' : profile()?.verificationStatus === 'pending' ? 'Verification in review' : profile()?.verificationStatus === 'verified' ? 'Profile verified' : 'Submit for verification' }}</button>
               </section>
             </div>
@@ -120,6 +147,7 @@ export class ProfessionalProfileComponent implements OnInit {
   readonly savingLocation = signal(false);
   readonly message = signal<string | null>(null);
   readonly error = signal<string | null>(null);
+  readonly locationError = signal<string | null>(null);
   readonly photoPreview = signal('');
   private photoObjectUrl = '';
   readonly profileForm = this.fb.nonNullable.group({ fullName: ['', Validators.required], qualification: ['', Validators.required], speciality: ['', Validators.required], biography: [''], experienceYears: [0, [Validators.min(0), Validators.max(80)]], registrationNumber: ['', Validators.required], registrationCouncil: ['', Validators.required], phoneE164: [''], languages: [''] });
@@ -133,9 +161,18 @@ export class ProfessionalProfileComponent implements OnInit {
     if (!this.embedded()) { await this.router.navigateByUrl('/professional/workspace?tab=profile', { replaceUrl: true }); return; }
     await this.load();
   }
+  verificationSteps() {
+    const p = this.profile();
+    return [
+      { label: 'Save your professional credentials', done: !this.profileForm.dirty && !!p?.qualification?.trim() && !!p.speciality?.trim() && !!p.registrationNumber?.trim() && !!p.registrationCouncil?.trim() },
+      { label: 'Add a practice location', done: !!p?.locations.length },
+      { label: 'Set at least one bookable day in Hours', done: this.hasHours() },
+    ];
+  }
   canSubmitVerification(): boolean {
     const p = this.profile();
-    return !!p && !this.loading() && !this.saving() && !this.savingLocation() && this.hasHours() && !['pending', 'verified'].includes(p.verificationStatus) && !!p.qualification?.trim() && !!p.speciality?.trim() && !!p.registrationNumber?.trim() && !!p.registrationCouncil?.trim() && p.locations.length > 0;
+    return !!p && !this.loading() && !this.saving() && !this.savingLocation()
+      && !['pending', 'verified'].includes(p.verificationStatus) && this.verificationSteps().every(step => step.done);
   }
   async load(): Promise<void> {
     this.loading.set(true); this.error.set(null);
@@ -145,6 +182,7 @@ export class ProfessionalProfileComponent implements OnInit {
       const p = await r.json() as ProviderProfile;
       this.profile.set(p);
       this.profileForm.patchValue({ fullName: p.fullName, qualification: p.qualification ?? '', speciality: p.speciality ?? '', biography: p.biography ?? '', experienceYears: p.experienceYears ?? 0, registrationNumber: p.registrationNumber ?? '', registrationCouncil: p.registrationCouncil ?? '', phoneE164: p.phoneE164 ?? '', languages: (p.languages ?? []).join(', ') });
+      this.profileForm.markAsPristine();
       await this.loadPhoto(p.photoUrl);
       if (!this.destroyed) this.profileChanged.emit();
     } catch (error) { this.error.set((error as Error).message); }
@@ -167,7 +205,7 @@ export class ProfessionalProfileComponent implements OnInit {
   async uploadPhoto(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0]; input.value = '';
-    if (!file || this.saving()) return;
+    if (!file || this.saving() || this.savingLocation()) return;
     this.error.set(null); this.message.set(null);
     if (!['image/jpeg', 'image/png'].includes(file.type) || file.size > 5 * 1024 * 1024) {
       this.error.set('Choose a JPG or PNG photo smaller than 5 MB.'); return;
@@ -185,7 +223,7 @@ export class ProfessionalProfileComponent implements OnInit {
     finally { this.saving.set(false); }
   }
   async removePhoto(): Promise<void> {
-    if (this.saving()) return;
+    if (this.saving() || this.savingLocation()) return;
     this.saving.set(true); this.error.set(null); this.message.set(null);
     try {
       const response = await this.api.fetch('/api/providers/me/photo', { method: 'DELETE' });
@@ -197,7 +235,8 @@ export class ProfessionalProfileComponent implements OnInit {
     finally { this.saving.set(false); }
   }
   async saveProfile(): Promise<void> {
-    if (this.saving()) return;
+    if (this.saving() || this.savingLocation()) return;
+    this.locationError.set(null);
     this.message.set(null);
     this.profileForm.markAllAsTouched();
     if (this.profileForm.invalid) {
@@ -209,16 +248,22 @@ export class ProfessionalProfileComponent implements OnInit {
       const v = this.profileForm.getRawValue();
       const r = await this.api.fetch('/api/providers/me', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...v, languages: v.languages.split(',').map(x => x.trim()).filter(Boolean), photoUrl: this.profile()?.photoUrl ?? '' }) });
       if (!r.ok) throw new Error('Could not save profile.');
-      await this.load(); this.message.set('Professional details saved.');
+      await this.load();
+      if (!this.error()) this.message.set('Professional details saved.');
     } catch (error) { this.error.set((error as Error).message); }
     finally { this.saving.set(false); }
   }
   async addLocation(): Promise<void> {
-    if (this.savingLocation()) return;
+    if (this.savingLocation() || this.saving()) return;
+    if (this.profileForm.dirty) {
+      this.locationError.set('Save your professional details before adding a practice.');
+      return;
+    }
     this.message.set(null);
+    this.locationError.set(null);
     this.locationForm.markAllAsTouched();
     if (this.locationForm.invalid) {
-      this.error.set('Enter a practice name, street address and city, with a consultation fee of zero or more.');
+      this.locationError.set('Enter a practice name, street address and city, with a consultation fee of zero or more.');
       return;
     }
     this.savingLocation.set(true);
@@ -230,8 +275,8 @@ export class ProfessionalProfileComponent implements OnInit {
       if (this.destroyed) return;
       this.locationForm.reset({ name: '', addressLine1: '', locality: '', city: '', consultationFee: 0 });
       await this.load();
-      if (!this.destroyed) this.locationAdded.emit();
-    } catch (error) { this.error.set((error as Error).message); }
+      if (!this.destroyed && !this.error()) this.locationAdded.emit();
+    } catch (error) { this.locationError.set((error as Error).message); }
     finally { this.savingLocation.set(false); }
   }
   async submitVerification(): Promise<void> {
@@ -245,7 +290,7 @@ export class ProfessionalProfileComponent implements OnInit {
       if (!r.ok) throw new Error(body.message ?? 'Complete all required details first.');
       if (this.destroyed) return;
       await this.load();
-      if (!this.destroyed) this.message.set('Profile submitted for verification.');
+      if (!this.destroyed && !this.error()) this.message.set('Profile submitted for verification.');
     } catch (error) { this.error.set((error as Error).message); }
     finally { this.saving.set(false); }
   }

@@ -16,10 +16,9 @@ import { VoiceAgentComponent } from '../voice-agent/voice-agent.component';
     class: 'clinic-theme-scope block',
   },
   template: `
-    <button type="button" class="ui-skip" (click)="content.focus()">Skip to main content</button>
     <app-navbar />
 
-      <main #content id="main-content" tabindex="-1" class="min-h-[60vh] overflow-x-clip bg-ui-canvas">
+      <main id="main-content" tabindex="-1" class="min-h-[60vh] overflow-x-clip bg-ui-canvas">
         <router-outlet />
       </main>
       <app-footer />

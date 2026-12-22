@@ -257,13 +257,9 @@ body {
   padding-block: clamp(3.5rem, 8vw, 7rem);
 }
 
-body:has(.ui-skip) > .skip-link {
-  display: none;
-}
-
 .ui-skip {
   position: fixed;
-  inset: .5rem auto auto .5rem;
+  inset: max(.5rem, env(safe-area-inset-top)) auto auto max(.5rem, env(safe-area-inset-left));
   z-index: 9999;
   transform: translateY(calc(-100% - 1rem));
   padding: .75rem 1rem;
@@ -271,7 +267,7 @@ body:has(.ui-skip) > .skip-link {
   color: var(--ui-surface);
   border-radius: var(--ui-radius-xs);
 }
-.ui-skip:focus { transform: none; }
+.ui-skip:focus { transform: none; outline: 3px solid var(--ui-primary-line); }
 
 .ui-section-compact {
   padding-block: clamp(2.5rem, 5vw, 4.5rem);
@@ -603,8 +599,8 @@ body:has(.ui-skip) > .skip-link {
   transition: border-color var(--ui-duration-fast), box-shadow var(--ui-duration-fast), background var(--ui-duration-fast);
 }
 
-/* Readable mobile fields and comfortable shared touch targets. */
-@media (max-width: 767px) {
+/* Keep tablet fields readable without switching the whole layout to mobile. */
+@media (max-width: 1023px), (pointer: coarse) {
   input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='hidden']),
   select,
   textarea {
@@ -619,6 +615,22 @@ body:has(.ui-skip) > .skip-link {
 
   .ui-btn-icon {
     min-width: 2.75rem;
+  }
+
+  :is(.clinic-admin-shell, .platform-admin-shell, .ui-onboarding-layout, .professional-workspace)
+    :is(input:not([type='checkbox'], [type='radio'], [type='hidden']), select, textarea) {
+    font-size: 1rem;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1023px), (min-width: 768px) and (pointer: coarse) {
+  .clinic-admin-shell :is(button, summary),
+  .platform-admin-shell .clinic-form-nav button,
+  .platform-admin-shell .ui-tab {
+    min-height: 2.75rem;
+  }
+  .clinic-admin-shell :is(input:not([type='checkbox'], [type='radio'], [type='hidden']), select) {
+    min-height: 2.875rem;
   }
 }
 
@@ -5013,6 +5025,33 @@ body:has(app-native-video-room .call-shell) .mili-launcher { display: none; }
 .professional-account summary::-webkit-details-marker { display: none; }
 .professional-workspace-tabs i { display: none; }
 .settings-section-picker { display: none; }
+.settings-notice {
+  position: sticky;
+  bottom: var(--ui-mobile-nav-space, 1rem);
+  z-index: 10;
+  align-items: center;
+  justify-content: space-between;
+  padding: .375rem .5rem .375rem 1rem;
+  box-shadow: var(--ui-shadow-sm);
+  font-size: var(--ui-text-sm);
+  font-weight: var(--ui-weight-semibold);
+}
+.clinic-form-page .form-input.ng-touched.ng-invalid {
+  border-color: var(--ui-danger);
+  background-color: var(--ui-danger-soft);
+}
+.clinic-form-page .clinic-form-savebar {
+  max-height: 38dvh;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+html:has(.clinic-form-savebar) {
+  scroll-padding-block: 9rem 10rem;
+}
+@media (max-width: 1023px) {
+  .clinic-form-page section[id] { padding: 1rem; }
+  .clinic-form-page .clinic-form-nav { border-radius: var(--ui-radius-sm); }
+}
 .ui-disclosure-summary { display: flex; align-items: center; gap: .5rem; min-height: 44px; cursor: pointer; font-size: .875rem; font-weight: 650; color: var(--ui-ink-soft); }
 .ui-disclosure-summary::before { content: '+'; font-size: 1.25rem; }
 details[open] > .ui-disclosure-summary::before { content: '−'; }
@@ -5096,7 +5135,6 @@ details[open] > .ui-disclosure-summary::before { content: '−'; }
     padding-left: var(--ui-mobile-gutter-left);
     padding-right: var(--ui-mobile-gutter-right);
   }
-  .professional-workspace :is(input, select, textarea) { font-size: 16px; }
   .patient-visits-heading { padding-block: 1.25rem; }
   .patient-visits-heading > p:not(.patient-visits-description) { display: none; }
   .patient-visits-heading > div { margin-top: 0; }
@@ -5158,7 +5196,6 @@ details[open] > .ui-disclosure-summary::before { content: '−'; }
   .platform-admin-shell .platform-mobile-nav .ui-nav-link-active {
     @apply bg-blue-100 text-blue-700;
   }
-  .platform-admin-shell :is(input, select, textarea) { font-size: 16px; }
 }
 
 @media (min-width: 768px) {
@@ -5551,15 +5588,6 @@ details[open] > .ui-disclosure-summary::before { content: '−'; }
   .clinic-settings-shell .settings-form-card > .flex {
     flex-wrap: wrap;
     gap: .75rem;
-  }
-
-  .settings-toast {
-    left: 1rem;
-    right: 1rem;
-    top: calc(1rem + env(safe-area-inset-top, 0px));
-    max-width: 28rem;
-    margin-inline: auto;
-    overflow-wrap: anywhere;
   }
 
   .clinic-footer-grid {
@@ -6437,7 +6465,6 @@ details[open] > .ui-disclosure-summary::before { content: '−'; }
   .professional-schedule-break{grid-template-columns:repeat(2,minmax(0,1fr));padding:12px;border-radius:var(--ui-radius-sm);background:var(--ui-canvas)}
   .professional-schedule-break>button{grid-column:1/-1;min-height:44px;justify-self:end}
   .professional-schedule-day input[type=time]{width:100%;min-width:0;padding-inline:8px}
-  .clinic-admin-shell :is(input,select,textarea){font-size:16px}
 }
 @media(max-width:360px){
   .professional-schedule-break,.professional-opening-hours{grid-template-columns:minmax(0,1fr)}

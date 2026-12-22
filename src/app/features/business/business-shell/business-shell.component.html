@@ -1,5 +1,4 @@
 <div class="platform-shell platform-admin-shell flex flex-col">
-  <button type="button" class="ui-skip" (click)="content.focus()">Skip to workspace</button>
   <header class="ui-topbar platform-admin-topbar">
     <div class="ui-container flex h-16 items-center justify-between gap-4">
       <a routerLink="/business/clinics" class="flex min-w-0 items-center gap-2.5" aria-label="mydentalplatform admin home">
@@ -42,7 +41,7 @@
     </div>
   </header>
 
-  <main #content id="main-content" tabindex="-1" class="ui-container flex-1 py-6 pb-24 sm:py-8 xl:pb-8">
+  <main id="main-content" tabindex="-1" class="ui-container flex-1 py-6 pb-24 sm:py-8 xl:pb-8">
     <router-outlet />
   </main>
 
