@@ -5048,6 +5048,19 @@ body:has(app-native-video-room .call-shell) .mili-launcher { display: none; }
 html:has(.clinic-form-savebar) {
   scroll-padding-block: 9rem 10rem;
 }
+@media (max-height: 30rem) {
+  /* Leave room for the focused field above both fixed action bars. */
+  .platform-admin-shell:has(.clinic-form-savebar) .platform-admin-topbar,
+  .clinic-form-page .clinic-form-nav {
+    position: static;
+  }
+  html:has(.clinic-form-savebar) {
+    scroll-padding-block: .5rem calc(38dvh + 4.5rem + env(safe-area-inset-bottom, 0px));
+  }
+  .clinic-form-page:has(.clinic-form-savebar) {
+    padding-bottom: 38dvh;
+  }
+}
 @media (max-width: 1023px) {
   .clinic-form-page section[id] { padding: 1rem; }
   .clinic-form-page .clinic-form-nav { border-radius: var(--ui-radius-sm); }

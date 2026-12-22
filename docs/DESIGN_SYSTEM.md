@@ -196,6 +196,8 @@ landmark; the Mili heading follows its navigation.
 On submit, reveal the section containing the first editable error before
 focusing the field. Show save failures near the action, with room for the
 mobile navigation. Never replace a failed clinic edit load with a blank form.
+On short landscape screens, let the header and section picker scroll away
+so the focused clinic field stays visible above the save bar.
 In the dentist workspace, save professional changes before an action that
 reloads the profile or switches to practice hours.
 
