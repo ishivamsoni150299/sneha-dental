@@ -56,6 +56,10 @@ export class MarketplaceBookingComponent implements OnInit {
   readonly videoReady = signal(false);
   readonly videoUnavailable = signal(false);
   readonly isIndependent = computed(() => Boolean(this.clinic()?.isIndependent));
+  readonly providerName = computed(() => {
+    const name = this.clinic()?.name ?? '';
+    return this.isIndependent() ? name.replace(/\b[a-z]/g, letter => letter.toUpperCase()) : name;
+  });
   readonly selectedContext = computed(() => {
     const context = this.context();
     if (!context) return null;
@@ -191,7 +195,7 @@ export class MarketplaceBookingComponent implements OnInit {
         try {
           const availability = await this.marketplace.getAvailability(slug, 1, date);
           const slot = availability.days.find(day => day.date === date)?.slots.find(slot => slot.doctorId === doctorId && slot.time.slice(0, 5) === time?.slice(0, 5));
-          if (slot) this.selectedSlot.set({ doctorId: slot.doctorId, doctorName: slot.doctorName, date, time: slot.time });
+          if (slot && Date.parse(slot.startsAt) > Date.now()) this.selectedSlot.set({ doctorId: slot.doctorId, doctorName: slot.doctorName, date, time: slot.time });
           else this.slotNotice.set('That time is no longer available. Choose another below.');
         } catch {
           this.slotNotice.set('We could not check that time. Choose an available time below.');
@@ -235,6 +239,7 @@ export class MarketplaceBookingComponent implements OnInit {
   setEditingTime(editing: boolean): void {
     if (this.submitting()) return;
     this.editingTime.set(editing);
+    if (editing) void this.slotPicker()?.loadAvailability();
     this.focusBookingStep(editing);
   }
 

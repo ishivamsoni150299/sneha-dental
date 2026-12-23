@@ -80,16 +80,18 @@ h1{margin-top:var(--ui-space-xs);font-family:var(--ui-font-display);font-size:cl
 .patient-faq details[open] summary:after{content:'-'}
 .patient-faq p{max-width:48rem;padding-bottom:var(--ui-space-md);font-size:var(--ui-text-sm);line-height:1.8;color:var(--ui-ink-muted)}
 @media(max-width:767px){
-  .discovery-hero{padding-block:var(--ui-space-lg)}
-  .directory-search{margin-top:var(--ui-space-md);padding:0 var(--ui-space-md) var(--ui-space-md)}
+  .discovery-hero{padding-block:var(--ui-space-md) var(--ui-space-sm)}
+  .hero-intro .ui-eyebrow{display:none}
+  .hero-description{margin-top:var(--ui-space-xs);line-height:1.4}
+  .directory-search{margin-top:var(--ui-space-sm);padding:0 var(--ui-space-md) var(--ui-space-md)}
   .consultation-switch{gap:var(--ui-space-xs)}
   .consultation-switch .ui-btn{flex:1 1 auto;padding-inline:0;font-size:var(--ui-text-sm);line-height:1.25}
   .area-heading{min-height:36px}
   .search-fields{grid-template-columns:minmax(0,1fr);gap:var(--ui-space-sm)}
   .search-fields>.ui-btn{width:100%}
-  .results-section{scroll-margin-top:76px}
-  .results-heading{align-items:stretch;flex-direction:column;gap:var(--ui-space-sm)}
-  .results-controls{width:100%}
+  .results-section{padding-top:var(--ui-space-sm);scroll-margin-top:76px}
+  .results-heading{flex-wrap:wrap;gap:var(--ui-space-sm);margin-bottom:var(--ui-space-md)}
+  .results-controls{flex-wrap:wrap;max-width:100%}
   .result-sort{flex:1 1 11rem;min-width:0;max-width:none}
   .empty-state{padding:var(--ui-space-lg) var(--ui-space-md)}
   .filter-dialog{width:100%;max-width:100%;max-height:90dvh;margin:auto 0 0;border-radius:var(--ui-radius-lg) var(--ui-radius-lg) 0 0}

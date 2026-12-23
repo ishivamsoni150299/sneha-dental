@@ -12,7 +12,11 @@ import {
   Injector,
   afterNextRender,
   DestroyRef,
+  HostListener,
+  NgZone,
+  PLATFORM_ID,
 } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
 import { phoneHref } from '../../../core/utils/phone';
 import { appointmentDayLabel } from '../../../core/utils/date-input';
 import {
@@ -41,7 +45,15 @@ export class SlotPickerComponent implements OnInit {
   private readonly injector = inject(Injector);
   private destroyed = false;
 
-  constructor() { inject(DestroyRef).onDestroy(() => { this.destroyed = true; }); }
+  constructor() {
+    const destroyRef = inject(DestroyRef);
+    destroyRef.onDestroy(() => { this.destroyed = true; });
+    if (isPlatformBrowser(inject(PLATFORM_ID))) {
+      const timer = inject(NgZone).runOutsideAngular(() =>
+        window.setInterval(() => this.refreshClock(), 30000));
+      destroyRef.onDestroy(() => window.clearInterval(timer));
+    }
+  }
 
   @Input({ required: true }) slug!: string;
   @Input() compact = false;
@@ -58,14 +70,37 @@ export class SlotPickerComponent implements OnInit {
   readonly selectedDateIndex = signal(0);
   readonly selectedSlotKey = signal<string | null>(null);
 
-  readonly days = computed(() => this.availability()?.days ?? []);
+  private readonly now = signal(Date.now());
+  readonly days = computed(() => this.availability()?.days.map(day => ({
+    ...day, slots: day.slots.filter(slot => Date.parse(slot.startsAt) > this.now()),
+  })) ?? []);
   readonly currentDay = computed(() => this.days()[this.selectedDateIndex()] ?? null);
   readonly slots = computed(() => this.currentDay()?.slots ?? []);
+  readonly groups = computed(() => ['Morning', 'Afternoon', 'Evening'].map((label, index) => ({
+    label, slots: this.slots().filter(slot => this.periodIndex(slot) === index),
+  })).filter(group => group.slots.length));
+  readonly nextSlot = computed(() => this.days().find(day => day.slots.length)?.slots[0]);
   readonly multipleDoctors = computed(() => new Set(this.slots().map(slot => slot.doctorId)).size > 1);
   readonly hasAnySlots = computed(() => this.days().some(day => day.slots.length > 0));
 
   async ngOnInit(): Promise<void> {
     await this.loadAvailability();
+  }
+
+  private periodIndex(slot: MarketplaceAvailabilitySlot): number {
+    const hour = Number(slot.time.split(':')[0]);
+    return hour < 12 ? 0 : hour < 17 ? 1 : 2;
+  }
+
+  @HostListener('document:visibilitychange')
+  refreshClock(): void {
+    if (document.hidden) return;
+    const hadSlots = this.slots().length > 0;
+    this.now.set(Date.now());
+    if (hadSlots && !this.slots().length && this.hasAnySlots()) {
+      this.selectedDateIndex.set(this.days().findIndex(day => day.slots.length > 0));
+      this.revealSelectedDate();
+    }
   }
 
   async loadAvailability(): Promise<void> {
@@ -75,15 +110,14 @@ export class SlotPickerComponent implements OnInit {
       const data = this.fromDate
         ? await this.marketplace.getAvailability(this.slug, 1, this.fromDate)
         : await this.marketplace.getAvailability(this.slug, 7);
-      if (this.period !== 'any') {
-        data.days = data.days.map(day => ({ ...day, slots: day.slots.filter(slot => {
-          const hour = Number(slot.time.slice(0, 2));
-          return this.period === 'morning' ? hour < 12 : this.period === 'afternoon' ? hour >= 12 && hour < 17 : hour >= 17;
-        }) }));
-      }
-      this.availability.set(data);
+      const period = ['morning', 'afternoon', 'evening'].indexOf(this.period);
+      this.now.set(Date.now());
+      this.availability.set({ ...data, days: data.days.map(day => ({
+        ...day, slots: day.slots.filter(slot => period < 0 || this.periodIndex(slot) === period)
+          .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt)),
+      })) });
       // Auto-select first day with slots
-      const firstDayWithSlots = data.days.findIndex(day => day.slots.length > 0);
+      const firstDayWithSlots = this.days().findIndex(day => day.slots.length > 0);
       if (firstDayWithSlots >= 0) this.selectedDateIndex.set(firstDayWithSlots);
     } catch {
       this.error.set('Could not load available times. Please try again.');
@@ -114,6 +148,10 @@ export class SlotPickerComponent implements OnInit {
   }
 
   selectSlot(slot: MarketplaceAvailabilitySlot, day: MarketplaceAvailabilityDay): void {
+    if (!(Date.parse(slot.startsAt) > Date.now())) {
+      this.refreshClock();
+      return;
+    }
     const key = `${day.date}-${slot.doctorId}-${slot.time}`;
     this.selectedSlotKey.set(key);
     this.slotSelected.emit({
@@ -133,7 +171,7 @@ export class SlotPickerComponent implements OnInit {
   }
 
   formatDayLabel(dateStr: string): string {
-    return appointmentDayLabel(dateStr, this.availability()?.timezone);
+    return appointmentDayLabel(dateStr, this.availability()?.timezone, new Date(this.now())).split(',')[0];
   }
 
   formatDate(dateStr: string): string {

@@ -239,6 +239,8 @@ The clinic workspace sells one result: more managed appointments. Website editin
 
 Platform staff review provider evidence, moderate reviews, handle clinic status, and monitor marketplace quality. Staff routes and permissions remain separate from clinic administration.
 
+The verification queue distinguishes missing experience from zero years and labels missing registration details. Rejection needs a reason; publication eligibility remains server-controlled.
+
 ## Domain boundaries
 
 Keep a modular Spring Boot application while traffic and team size are small. Each domain owns its data access and exposes services to other domains; controllers must not query another domain's tables directly.

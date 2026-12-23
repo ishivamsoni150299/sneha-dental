@@ -77,24 +77,25 @@ interface Submission {
     }
     @else {
       @for (dentist of submissions(); track dentist.id) {
-        <article class="mt-6 rounded-2xl border border-ui-line bg-white p-6 shadow-sm">
-          <h2 class="text-xl font-bold text-ui-ink">{{ dentist.full_name }}</h2>
-          <p class="mt-1 text-sm text-gray-500">Last updated {{ dentist.updated_at | date:'medium' }}</p>
+        <article class="ui-card mt-4 p-4 [overflow-wrap:anywhere] sm:p-6" [attr.aria-busy]="busy() === dentist.id">
+          <h2 class="ui-heading ui-heading-interface capitalize">{{ dentist.full_name }}</h2>
+          <p class="ui-caption mt-1">Last updated {{ dentist.updated_at | date:'medium' }}</p>
           <dl class="mt-4 grid gap-4 text-sm sm:grid-cols-2">
             <div><dt class="text-gray-500">Contact</dt><dd>{{ dentist.email || 'No email' }} · {{ dentist.phone_e164 || 'No phone' }}</dd></div>
-            <div><dt class="text-gray-500">Qualifications and speciality</dt><dd>{{ dentist.qualification }} · {{ dentist.speciality }} · {{ dentist.experience_years ?? 0 }} years</dd></div>
-            <div><dt class="text-gray-500">Registration</dt><dd>{{ dentist.registration_number }} · {{ dentist.registration_council }}</dd></div>
+            <div><dt class="ui-caption">Qualifications and speciality</dt><dd>{{ dentist.qualification || 'Qualification not provided' }} · {{ dentist.speciality || 'Speciality not provided' }} · {{ dentist.experience_years == null ? 'Experience not provided' : dentist.experience_years + ' years' }}</dd></div>
+            <div><dt class="ui-caption">Registration</dt><dd>{{ dentist.registration_number || 'Number not provided' }} · {{ dentist.registration_council || 'Council not provided' }}</dd></div>
             <div><dt class="text-gray-500">Active practice locations</dt><dd>{{ dentist.locations || 'No active location' }}</dd></div>
           </dl>
           @if (dentist.biography) { <p class="mt-4 whitespace-pre-line text-sm text-ui-ink-soft">{{ dentist.biography }}</p> }
-          <label class="mt-5 block text-sm font-semibold" [for]="'reason-' + dentist.id">Reason (required to reject)</label>
-          <textarea #reason [id]="'reason-' + dentist.id" maxlength="1000" rows="2" class="mt-2 w-full rounded-xl border border-ui-line-strong p-3" [disabled]="busy() !== null"></textarea>
+          <label class="ui-label mt-5 block" [for]="'reason-' + dentist.id">Reason (required to reject)</label>
+          <textarea #reason [id]="'reason-' + dentist.id" maxlength="1000" rows="2" class="ui-field mt-2" [disabled]="busy() !== null" placeholder="Explain what the dentist needs to correct."></textarea>
+          @if (busy() === dentist.id) { <p role="status" class="ui-caption mt-2">Saving decision…</p> }
           <div class="mt-4 flex flex-wrap gap-3">
             <button class="ui-btn ui-btn-primary" [disabled]="busy() !== null" (click)="review(dentist, 'verify', '')">Approve and publish</button>
-            <button class="ui-btn ui-btn-secondary" [disabled]="busy() !== null" (click)="review(dentist, 'reject', reason.value)">Reject</button>
+            <button class="ui-btn ui-btn-secondary" [disabled]="busy() !== null" (click)="review(dentist, 'reject', reason.value); ifEmptyFocus(reason)">Reject</button>
           </div>
         </article>
-      } @empty { @if (!error()) { <p class="mt-6 text-gray-500">No dentists awaiting verification.</p> } }
+      } @empty { @if (!error()) { <p role="status" class="ui-body mt-6">No dentists awaiting verification.</p> } }
     }
   `,
 })
@@ -160,6 +161,10 @@ export class DentistVerificationComponent implements OnInit {
       this.submissions.set(await response.json() as Submission[]);
     } catch (error) { this.error.set((error as Error).message); }
     finally { this.loading.set(false); }
+  }
+
+  ifEmptyFocus(field: HTMLTextAreaElement): void {
+    if (!field.value.trim()) field.focus();
   }
 
   async review(dentist: Submission, action: 'verify' | 'reject', reason: string): Promise<void> {

@@ -3,6 +3,9 @@ import { MarketplaceService, type MarketplaceAvailability } from '../../../core/
 import { SlotPickerComponent } from './slot-picker.component';
 
 describe('SlotPickerComponent', () => {
+  beforeEach(() => {
+    spyOn(Date, 'now').and.returnValue(Date.parse('2026-09-07T10:00:00+05:30'));
+  });
   const availability: MarketplaceAvailability = {
     dentistSlug: 'sample', timezone: 'Asia/Kolkata', days: [
       { date: '2026-09-08', slots: [{ doctorId: 'one', doctorName: 'Dr. One', time: '10:00', startsAt: '2026-09-08T10:00:00+05:30' }] },
@@ -22,6 +25,17 @@ describe('SlotPickerComponent', () => {
     fixture.detectChanges();
     return { fixture, component: fixture.componentInstance, service };
   }
+
+  it('rejects a stale click and advances to the next available day at the start time', async () => {
+    const { component } = await setup();
+    const selected = spyOn(component.slotSelected, 'emit');
+    const day = availability.days[0];
+    (Date.now as jasmine.Spy).and.returnValue(Date.parse(day.slots[0].startsAt));
+    component.selectSlot(day.slots[0], day);
+    expect(selected).not.toHaveBeenCalled();
+    expect(component.currentDay()?.date).toBe(availability.days[1].date);
+    expect(component.days()[0].slots).toEqual([]);
+  });
 
   it('clears a selected time when the patient switches dates', async () => {
     const { fixture, component } = await setup();

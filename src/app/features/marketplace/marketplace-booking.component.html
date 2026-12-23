@@ -35,10 +35,10 @@
       <div class="receipt-mark" aria-hidden="true"><i class="ph ph-paper-plane-tilt"></i></div>
       <p class="ui-caption">Pending {{ isIndependent() ? 'dentist' : 'clinic' }} confirmation</p>
       <h1 id="booking-receipt-title" tabindex="-1" class="ui-heading ui-heading-interface mt-2">Your request was sent</h1>
-      <p class="ui-body mt-3">{{ clinic()!.name }} will review your request. Wait for confirmation before your {{ booking.consultationMode === 'video' ? 'call' : 'visit' }}.</p>
+      <p class="ui-body mt-3">{{ providerName() }} will review your request. Wait for confirmation before your {{ booking.consultationMode === 'video' ? 'call' : 'visit' }}.</p>
       <dl class="ui-card my-6 space-y-4 p-5 text-sm">
         <div><dt class="ui-caption">Requested time</dt><dd class="mt-1 font-semibold">{{ formattedDate(booking.date) }} · {{ formatSlotDisplay(booking.time) }} IST</dd></div>
-        <div><dt class="ui-caption">Dentist / clinic</dt><dd class="mt-1 font-semibold">{{ clinic()!.name }}</dd></div>
+        <div><dt class="ui-caption">Dentist / clinic</dt><dd class="mt-1 font-semibold">{{ providerName() }}</dd></div>
         <div><dt class="ui-caption">Reference</dt><dd class="mt-1 font-mono">{{ booking.ref }}</dd></div>
       </dl>
       <a routerLink="/appointments" [queryParams]="patientAuth.isSignedIn() ? {} : { claim: booking.ref }" class="ui-btn ui-btn-primary ui-btn-block">View my appointments</a>
@@ -56,7 +56,7 @@
       <section class="booking-intro mx-auto max-w-2xl" [class]="embeddedSlug ? 'pb-5' : 'px-4 py-4 sm:px-6 sm:py-6'" [class.video-booking]="consultationMode() === 'video'">
         @if (!embeddedSlug) { <a [routerLink]="['/dentists', clinic()!.marketplaceSlug]" class="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-blue-700"><i class="ph ph-arrow-left" aria-hidden="true"></i> Back to profile</a> }
         <div class="practice-summary mt-2 flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
-          <div>@if (!embeddedSlug) { <h1 class="booking-title mt-1 text-2xl font-semibold text-ui-ink sm:text-3xl">{{ consultationMode() === 'video' ? 'Book a video consultation' : 'Request an appointment' }}</h1> }<p class="booking-provider mt-1 text-sm text-gray-500">{{ clinic()!.name }}@if (consultationMode() !== 'video') { · {{ clinic()!.marketplaceProfile?.locality }}}</p></div>
+          <div>@if (!embeddedSlug) { <h1 class="booking-title mt-1 text-2xl font-semibold text-ui-ink sm:text-3xl">{{ consultationMode() === 'video' ? 'Request a video consultation' : 'Request an appointment' }}</h1> }<p class="booking-provider mt-1 text-sm text-gray-500">{{ providerName() }}@if (consultationMode() !== 'video') { · {{ clinic()!.marketplaceProfile?.locality }}}</p></div>
         </div>
         @if (consultationMode() === 'video' && !embeddedSlug) {
           <ol class="video-progress" aria-label="Video booking progress">
@@ -119,7 +119,7 @@
               @if (slot.doctorName) {
                 <span class="ui-body mt-1 block font-normal">
                   <i [class]="consultationMode() === 'video' ? 'ph ph-video-camera' : 'ph ph-stethoscope'" aria-hidden="true"></i>
-                  {{ slot.doctorName }}
+                  <span class="capitalize">{{ slot.doctorName }}</span>
                 </span>
               }
             </p>

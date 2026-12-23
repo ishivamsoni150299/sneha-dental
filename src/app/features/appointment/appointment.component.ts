@@ -581,6 +581,13 @@ export class AppointmentComponent implements OnInit, OnChanges, OnDestroy {
     }
 
     this.form.markAllAsTouched();
+    if (this.simpleBooking && this.preselectedSlot) {
+      const { date, time } = this.preselectedSlot;
+      if (!(Date.parse(`${date}T${time}+05:30`) > Date.now())) {
+        this.error.set('This time has passed. Select Change time to choose another appointment.');
+        return;
+      }
+    }
     this.validateScheduleFields();
     if (this.form.invalid) {
       this.focusFirstInvalidField([
