@@ -404,6 +404,28 @@ describe('MarketplaceBookingComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Pending clinic confirmation');
   });
 
+  it('blocks a stale hold even when the browser timer was suspended and lets the patient retry', async () => {
+    const fixture = await createStateFixture(clinic());
+    fixture.nativeElement.querySelector('button[aria-label="10:00 AM · Dr. Asha"]').click();
+    fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+    const form = fixture.debugElement.query(By.directive(AppointmentComponent)).componentInstance as AppointmentComponent;
+    const service = TestBed.inject(AppointmentService);
+    form.form.patchValue({ name: 'Test Patient', phone: '9876543210', privacyAccepted: true });
+    spyOn(form.mobileVerification()!, 'canSubmit').and.returnValue(true);
+    form.holdExpiresAt.set(new Date(Date.now() - 1000).toISOString());
+    await form.onSubmit(); fixture.detectChanges();
+    expect(service.bookAppointment).not.toHaveBeenCalled();
+    expect(form.holdToken()).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Retry this time');
+    spyOn(service, 'holdSlot').and.resolveTo({ holdToken: 'fresh', expiresAt: new Date(Date.now() + 60000).toISOString() });
+    await form.retrySelectedTime(); fixture.detectChanges();
+    expect(document.activeElement?.id).toBe('quick-booking-title');
+    expect(form.form.controls.name.value).toBe('Test Patient');
+    expect(form.holdToken()).toBe('fresh');
+    expect(form.holdExpired()).toBeFalse();
+    expect(service.bookAppointment).not.toHaveBeenCalled();
+  });
+
   it('retains entered details when changing an in-clinic time', async () => {
     const fixture = await createStateFixture(clinic());
     fixture.nativeElement.querySelector('button[aria-label="10:00 AM · Dr. Asha"]').click();

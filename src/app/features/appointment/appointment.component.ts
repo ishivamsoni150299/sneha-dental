@@ -4,6 +4,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   EventEmitter,
+  NgZone,
   Input,
   Output,
   inject,
@@ -84,6 +85,25 @@ export class AppointmentComponent implements OnInit, OnChanges, OnDestroy {
   readonly totalSteps = 3;
   holdToken = signal<string | null>(null);
   holdExpiresAt = signal<string | null>(null);
+  readonly holdExpired = signal(false);
+  private readonly zone = inject(NgZone);
+  private expiryTimer?: ReturnType<typeof setTimeout>;
+
+  private checkHoldExpiry(): void {
+    clearTimeout(this.expiryTimer);
+    const expires = this.holdExpiresAt();
+    if (!this.simpleBooking || !expires || this.submitting()) return;
+    const remaining = Date.parse(expires) - Date.now();
+    if (remaining > 0) {
+      this.expiryTimer = this.zone.runOutsideAngular(() =>
+        setTimeout(() => this.checkHoldExpiry(), Math.min(remaining, 2147483647)));
+      return;
+    }
+    this.holdToken.set(null);
+    this.holdExpiresAt.set(null);
+    this.holdExpired.set(true);
+    this.error.set('Your temporary reservation expired. Retry this time to check availability or choose another time.');
+  }
   holdingSlot = signal(false);
 
   readonly stepLabels = [
@@ -124,6 +144,7 @@ export class AppointmentComponent implements OnInit, OnChanges, OnDestroy {
       }
       this.holdToken.set(res.holdToken);
       this.holdExpiresAt.set(res.expiresAt);
+      this.checkHoldExpiry();
       return true;
     } catch (err: unknown) {
       if (request !== this.holdRequest) return false;
@@ -335,6 +356,8 @@ export class AppointmentComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   private async applyPreselectedSlot(): Promise<void> {
+    clearTimeout(this.expiryTimer);
+    this.holdExpired.set(false);
     this.holdRequest++;
     this.holdingSlot.set(false);
     const slot = this.preselectedSlot;
@@ -380,6 +403,7 @@ export class AppointmentComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   ngOnDestroy() {
+    clearTimeout(this.expiryTimer);
     this.holdRequest++;
     this.slotRequest++;
     this.subs.unsubscribe();
@@ -447,6 +471,8 @@ export class AppointmentComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   async retrySelectedTime(): Promise<void> {
+    // The retry button is removed as soon as the error clears.
+    this.document.getElementById('quick-booking-title')?.focus();
     this.error.set(null);
     await this.applyPreselectedSlot();
   }
@@ -582,6 +608,11 @@ export class AppointmentComponent implements OnInit, OnChanges, OnDestroy {
 
     this.form.markAllAsTouched();
     if (this.simpleBooking && this.preselectedSlot) {
+      if (this.slotsLoading() || !this.holdToken()) return;
+      if (!(Date.parse(this.holdExpiresAt() ?? '') > Date.now())) {
+        this.checkHoldExpiry();
+        return;
+      }
       const { date, time } = this.preselectedSlot;
       if (!(Date.parse(`${date}T${time}+05:30`) > Date.now())) {
         this.error.set('This time has passed. Select Change time to choose another appointment.');
@@ -649,6 +680,7 @@ export class AppointmentComponent implements OnInit, OnChanges, OnDestroy {
       this.error.set(message);
     } finally {
       this.submitting.set(false);
+      this.checkHoldExpiry();
     }
   }
 }

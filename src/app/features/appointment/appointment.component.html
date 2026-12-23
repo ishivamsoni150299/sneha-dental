@@ -58,13 +58,15 @@
       <app-booking-otp [phone]="form.controls.phone.value || ''" />
       @if (holdingSlot()) { <p role="status" class="ui-body">Reserving your selected time…</p> }
       @if (error()) {
-        <div role="alert" class="ui-alert ui-alert-danger">
+        <div role="alert" class="ui-alert ui-alert-danger flex-col">
           <p>{{ error() }}</p>
-          @if (slotLoadFailed()) {<button type="button" (click)="retrySelectedTime()" [disabled]="slotsLoading() || holdingSlot()" class="ui-btn ui-btn-primary mt-3">Retry this time</button>}
-          <button type="button" (click)="changeTime.emit()" class="ui-btn ui-btn-secondary mt-3">Choose another time</button>
+          @if (slotLoadFailed() || holdExpired()) {
+            <button type="button" (click)="retrySelectedTime()" [disabled]="slotsLoading() || holdingSlot()" class="ui-btn ui-btn-primary w-full">Retry this time</button>
+          }
+          <button type="button" (click)="changeTime.emit()" class="ui-btn ui-btn-secondary w-full">Choose another time</button>
         </div>
       }
-      <button type="submit" [disabled]="submitting() || holdingSlot() || slotsLoading()" class="ui-btn ui-btn-primary ui-btn-block min-h-12">
+      <button type="submit" [disabled]="submitting() || holdingSlot() || slotsLoading() || holdExpired() || !holdToken()" class="ui-btn ui-btn-primary ui-btn-block min-h-12">
         {{ submitting() ? 'Sending request…' : holdingSlot() ? 'Reserving time…' : 'Send appointment request' }}
       </button>
       <p class="ui-caption text-center">No platform booking fee. Wait for confirmation before your {{ bookingContext?.consultationMode === 'video' ? 'call' : 'visit' }}.</p>
