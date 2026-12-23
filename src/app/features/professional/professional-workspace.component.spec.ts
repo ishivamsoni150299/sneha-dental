@@ -22,6 +22,34 @@ describe('ProfessionalWorkspaceComponent', () => {
     expect(body.schedule.daysOff).toEqual(['2026-12-25']);
     expect(api.fetch.calls.mostRecent().args[0]).toBe('/api/providers/me/locations/location-1/schedule');
   });
+  it('copies independent weekday breaks without touching weekends or replacing edited hours', () => {
+    const component = TestBed.createComponent(ProfessionalWorkspaceComponent).componentInstance;
+    component.selectLocation('practice');
+    component.hours[0] = { enabled: true, start: '10:00', end: '18:00', breaks: [{ start: '12:00', end: '13:00' }] };
+    component.hours[2].start = '08:00';
+    expect(component.canCopyMonday()).toBeFalse();
+    component.hours[2].start = '09:00';
+    component.copyMonday();
+    component.hours[1].breaks[0].start = '12:30';
+    expect(component.hours[4]).toEqual(component.hours[0]);
+    expect(component.hours[0].breaks[0].start).toBe('12:00');
+    expect(component.hours[5].enabled).toBeFalse();
+    expect(component.canCopyMonday()).toBeFalse();
+  });
+  it('prevents duplicate dates and keeps days off separate by practice', () => {
+    const component = TestBed.createComponent(ProfessionalWorkspaceComponent).componentInstance;
+    const input = document.createElement('input');
+    input.type = 'date';
+    input.value = '2027-03-15';
+    component.addDayOff(input);
+    input.value = '2027-03-15';
+    component.addDayOff(input);
+    expect(component.daysOff).toEqual(['2027-03-15']);
+    expect(component.dateError()).toContain('already');
+    component.selectLocation('another');
+    expect(component.daysOff).toEqual([]);
+    expect(component.dateError()).toBeNull();
+  });
   it('keeps schedule edits after a conflict and shows the error', async () => {
     const component = TestBed.createComponent(ProfessionalWorkspaceComponent).componentInstance;
     component.practices.set([{ id: 'location-1', name: 'Practice', city: 'Noida', status: 'active', schedule: {} }]);

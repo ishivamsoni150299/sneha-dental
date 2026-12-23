@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
 import { formatSlotDisplay } from '../../core/services/doctor.service';
@@ -31,7 +31,8 @@ interface Practice { id: string; name: string; city: string; status: string; sch
       <main class="mx-auto max-w-6xl px-4 py-6 sm:py-10">
         <h1 class="ui-heading ui-heading-interface">{{ tab() === 'appointments' ? 'Your appointments' : tab() === 'availability' ? 'Your hours' : 'Your profile' }}</h1>
         <p class="ui-caption mt-2">{{ tab() === 'appointments' ? 'Open Pending to review new requests. Times in IST.' : tab() === 'availability' ? 'Choose when patients can book. Times in IST.' : 'Keep your practice and registration details up to date.' }}</p>
-        @if (verificationStatus() && verificationStatus() !== 'verified') {
+        @let needsHours = practices().length > 0 && !hasBookableHours();
+        @if (verificationStatus() && verificationStatus() !== 'verified' && tab() !== (needsHours ? 'availability' : 'profile')) {
           <section class="mt-5 ui-card p-5" aria-labelledby="dentist-setup-title">
             <h2 id="dentist-setup-title" class="font-semibold">{{ verificationStatus() === 'pending' ? 'Your profile is under review' : 'Get ready for patient bookings' }}</h2>
             @if (verificationStatus() === 'pending') {
@@ -45,7 +46,7 @@ interface Practice { id: string; name: string; city: string; status: string; sch
                 <li>3. Verification <span class="block text-ui-ink-muted">{{ verificationStatus() === 'rejected' ? 'Update the details flagged in your profile' : 'Submit your council registration for review' }}</span></li>
               </ol>
               </details>
-              <button (click)="selectTab(practices().length && !hasBookableHours() ? 'availability' : 'profile')" [disabled]="saving() || profileEditor()?.saving() || profileEditor()?.savingLocation()" class="ui-btn ui-btn-primary mt-4">{{ practices().length && !hasBookableHours() ? 'Set appointment hours' : hasBookableHours() ? 'Review and submit profile' : 'Complete your profile' }}</button>
+              <button (click)="selectTab(needsHours ? 'availability' : 'profile')" [disabled]="saving() || profileEditor()?.saving() || profileEditor()?.savingLocation()" class="ui-btn ui-btn-primary mt-4">{{ needsHours ? 'Set appointment hours' : hasBookableHours() ? 'Review and submit profile' : 'Complete your profile' }}</button>
             }
           </section>
         }
@@ -151,9 +152,10 @@ interface Practice { id: string; name: string; city: string; status: string; sch
                 </label>
               }
               <form (ngSubmit)="saveSchedule()">
-                <fieldset [disabled]="saving()" class="mt-4">
+                <fieldset [disabled]="saving()" class="mt-4 min-w-0">
+                  <legend class="ui-label">Select your working days</legend>
                   @for (day of days; track day.key; let i = $index) {
-                    <div class="professional-schedule-day border-b border-ui-line py-4">
+                    <div class="professional-schedule-day border-b border-ui-line py-2" role="group" [attr.aria-label]="day.label">
                       <label class="flex min-h-11 items-center gap-3 font-semibold"><input type="checkbox" [(ngModel)]="hours[i].enabled" [name]="day.key + '-enabled'" class="h-5 w-5 accent-blue-600">{{ day.label }}</label>
                       @if (hours[i].enabled) {
                         <div class="professional-opening-hours mt-2 grid grid-cols-2 gap-3">
@@ -168,12 +170,27 @@ interface Practice { id: string; name: string; city: string; status: string; sch
                           </div>
                         }
                         <button type="button" (click)="hours[i].breaks.push({start:'13:00', end:'14:00'})" [disabled]="hours[i].breaks.length >= 10" class="ui-btn ui-btn-ghost mt-2">+ Add break</button>
+                        @if (i === 0 && canCopyMonday()) {
+                          <button type="button" class="ui-btn ui-btn-secondary mt-2 w-full" (click)="copyMonday()">Copy to Tue–Fri (with breaks)</button>
+                        }
                       }
                     </div>
                   }
-                  <label class="mt-5 block text-sm font-semibold">Days off (one date per line, YYYY-MM-DD)
-                    <textarea [(ngModel)]="daysOff" name="daysOff" rows="3" placeholder="2026-12-25" class="ui-field mt-2 text-base"></textarea>
-                  </label>
+                  <details class="mt-3" [open]="daysOff.length > 0">
+                    <summary class="ui-disclosure-summary">Days off ({{ daysOff.length }})</summary>
+                    <label class="ui-label" for="day-off">Choose a date to block</label>
+                    <div class="mt-2 flex flex-wrap gap-2">
+                      <input id="day-off" #dateInput type="date" class="ui-field min-w-0 flex-auto text-base" (input)="dateError.set(null)">
+                      <button type="button" class="ui-btn ui-btn-secondary" (click)="addDayOff(dateInput)">Add date</button>
+                    </div>
+                    @if (dateError()) { <p class="ui-error" role="alert">{{ dateError() }}</p> }
+                    @for (date of daysOff; track date) {
+                      <div class="flex items-center justify-between gap-2 border-b border-ui-line">
+                        <span>{{ date | date:'d MMM y' }}</span>
+                        <button type="button" class="ui-btn ui-btn-ghost" [attr.aria-label]="'Remove day off ' + date" (click)="daysOff.splice($index, 1); dateError.set(null)">Remove</button>
+                      </div>
+                    }
+                  </details>
                   <button class="ui-btn ui-btn-primary mt-4 w-full" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Save availability' }}</button>
                 </fieldset>
               </form>
@@ -216,7 +233,28 @@ export class ProfessionalWorkspaceComponent implements OnInit {
   readonly days = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].map((label, i) => ({ label, key: ['mon','tue','wed','thu','fri','sat','sun'][i] }));
   selectedId = '';
   hours: Day[] = [];
-  daysOff = '';
+  daysOff: string[] = [];
+  readonly dateError = signal<string | null>(null);
+  readonly dateInput = viewChild<ElementRef<HTMLInputElement>>('dateInput');
+  canCopyMonday(): boolean {
+    return this.hours[0]?.enabled && this.hours.slice(1, 5).every(day =>
+      !day.enabled && !day.breaks.length && day.start === '09:00' && day.end === '17:00');
+  }
+  copyMonday(): void {
+    if (!this.canCopyMonday()) return;
+    for (let i = 1; i <= 4; i++) this.hours[i] = structuredClone(this.hours[0]);
+    this.message.set('Monday copied to Tuesday–Friday. Review your hours before saving.');
+  }
+  addDayOff(input: HTMLInputElement): void {
+    if (!input.value || !input.validity.valid || this.daysOff.includes(input.value)) {
+      this.dateError.set(input.value && input.validity.valid ? 'That day is already on the list.' : 'Choose a valid date.');
+      input.focus();
+      return;
+    }
+    this.daysOff = [...this.daysOff, input.value].sort();
+    this.dateError.set(null);
+    input.value = '';
+  }
   reason = '';
   hasBookableHours(): boolean {
     return this.practices().some(practice => {
@@ -281,13 +319,26 @@ export class ProfessionalWorkspaceComponent implements OnInit {
       const saved = schedule[day.key] as Partial<Day> | undefined;
       return { enabled: saved?.enabled ?? false, start: saved?.start ?? '09:00', end: saved?.end ?? '17:00', breaks: structuredClone(saved?.breaks ?? []) };
     });
-    this.daysOff = ((schedule['daysOff'] ?? []) as string[]).join('\n');
+    this.daysOff = [...new Set((schedule['daysOff'] ?? []) as string[])].sort();
+    const date = this.dateInput()?.nativeElement;
+    if (date) date.value = '';
+    this.dateError.set(null);
     this.message.set(null);
   }
   async saveSchedule(): Promise<void> {
     if (this.saving() || !this.selectedId) return;
+    const date = this.dateInput()?.nativeElement;
+    if (date && (date.value || !date.validity.valid)) {
+      this.addDayOff(date);
+      if (this.dateError()) {
+        const section = date.closest('details');
+        if (section) section.open = true;
+        date.focus();
+        return;
+      }
+    }
     const schedule: Record<string, unknown> = Object.fromEntries(this.days.map((day, i) => [day.key, { ...this.hours[i], breaks: [...this.hours[i].breaks].sort((a,b) => a.start.localeCompare(b.start)) }]));
-    schedule['daysOff'] = [...new Set(this.daysOff.split(/\s+/).filter(Boolean))];
+    schedule['daysOff'] = [...this.daysOff];
     this.saving.set(true); this.error.set(null); this.message.set(null);
     try {
       await this.request(`/api/providers/me/locations/${this.selectedId}/schedule`, { schedule });
