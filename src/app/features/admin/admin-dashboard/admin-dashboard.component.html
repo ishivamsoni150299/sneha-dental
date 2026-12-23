@@ -570,7 +570,7 @@
               <p class="text-ui-ink-muted font-semibold text-sm">No results match your search</p>
               <button type="button" (click)="clearFilters()" class="ui-btn ui-btn-secondary mt-2">Clear filters</button>
             } @else {
-              <p class="text-ui-ink-muted font-semibold text-sm">{{ appointments().length ? 'No visits in this view' : 'No appointments yet' }}</p>
+              <p role="status" class="ui-body font-semibold">{{ activeTab() === 'pending' ? 'No requests need confirmation' : activeTab() === 'today' ? 'No appointments today' : 'No appointments yet' }}</p>
               @if (appointments().length) {
                 @if (activeTab() !== 'pending' && counts().pending > 0) {
                   <button type="button" (click)="selectView('pending')" class="ui-btn ui-btn-primary mt-2">Review pending requests ({{ counts().pending }})</button>

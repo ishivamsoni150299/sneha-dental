@@ -271,8 +271,8 @@ export class SeoService {
           isPartOf: { '@id': `${origin}/#website` },
           about: {
             '@type': 'MedicalBusiness',
-            name: 'Verified dentists and dental clinics in India',
-            areaServed: 'India',
+            name: 'Verified dentists and dental clinics in Delhi NCR',
+            areaServed: 'Delhi NCR, India',
             medicalSpecialty: [
               'Dentistry',
               'Endodontics',

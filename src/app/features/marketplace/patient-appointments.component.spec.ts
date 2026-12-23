@@ -289,12 +289,15 @@ describe('PatientAppointmentsComponent', () => {
     api.reschedule.and.rejectWith(new Error('Please try again.'));
     await component.saveReschedule();
     expect(component.rescheduleSaveError()).toBe('Please try again.');
+    expect(component.rescheduledAppointmentId()).toBeNull();
     expect(component.rescheduleForm.controls.time.value).toBe('11:30');
     expect(component.rescheduleId()).toBe('appointment-1');
     api.reschedule.and.resolveTo({ ...appointmentSummary(), time: '11:30', status: 'pending' });
     await component.saveReschedule();
     expect(component.rescheduleId()).toBeNull();
     expect(component.appointments()[0].status).toBe('pending');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Time change requested for 11:30 AM IST');
   });
 
   it('submits a review only for a completed appointment and shows moderation state', async () => {

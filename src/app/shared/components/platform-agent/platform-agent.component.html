@@ -30,6 +30,9 @@
         }
       </div>
       @if (!hasTask()) {
+        @if (auth.currentUser() && availabilityChecked() && !available()) {
+          <p class="ui-caption" role="status">Voice and chat are unavailable right now. Choose a task below to continue.</p>
+        }
         <div class="task-menu" role="group" aria-label="Suggested tasks">
           @for (shortcut of shortcuts(); track shortcut.title) {
             <button type="button" [disabled]="busy()" (click)="choose(shortcut)">

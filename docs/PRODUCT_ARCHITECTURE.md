@@ -201,6 +201,8 @@ The marketplace is the main product. A clinic website is an optional acquisition
 
 ### Patient flow
 
+Rescheduling shows a pending time-change notice only after the API accepts the request. Mili keeps task shortcuts available when voice and chat are offline. Platform home hosts skip tenant discovery; clinic subdomains and custom domains still resolve their own configuration.
+
 The marketplace picker groups IST times by morning, afternoon (12:00 onward) and evening (17:00 onward). It filters elapsed starts on resume and every 30 seconds while visible. Changing time reloads availability. A request still needs provider confirmation; client-side time checks do not replace server validation.
 
 ```mermaid
@@ -219,6 +221,8 @@ flowchart LR
 Patients should never need to understand the clinic website product. Shared navigation provides Find a dentist, My appointments, and Sign in (or the authenticated account/workspace). Dentist and clinic signup links appear on the shared home page.
 
 ### Clinic flow
+
+The dashboard distinguishes an empty day from an empty confirmation queue. Clinic checkout displays monthly pricing only. Independent dentists can view their profile while verification is pending.
 
 ```mermaid
 flowchart LR

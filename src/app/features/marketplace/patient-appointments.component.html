@@ -79,6 +79,9 @@
                 @if (appointment.status === 'pending') {
                   <p class="border-b border-ui-line bg-amber-50 px-5 py-3 text-sm text-amber-900">Request sent. Wait for confirmation here before visiting the clinic or joining a video call.</p>
                 }
+                @if (rescheduledAppointmentId() === appointment.id && appointment.status === 'pending') {
+                  <p role="status" class="ui-alert">Time change requested for {{ formatSlotDisplay(appointment.time) }} IST. Wait for confirmation before your appointment.</p>
+                }
                 @if (cancelledAppointmentId() === appointment.id && appointment.status === 'cancelled') {
                   <p role="status" class="border-b border-ui-line bg-ui-muted px-5 py-3 text-sm text-ui-ink">Appointment cancelled. Your reserved time has been released.</p>
                 }

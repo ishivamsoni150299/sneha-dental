@@ -43,9 +43,12 @@ interface Practice { id: string; name: string; city: string; status: string; sch
         @let needsHours = practices().length > 0 && !hasBookableHours();
         @if (tab() === 'appointments' && verificationStatus() && verificationStatus() !== 'verified') {
           <div class="ui-alert mt-4 flex flex-wrap items-center justify-between gap-2">
-            @if (verificationStatus() === 'pending') { Your profile is under review. }
+            @if (verificationStatus() === 'pending') {
+              <span role="status">Your profile is under review. Online bookings require verification and publication.</span>
+              <button type="button" (click)="selectTab('profile')" [disabled]="busy()" class="ui-btn ui-btn-secondary">View profile</button>
+            }
             @else {
-              <span>{{ verificationStatus() === 'rejected' ? 'Your profile needs changes.' : 'Finish setup to receive online bookings.' }}</span>
+              <span>{{ verificationStatus() === 'rejected' ? 'Your profile needs changes. Check your details before resubmitting.' : 'Finish setup to receive online bookings.' }}</span>
               <button (click)="selectTab(needsHours ? 'availability' : 'profile')" [disabled]="busy()" class="ui-btn ui-btn-secondary">{{ needsHours ? 'Set appointment hours' : hasBookableHours() ? 'Review and submit profile' : 'Complete your profile' }}</button>
             }
           </div>

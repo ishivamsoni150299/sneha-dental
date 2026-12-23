@@ -70,6 +70,7 @@ export class PlatformAgentComponent {
     }
   });
   readonly available = signal(false);
+  readonly availabilityChecked = signal(false);
   readonly busy = signal(false);
   readonly voice = signal<'off' | 'connecting' | 'listening' | 'speaking'>('off');
   readonly muted = signal(false);
@@ -123,6 +124,7 @@ export class PlatformAgentComponent {
       const status = await response.json() as { available?: boolean };
       this.available.set(status.available === true);
     } catch { this.available.set(false); }
+    finally { this.availabilityChecked.set(true); }
   }
 
   close(): void { this.stopVoice(); }

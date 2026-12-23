@@ -34,6 +34,15 @@ describe('PlatformAgentComponent', () => {
     fixture.detectChanges(); await fixture.whenStable();
   });
 
+  it('keeps shortcuts available when voice and chat are offline', () => {
+    fixture.componentRef.setInput('mainPage', true);
+    component.available.set(false);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Voice and chat are unavailable');
+    expect(fixture.nativeElement.querySelector('.task-menu button')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('#mili-command')).toBeNull();
+  });
+
   it('opens a permitted page from an authenticated action result', async () => {
     api.fetch.and.resolveTo(new Response(JSON.stringify({ status: 'navigate', path: '/appointments', message: 'Opening appointments.' })));
     await component.send('open my appointments');

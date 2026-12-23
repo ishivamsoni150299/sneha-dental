@@ -47,6 +47,7 @@ export class PatientAppointmentsComponent implements OnInit {
   readonly confirmCancelId = signal<string | null>(null);
   readonly cancelError = signal<string | null>(null);
   readonly cancelledAppointmentId = signal<string | null>(null);
+  readonly rescheduledAppointmentId = signal<string | null>(null);
   readonly rescheduleId = signal<string | null>(null);
   readonly reviewId = signal<string | null>(null);
   readonly rescheduleSlots = signal<string[]>([]);
@@ -96,6 +97,7 @@ export class PatientAppointmentsComponent implements OnInit {
       const session = await this.patientApi.session();
       this.accountLabel.set(session.profile.accountLabel);
       this.appointments.set(session.appointments);
+      this.rescheduledAppointmentId.set(null);
       this.step.set('appointments');
     } catch (error) {
       this.error.set(this.errorMessage(error));
@@ -157,6 +159,7 @@ export class PatientAppointmentsComponent implements OnInit {
     if (this.mutatingId()) return;
     this.confirmCancelId.set(null);
     this.rescheduleId.set(appointment.id);
+    this.rescheduledAppointmentId.set(null);
     this.rescheduleForm.reset({ date: appointment.date, time: '' });
     this.error.set(null);
     await this.loadRescheduleAvailability();
@@ -214,7 +217,9 @@ export class PatientAppointmentsComponent implements OnInit {
     this.rescheduleSaveError.set(null);
     try {
       const { date, time } = this.rescheduleForm.getRawValue();
-      this.replaceAppointment(await this.patientApi.reschedule(appointmentId, date, time));
+      const updated = await this.patientApi.reschedule(appointmentId, date, time);
+      this.replaceAppointment(updated);
+      this.rescheduledAppointmentId.set(updated.id);
       this.mutatingId.set(null);
       this.closeReschedule();
     } catch (error) {

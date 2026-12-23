@@ -134,7 +134,6 @@ export class AdminSettingsComponent implements OnInit, OnDestroy {
   cancellationError = signal<string | null>(null);
   confirmingCancellation = signal(false);
   cancellingSubscription = signal(false);
-  selectedBillingCycle = signal<BillingCycle>('monthly');
   activeTab          = signal<TabId>('info');
   savingInfo         = signal(false);
   savingContact      = signal(false);
@@ -288,7 +287,7 @@ export class AdminSettingsComponent implements OnInit, OnDestroy {
   }
 
   planPrice(plan: BillingPlan): string {
-    return formatPlatformPlanPrice(plan, this.selectedBillingCycle());
+    return formatPlatformPlanPrice(plan, 'monthly');
   }
 
   currentPlanLabel(): string {

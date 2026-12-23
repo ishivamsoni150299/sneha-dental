@@ -7,6 +7,7 @@ import {
   type ClinicTheme,
 } from '../config/clinic.config';
 import { AnalyticsService } from './analytics.service';
+import { isPlatformHomeHost } from '../guards/platform-home.guard';
 export type { ClinicConfig };
 
 // ── Premium theme palettes ────────────────────────────────────────────────────
@@ -196,7 +197,7 @@ export class ClinicConfigService {
   /**
    * Called once by APP_INITIALIZER before the app renders.
    * Tries to match by custom domain first, then by the hosted domain as fallback.
-   * On localhost, skips the API and uses the static fallback.
+   * Platform hosts have no tenant to resolve. Custom and clinic hosts still use the API.
    * Never throws — falls back to static config on any error.
    */
   async loadFromApi(): Promise<void> {
@@ -205,9 +206,9 @@ export class ClinicConfigService {
     }
 
     const host = window.location.hostname;
-    if (host === 'localhost' || host === '127.0.0.1') {
-      applyTheme(this._config().theme); // apply default/static config theme in dev
-      this._isLoaded.set(true);
+    if (isPlatformHomeHost(host)) {
+      applyTheme(this._config().theme);
+      this._isLoaded.set(host === 'localhost' || host === '127.0.0.1');
       return;
     }
     try {
