@@ -478,8 +478,23 @@ try {
     await signupPage.getByRole('textbox', { name: 'Email address', exact: true }).fill(`unified-${type}-${suffix}@example.test`);
     await signupPage.getByLabel('Password', { exact: true }).fill(password);
     await signupPage.getByLabel('Confirm password', { exact: true }).fill(password);
+    let signupRequests = 0;
+    signupPage.on('request', request => {
+      if (request.method() === 'POST' && request.url().endsWith('/signup')) signupRequests++;
+    });
+    if (type === 'dentist') {
+      await signupPage.route('**/api/auth/recovery-code', route => route.fulfill({
+        status: 503, json: { message: 'Temporary fixture failure' },
+      }), { times: 1 });
+    }
     await signupPage.locator('form').getByRole('button', { name: 'Create account', exact: true }).click();
+    if (type === 'dentist') {
+      await signupPage.getByRole('heading', { name: 'Recovery code unavailable' }).waitFor();
+      await signupPage.getByLabel('Current password', { exact: true }).fill(password);
+      await signupPage.getByRole('button', { name: 'Try again', exact: true }).press('Enter');
+    }
     await signupPage.getByRole('heading', { name: 'Save your recovery code', exact: true }).waitFor();
+    assert.equal(signupRequests, 1, 'Code generation must not repeat signup');
     await signupPage.getByRole('button', { name: 'I saved my code — continue', exact: true }).waitFor();
     assert.ok((await signupPage.getByRole('textbox', { name: 'Recovery code', exact: true }).inputValue()).length > 0);
     assert.equal(await signupPage.getByRole('button', { name: 'New account', exact: true }).count(), 0);

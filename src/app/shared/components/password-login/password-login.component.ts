@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnChanges, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, OnChanges, afterNextRender, inject, input, output, signal, viewChild } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AuthFacade, AuthRole } from '../../../core/services/auth-facade.service';
 import { RouterLink } from '@angular/router';
@@ -13,18 +13,32 @@ import { RouterLink } from '@angular/router';
     @if (accountCreated()) {
       <section class="space-y-4">
         <p class="ui-eyebrow">Account created</p>
-        <h2 class="ui-heading ui-heading-interface">Save your recovery code</h2>
-        <p class="ui-body">Keep this in your password manager. You’ll need it if you forget your password. It is shown only once.</p>
+        <h2 #recoveryTitle tabindex="-1" class="ui-heading ui-heading-interface scroll-mt-20">
+          {{ busy() ? 'Generating recovery code…' : recoveryCode() ? 'Save your recovery code' : 'Recovery code unavailable' }}
+        </h2>
         @if (recoveryCode()) {
+          <p class="ui-body">Keep this in your password manager. You’ll need it if you forget your password. It is shown only once.</p>
           <textarea readonly aria-label="Recovery code" rows="3" spellcheck="false" class="ui-field mt-2 font-mono text-sm" [value]="recoveryCode()" (focus)="$any($event.target).select()"></textarea>
           <button type="button" (click)="copyRecoveryCode()" class="ui-btn ui-btn-ghost gap-2"><i class="ph ph-copy" aria-hidden="true"></i>{{ copyMessage() || 'Copy recovery code' }}</button>
           <span class="sr-only" role="status">{{ copyMessage() }}</span>
+          <button type="button" (click)="continueAfterSignup()" class="ui-btn ui-btn-primary ui-btn-block">I saved my code — continue<i class="ph ph-arrow-right" aria-hidden="true"></i></button>
+        } @else if (busy()) {
+          <p role="status" class="ui-body">Your account is ready. Please wait for your code.</p>
+        } @else {
+          <p role="alert" class="ui-body">Your account is ready, but we couldn’t display a recovery code. You can try again here or use Account recovery later.</p>
+          <form class="space-y-3" (submit)="$event.preventDefault(); retryRecovery(currentPassword.value)">
+            <label class="ui-label">Current password
+              <input #currentPassword type="password" required autocomplete="current-password" maxlength="72" class="ui-field mt-2 text-base">
+            </label>
+            <p class="ui-helper">Generating a new code replaces any previous code.</p>
+            <button type="submit" class="ui-btn ui-btn-primary ui-btn-block">Try again</button>
+          </form>
+          <button type="button" (click)="continueAfterSignup()" class="ui-btn ui-btn-secondary ui-btn-block">Continue without a code</button>
         }
-        @if (error()) { <p role="alert" class="ui-error">Your account was created. Generate a recovery code from Account recovery after signing in.</p> }
-        <button type="button" [disabled]="busy()" (click)="continueAfterSignup()" class="ui-btn ui-btn-primary ui-btn-block">{{ busy() ? 'Generating recovery code…' : recoveryCode() ? 'I saved my code — continue' : 'Continue' }}<i class="ph ph-arrow-right" aria-hidden="true"></i></button>
       </section>
     } @else {
-    <form [formGroup]="form" (ngSubmit)="submit()" class="space-y-5">
+    <form [formGroup]="form" (ngSubmit)="submit()">
+      <fieldset [disabled]="busy()" class="min-w-0 space-y-5">
       @if (signup() && portal() === 'dentist') {
         <label class="ui-label">Full name
           <input formControlName="name" autocomplete="name" maxlength="160" class="ui-field mt-2 text-base">
@@ -49,6 +63,7 @@ import { RouterLink } from '@angular/router';
       @if (error()) { <p role="alert" class="ui-alert ui-alert-danger text-sm">{{ error() }}</p> }
       <button type="submit" [disabled]="busy()" [attr.aria-busy]="busy()" class="ui-btn ui-btn-primary ui-btn-block">@if (busy()) { <i class="ph ph-spinner animate-spin motion-reduce:animate-none" aria-hidden="true"></i> }{{ busy() ? 'Please wait…' : signup() ? 'Create account' : 'Sign in' }}@if (!busy()) { <i class="ph ph-arrow-right" aria-hidden="true"></i> }</button>
       @if (!signup()) { <div class="text-center"><a routerLink="/account/recovery" class="ui-btn ui-btn-ghost">Forgot your password?</a></div> }
+      </fieldset>
     </form>
     }
   `,
@@ -71,14 +86,34 @@ export class PasswordLoginComponent implements OnChanges {
     try { await navigator.clipboard.writeText(this.recoveryCode()); this.copyMessage.set('Code copied'); }
     catch { this.copyMessage.set('Select the code above to copy it'); }
   }
-  continueAfterSignup(): void { this.authenticated.emit(this.auth.role()!); }
+  private readonly injector = inject(Injector);
+  private readonly recoveryTitle = viewChild<ElementRef<HTMLElement>>('recoveryTitle');
+  private async generateCode(password: string): Promise<void> {
+    try {
+      this.recoveryCode.set(await this.auth.generateRecoveryCode(password));
+    } catch {
+      // Account creation already succeeded. Only retry the code request.
+      this.recoveryCode.set('');
+    } finally {
+      afterNextRender(() => this.recoveryTitle()?.nativeElement.focus(), { injector: this.injector });
+    }
+  }
+  async retryRecovery(password: string): Promise<void> {
+    if (!this.accountCreated() || this.busy() || this.recoveryCode() || !password) return;
+    this.busy.set(true);
+    try { await this.generateCode(password); }
+    finally { this.busy.set(false); }
+  }
+  continueAfterSignup(): void {
+    if (!this.busy() && this.accountCreated()) this.authenticated.emit(this.auth.role()!);
+  }
   private readonly auth = inject(AuthFacade);
   readonly form = inject(FormBuilder).nonNullable.group({
     email: ['', [Validators.required, Validators.email]],
     password: ['', Validators.required], confirm: [''], name: [''],
   });
   async submit(): Promise<void> {
-    if (this.busy()) return;
+    if (this.busy() || this.accountCreated()) return;
     const v = this.form.getRawValue();
     if (this.form.invalid) { this.error.set('Enter your email and password.'); return; }
     if (this.signup() && (v.password.length < 8 || v.password.length > 72)) { this.error.set('Use a password between 8 and 72 characters.'); return; }
@@ -93,7 +128,8 @@ export class PasswordLoginComponent implements OnChanges {
         else if (this.portal() === 'dentist') await this.auth.createProfessionalAccount(v.name.trim(), v.email.trim(), v.password);
         else await this.auth.createAccountWithEmail(v.email.trim(), v.password);
         this.accountCreated.set(true);
-        this.recoveryCode.set(await this.auth.generateRecoveryCode(v.password));
+        this.form.reset();
+        await this.generateCode(v.password);
       } else {
         const role = await this.auth.signInWithEmail(v.email.trim(), v.password);
         this.authenticated.emit(role);

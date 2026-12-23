@@ -78,6 +78,7 @@ export class AuthFacade {
   async generateRecoveryCode(password: string): Promise<string> {
     const token = await this.getFreshIdToken();
     const response = await fetch('/api/auth/recovery-code', { method: 'POST', credentials: 'include',
+      signal: AbortSignal.timeout(30_000),
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ password }) });
     const data = await response.json();
     if (!response.ok) throw new Error(data.message || data.detail || 'Could not generate a recovery code.');
