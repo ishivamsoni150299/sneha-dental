@@ -310,13 +310,17 @@ try {
   await page.locator('app-slot-picker').getByRole('button', { name: /E2E Video Dentist/ }).first().click();
   await page.getByRole('heading', { name: 'Sign in to continue', exact: true }).waitFor();
   assert.equal(await page.locator('#booking-time-picker').isVisible(), false);
-  await page.getByRole('link', { name: 'Sign in or create an account', exact: true }).click();
-  await page.waitForURL('**/account?**');
-  const bookingReturnUrl = new URL(page.url()).searchParams.get('returnUrl');
-  assert.ok(bookingReturnUrl?.includes('doctorId=') && bookingReturnUrl.includes('date=') && bookingReturnUrl.includes('time='), 'Sign-in must preserve the selected booking slot');
-  await page.getByRole('textbox', { name: 'Email address' }).fill(patientEmail);
-  await page.locator('#auth-password').fill(password);
-  await page.locator('form').getByRole('button', { name: 'Sign in', exact: true }).click();
+  const selectedAppointment = page.getByRole('group', { name: 'Selected appointment' });
+  const selectedTime = await selectedAppointment.locator('p').innerText();
+  const bookingUrl = page.url();
+  const inlineSignIn = page.getByRole('region', { name: 'Sign in to continue' });
+  await inlineSignIn.getByRole('textbox', { name: 'Email address' }).fill(patientEmail);
+  await inlineSignIn.getByLabel('Password', { exact: true }).fill(password);
+  await inlineSignIn.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.locator('#appointment-name').waitFor({ state: 'visible' });
+  assert.equal(page.url(), bookingUrl, 'Inline sign-in must keep the patient on the booking page');
+  assert.equal(await selectedAppointment.locator('p').innerText(), selectedTime,
+    'Inline sign-in must preserve the selected booking slot');
   await page.locator('#appointment-name').fill('E2E Video Patient');
   await page.locator('#appointment-phone').fill('9876543210');
   await page.getByRole('button', { name: 'Change time', exact: true }).click();
