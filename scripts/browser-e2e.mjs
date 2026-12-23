@@ -475,7 +475,7 @@ try {
     await signupPage.waitForURL(url => url.pathname === destination);
     await signupPage.getByRole('heading').first().waitFor();
     if (type === 'dentist') {
-      await signupPage.getByRole('button', { name: 'Complete your profile', exact: true }).waitFor();
+      await signupPage.getByRole('heading', { name: '1. Professional details', exact: true }).waitFor();
       const photoFixture = Buffer.from(await signupPage.evaluate(() => {
         const canvas = document.createElement('canvas'); canvas.width = 32; canvas.height = 32;
         const context = canvas.getContext('2d'); context.fillStyle = '#2563eb'; context.fillRect(0, 0, 32, 32);

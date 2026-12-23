@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnInit, inject, input, output, signal, viewChild } from '@angular/core';
+import { focusFirstInvalidControl } from '../../shared/utils/form-focus';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthenticatedApiService } from '../../core/services/authenticated-api.service';
@@ -49,17 +50,23 @@ interface ProviderProfile {
         }
         @else {
           <fieldset [disabled]="saving() || savingLocation()" class="mt-5 grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,0.9fr)]">
-            <form [formGroup]="profileForm" (ngSubmit)="saveProfile()" class="ui-card min-w-0 p-4 sm:p-6">
+            <form #credentials [formGroup]="profileForm" (ngSubmit)="saveProfile()" class="ui-card min-w-0 p-4 sm:p-6">
               <h2 class="text-lg font-bold text-ui-ink">1. Professional details</h2>
               <p class="mt-1 text-sm text-ui-ink-muted">Confirm your name and professional credentials. Optional details can wait.</p>
               <div class="mt-5 grid gap-4 sm:grid-cols-2">
                 <label class="text-sm font-semibold">Full name<input formControlName="fullName" autocomplete="name" required class="ui-field mt-1.5 text-base"></label>
-                <label class="text-sm font-semibold">Qualification<input formControlName="qualification" list="dentist-qualifications" required class="ui-field mt-1.5 text-base" placeholder="BDS"></label>
+                <div>
+                  <label class="text-sm font-semibold">Qualification<input formControlName="qualification" required class="ui-field mt-1.5 text-base" placeholder="Enter or choose a degree"></label>
+                  <div class="mt-1 flex gap-2">
+                    @for (degree of ['BDS', 'MDS']; track degree) {
+                      <button type="button" class="ui-btn ui-btn-secondary" [attr.aria-pressed]="profileForm.controls.qualification.value === degree" (click)="profileForm.controls.qualification.setValue(degree); profileForm.controls.qualification.markAsDirty()">{{ degree }}</button>
+                    }
+                  </div>
+                </div>
                 <label class="text-sm font-semibold">Speciality<input formControlName="speciality" list="dentist-specialities" required class="ui-field mt-1.5 text-base" placeholder="General dentistry"></label>
                 <label class="text-sm font-semibold">Registration number<input formControlName="registrationNumber" required class="ui-field mt-1.5 text-base"></label>
                 <label class="text-sm font-semibold sm:col-span-2">Registration council<input formControlName="registrationCouncil" required class="ui-field mt-1.5 text-base" placeholder="Your state dental council"></label>
               </div>
-              <datalist id="dentist-qualifications"><option value="BDS"></option><option value="MDS"></option></datalist>
               <datalist id="dentist-specialities"><option value="General dentistry"></option><option value="Orthodontics"></option><option value="Endodontics"></option><option value="Periodontics"></option><option value="Prosthodontics"></option><option value="Pediatric dentistry"></option><option value="Oral and maxillofacial surgery"></option></datalist>
               <details class="mt-4 rounded-xl border border-ui-line px-4">
                 <summary class="flex min-h-12 cursor-pointer items-center justify-between gap-2 text-sm font-semibold">Profile photo <span class="ui-caption flex items-center gap-2">{{ profile()?.photoUrl ? 'Edit' : 'Optional' }}<i class="ph ph-caret-down" aria-hidden="true"></i></span></summary>
@@ -102,7 +109,8 @@ interface ProviderProfile {
                   <label class="block text-sm font-semibold">Practice or clinic name<input formControlName="name" required class="ui-field mt-1 text-base"></label>
                   <label class="block text-sm font-semibold">Street address<input formControlName="addressLine1" autocomplete="address-line1" required class="ui-field mt-1 text-base"></label>
                   <div class="grid gap-3 sm:grid-cols-2"><label class="text-sm font-semibold">Locality (optional)<input formControlName="locality" class="ui-field mt-1 text-base"></label><label class="text-sm font-semibold">City<input formControlName="city" autocomplete="address-level2" required class="ui-field mt-1 text-base"></label></div>
-                  <label class="block text-sm font-semibold">Consultation fee (₹)<input formControlName="consultationFee" type="number" min="0" required class="ui-field mt-1 text-base"></label>
+                  <label class="block text-sm font-semibold">Consultation fee (₹)<input formControlName="consultationFee" type="number" inputmode="numeric" min="0" required class="ui-field mt-1 text-base"></label>
+                  <p class="ui-helper">Enter 0 only for a free consultation.</p>
                   @if (locationError()) { <p role="alert" class="ui-alert ui-alert-danger">{{ locationError() }}</p> }
                   @if (profileForm.dirty && !firstPractice()) { <p class="ui-helper">Save your professional details first. Your practice entries will stay here.</p> }
                   <button class="ui-btn w-full" [class.ui-btn-primary]="firstPractice()" [class.ui-btn-secondary]="!firstPractice()" [disabled]="savingLocation() || saving() || (profileForm.dirty && !firstPractice())">{{ savingLocation() ? 'Saving practice…' : saving() ? 'Saving…' : firstPractice() && profileForm.dirty ? 'Save both and set hours' : 'Add practice and set hours' }}</button>
@@ -253,6 +261,7 @@ export class ProfessionalProfileComponent implements OnInit {
     } catch (error) { this.error.set((error as Error).message); }
     finally { this.saving.set(false); }
   }
+  readonly credentials = viewChild<ElementRef<HTMLFormElement>>('credentials');
   firstPractice(): boolean {
     const p = this.profile();
     return p?.verificationStatus === 'draft' && !p.locations.length;
@@ -274,6 +283,8 @@ export class ProfessionalProfileComponent implements OnInit {
       if (this.profileForm.invalid) {
         this.profileForm.markAllAsTouched();
         this.locationError.set('Complete your professional details in section 1 first. Your practice entries are still here.');
+        const form = this.credentials()?.nativeElement;
+        if (form) focusFirstInvalidControl(form);
         return;
       }
       if (this.profileForm.dirty) {

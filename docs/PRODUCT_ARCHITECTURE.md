@@ -5,7 +5,11 @@
 New dentists can save credentials and their first practice together before
 setting hours. The profile must save and reload successfully before the
 practice request. A failed practice request does not undo saved credentials.
-Verification remains a separate submission. Free clinics can finish from
+Verification remains a separate submission. Dentists can type a qualification
+or choose BDS or MDS. Hours can be copied from Monday to closed Tuesday–Friday
+slots with default hours and no breaks. Breaks remain editable per day.
+The date picker edits days off for the selected practice before saving.
+Free clinics can finish from
 services and hours; paid plans still go through plan review and checkout.
 
 ## Independent dentist profile deletion
