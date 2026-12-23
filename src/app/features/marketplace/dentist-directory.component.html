@@ -116,7 +116,7 @@
     @if (displayedFilterChips().length) {
       <div class="active-filters">
         @for (chip of displayedFilterChips(); track chip.id) {<button type="button" (click)="removeFilter(chip.id)" [attr.aria-label]="'Remove ' + chip.label">{{ chip.label }}<i class="ph ph-x" aria-hidden="true"></i></button>}
-        <button type="button" (click)="clearFilters()">Clear all</button>
+        <button type="button" (click)="clearFilters(); findDentists()">Clear all</button>
       </div>
     }
     @if (loading()) {
@@ -203,7 +203,11 @@
                 @if (canSuggestVideo()) {
                   <button type="button" class="ui-btn ui-btn-primary" (click)="chooseVideo(); findDentists()">Explore video appointments</button>
                 } @else {
-                  <button type="button" (click)="clearFilters()" class="ui-btn ui-btn-primary">Reset filters</button>
+                  @if (locality() || userCoordinates()) {
+                    <button type="button" (click)="chooseLocation('')" class="ui-btn ui-btn-primary">Search all Delhi NCR</button>
+                  } @else {
+                    <button type="button" (click)="clearFilters(); findDentists()" class="ui-btn ui-btn-primary">Reset filters</button>
+                  }
                   <button type="button" (click)="changeLocation()" class="ui-btn ui-btn-secondary">Change location</button>
                 }
                 </div>

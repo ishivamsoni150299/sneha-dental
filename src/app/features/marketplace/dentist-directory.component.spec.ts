@@ -351,6 +351,21 @@ describe('DentistDirectoryComponent', () => {
     expect((fixture.nativeElement.querySelector('.directory-extras') as HTMLDetailsElement).open).toBeFalse();
   });
 
+  it('widens an empty search without losing the treatment and returns focus to results', async () => {
+    const { fixture, component } = await setupComponent();
+    component.locality.set('Gurugram');
+    component.searchTerm.set('Neha');
+    fixture.detectChanges();
+    const widen = fixture.nativeElement.querySelector('.empty-actions button') as HTMLButtonElement;
+    expect(widen.textContent).toContain('Search all Delhi NCR');
+    widen.click();
+    fixture.detectChanges();
+    expect(component.locality()).toBe('');
+    expect(component.searchTerm()).toBe('Neha');
+    expect(component.resultCount()).toBe(1);
+    expect(document.activeElement?.id).toBe('marketplace-results');
+  });
+
   it('offers video discovery instead of a reset loop when only video dentists are listed', async () => {
     marketplaceSpy.getVerifiedClinics.and.resolveTo({ dentists: [], totalCount: 0, limit: 50, offset: 0 });
     marketplaceSpy.getVerifiedProviders.and.resolveTo([provider]);
