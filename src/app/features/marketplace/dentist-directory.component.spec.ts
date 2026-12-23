@@ -286,6 +286,18 @@ describe('DentistDirectoryComponent', () => {
     expect(component.promotionIndex()).toBe(0);
   });
 
+  it('does not put a removed route treatment back into a request for help', async () => {
+    marketplaceSpy.getVerifiedClinics.and.resolveTo({ dentists: [], totalCount: 0, limit: 50, offset: 0 });
+    marketplaceSpy.getVerifiedProviders.and.resolveTo([]);
+    const { fixture, component } = await setupComponent({ initialServiceId: 'root-canal' });
+    const problem = fixture.nativeElement.querySelector('app-request-dentist textarea') as HTMLTextAreaElement;
+    expect(problem.value).toBeTruthy();
+    component.removeFilter('service');
+    fixture.detectChanges();
+    expect(problem.value).toBe('');
+    expect(component.currentBreadcrumbTreatment()).toBeTruthy();
+  });
+
   it('makes assistance primary when the whole directory is empty, without offering a redundant reset', async () => {
     marketplaceSpy.getVerifiedClinics.and.resolveTo({ dentists: [], totalCount: 0, limit: 50, offset: 0 });
     marketplaceSpy.getVerifiedProviders.and.resolveTo([]);
