@@ -167,7 +167,11 @@ the details disclosure. Do not show joining instructions on cancelled visits.
 
 In the dentist workspace, keep Refresh beside patient search and mark the
 selected appointment filter with both colour and an underline. Show the
-weekday, date and IST time before the expandable visit details.
+weekday, date and IST time before the expandable visit details. Keep workspace
+navigation in the desktop header or phone bottom bar, separate from appointment
+filters. Show the patient, practice, visit mode, status and next action together;
+keep contact details and booking references collapsed. Use the profile status
+badge instead of a disabled verification action after submission.
 
 ### Video consultations
 

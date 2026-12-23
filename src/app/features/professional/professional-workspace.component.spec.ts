@@ -98,6 +98,28 @@ describe('ProfessionalWorkspaceComponent', () => {
     component.selectTab('profile');
     expect(component.tab()).toBe('availability');
   });
+  it('does not mount the profile editor while deciding which task to open', async () => {
+    api.fetch.and.callFake(async url => new Response(url === '/api/providers/me'
+      ? JSON.stringify({ verificationStatus: 'verified', locations: [] }) : '[]'));
+    const fixture = TestBed.createComponent(ProfessionalWorkspaceComponent);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-professional-profile')).toBeNull();
+    await fixture.whenStable();
+    expect(api.fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not show visits from the previous filter when the new view fails', async () => {
+    const component = TestBed.createComponent(ProfessionalWorkspaceComponent).componentInstance;
+    api.fetch.and.resolveTo(new Response('[{"id":"one"}]'));
+    await component.loadVisits();
+    component.view.set('history');
+    api.fetch.and.resolveTo(new Response('{"detail":"History unavailable"}', { status: 503 }));
+    await component.loadVisits();
+    expect(component.visits()).toEqual([]);
+    expect(component.visitError()).toBe('History unavailable');
+    expect(component.error()).toBeNull();
+  });
+
   it('opens appointments for a verified dentist', async () => {
     api.fetch.and.callFake(async url => new Response(
       url === '/api/providers/me' ? JSON.stringify({ verificationStatus: 'verified', locations: [] }) : '[]',
