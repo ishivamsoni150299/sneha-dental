@@ -117,7 +117,7 @@ describe('Professional profile feedback', () => {
     const added = spyOn(component.locationAdded, 'emit');
     api.fetch.and.returnValues(Promise.resolve(new Response(null, { status: 400 })),
       Promise.resolve(new Response()), Promise.resolve(Response.json(profile)),
-      Promise.resolve(new Response()), Promise.resolve(Response.json(profile)));
+      Promise.resolve(Response.json({ id: 'saved' }, { status: 201 })));
     await component.addLocation();
     expect(api.fetch).toHaveBeenCalledTimes(1);
     expect(component.locationForm.controls.name.value).toBe('Practice');
@@ -125,7 +125,22 @@ describe('Professional profile feedback', () => {
     await component.addLocation();
     expect(api.fetch.calls.argsFor(1)[1]?.method).toBe('PATCH');
     expect(api.fetch.calls.argsFor(3)[0]).toBe('/api/providers/me/locations');
-    expect(added).toHaveBeenCalledTimes(1);
+    expect(added).toHaveBeenCalledOnceWith('saved');
+  });
+
+  it('keeps the practice draft after an interrupted response and accepts a matching retry', async () => {
+    const component = TestBed.createComponent(ProfessionalProfileComponent).componentInstance;
+    component.locationForm.patchValue({ name: 'Practice', addressLine1: 'Address', city: 'Noida', consultationFee: 500 });
+    const added = spyOn(component.locationAdded, 'emit');
+    api.fetch.and.rejectWith(new TypeError('Failed to fetch'));
+    await component.addLocation();
+    expect(component.locationError()).toContain('Retry with the same details');
+    expect(added).not.toHaveBeenCalled();
+    api.fetch.and.resolveTo(Response.json({ id: 'existing' }));
+    await component.addLocation();
+    expect(api.fetch.calls.argsFor(1)[1]?.body).toBe(api.fetch.calls.argsFor(0)[1]?.body);
+    expect(added).toHaveBeenCalledOnceWith('existing');
+    expect(component.locationError()).toBeNull();
   });
 
   it('does not reload or emit from a destroyed practice editor', async () => {

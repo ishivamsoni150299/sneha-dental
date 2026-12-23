@@ -56,7 +56,7 @@ interface Practice { id: string; name: string; city: string; status: string; sch
         @if (error()) { <p role="alert" class="mt-4 ui-alert ui-alert-danger">{{ error() }}</p> }
         @if (message()) { <p role="status" class="mt-4 ui-alert">{{ message() }}</p> }
         @if (tab() === 'profile') {
-          <app-professional-profile [embedded]="true" [hasHours]="hasBookableHours()" (locationAdded)="onLocationAdded()" (profileChanged)="loadPractices()" />
+          <app-professional-profile [embedded]="true" [hasHours]="hasBookableHours()" (locationAdded)="onLocationAdded($event)" (profileChanged)="loadPractices()" />
         } @else if (tab() === 'appointments') {
           <div class="professional-visit-toolbar my-5 flex flex-wrap items-center justify-between gap-3">
             <div class="professional-visit-filters flex gap-1 border-b border-ui-line" role="group" aria-label="Appointment views">
@@ -283,7 +283,15 @@ export class ProfessionalWorkspaceComponent implements OnInit {
     }
     void this.router.navigate([], { relativeTo: this.route, queryParams: { tab }, queryParamsHandling: 'merge', replaceUrl: true });
   }
-  async onLocationAdded(): Promise<void> { await this.loadPractices(); this.selectTab('availability'); this.message.set('Practice added. Set your weekly hours next.'); }
+  private pendingPracticeId: string | null = null;
+  private practiceRequest = 0;
+
+  async onLocationAdded(id: string): Promise<void> {
+    this.pendingPracticeId = id;
+    this.selectTab('availability');
+    this.message.set('Practice saved. Set your weekly hours next.');
+    await this.loadPractices();
+  }
   async logout(): Promise<void> { await this.auth.logout(); location.assign('/professional'); }
   private async request<T>(url: string, body?: object): Promise<T> {
     const response = await this.api.fetch(url, body ? { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
@@ -298,15 +306,25 @@ export class ProfessionalWorkspaceComponent implements OnInit {
     finally { this.loading.set(false); }
   }
   async loadPractices(): Promise<void> {
+    const request = ++this.practiceRequest;
     this.profileLoading.set(true);
     this.practicesError.set(null);
     try {
       const profile = await this.request<{ locations: Practice[]; verificationStatus: string }>('/api/providers/me');
+      if (request !== this.practiceRequest) return;
       this.verificationStatus.set(profile.verificationStatus);
       this.practices.set(profile.locations.filter(p => p.status === 'active'));
-      if (this.practices().length) this.selectLocation(this.practices()[0].id);
-    } catch (e) { this.practicesError.set((e as Error).message); }
-    finally { this.profileLoading.set(false); }
+      if (this.pendingPracticeId && !this.practices().some(p => p.id === this.pendingPracticeId)) {
+        this.practicesError.set('The saved practice is not available yet. Retry loading locations before setting hours.');
+        return;
+      }
+      if (this.practices().length) this.selectLocation(this.pendingPracticeId ?? this.practices()[0].id);
+      this.pendingPracticeId = null;
+    } catch (e) {
+      if (request === this.practiceRequest) this.practicesError.set((e as Error).message);
+    } finally {
+      if (request === this.practiceRequest) this.profileLoading.set(false);
+    }
   }
   changeView(view: string): void {
     if (view === this.view() || this.busy() || this.loading()) return;

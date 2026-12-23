@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnInit, inject, input, output, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, OnInit, afterNextRender, inject, input, output, signal, viewChild } from '@angular/core';
 import { focusFirstInvalidControl } from '../../shared/utils/form-focus';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -111,7 +111,7 @@ interface ProviderProfile {
                   <div class="grid gap-3 sm:grid-cols-2"><label class="text-sm font-semibold">Locality (optional)<input formControlName="locality" class="ui-field mt-1 text-base"></label><label class="text-sm font-semibold">City<input formControlName="city" autocomplete="address-level2" required class="ui-field mt-1 text-base"></label></div>
                   <label class="block text-sm font-semibold">Consultation fee (₹)<input formControlName="consultationFee" type="number" inputmode="numeric" min="0" required class="ui-field mt-1 text-base"></label>
                   <p class="ui-helper">Enter 0 only for a free consultation.</p>
-                  @if (locationError()) { <p role="alert" class="ui-alert ui-alert-danger">{{ locationError() }}</p> }
+                  @if (locationError()) { <p role="alert" tabindex="-1" class="ui-alert ui-alert-danger scroll-mt-24">{{ locationError() }}</p> }
                   @if (profileForm.dirty && !firstPractice()) { <p class="ui-helper">Save your professional details first. Your practice entries will stay here.</p> }
                   <button class="ui-btn w-full" [class.ui-btn-primary]="firstPractice()" [class.ui-btn-secondary]="!firstPractice()" [disabled]="savingLocation() || saving() || (profileForm.dirty && !firstPractice())">{{ savingLocation() ? 'Saving practice…' : saving() ? 'Saving…' : firstPractice() && profileForm.dirty ? 'Save both and set hours' : 'Add practice and set hours' }}</button>
                 </form>
@@ -141,13 +141,14 @@ interface ProviderProfile {
 })
 export class ProfessionalProfileComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
+  private readonly injector = inject(Injector);
   private readonly api = inject(AuthenticatedApiService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private destroyed = false;
   readonly embedded = input(false);
   readonly hasHours = input(false);
-  readonly locationAdded = output<void>();
+  readonly locationAdded = output<string>();
   readonly profileChanged = output<void>();
   readonly profile = signal<ProviderProfile | null>(null);
   readonly loading = signal(true);
@@ -319,16 +320,36 @@ export class ProfessionalProfileComponent implements OnInit {
     }
     this.savingLocation.set(true);
     this.error.set(null);
+    let savedId: string | undefined;
     try {
       const v = this.locationForm.getRawValue();
       const r = await this.api.fetch('/api/providers/me/locations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...v, addressLine2: '', state: '', postalCode: '', phoneE164: '', acceptingNewPatients: true, schedule: {} }) });
-      if (!r.ok) throw new Error('Could not add location.');
       if (this.destroyed) return;
-      this.locationForm.reset({ name: '', addressLine1: '', locality: '', city: '', consultationFee: 0 });
-      await this.load();
-      if (!this.destroyed && !this.error()) this.locationAdded.emit();
-    } catch (error) { this.locationError.set((error as Error).message); }
-    finally { this.savingLocation.set(false); }
+      if (r.status === 409) {
+        this.locationError.set('This practice already exists. Review its details before adding another. No settings were changed.');
+        return;
+      }
+      if (!r.ok && r.status < 500 && r.status !== 408) {
+        this.locationError.set('Practice not added. Check your details and sign-in before trying again.');
+        return;
+      }
+      const result = r.ok ? await r.json() as { id?: string } : null;
+      if (this.destroyed) return;
+      if (!result?.id || typeof result.id !== 'string') throw new Error('Missing practice confirmation');
+      savedId = result.id;
+    } catch {
+      this.locationError.set('We couldn’t confirm the save. Your entries are still here. Retry with the same details to continue without adding a duplicate.');
+    } finally {
+      this.savingLocation.set(false);
+      if (!this.destroyed && this.locationError()) {
+        afterNextRender(() => this.practiceForm()?.nativeElement.querySelector<HTMLElement>('[role="alert"]')?.focus(),
+          { injector: this.injector });
+      }
+    }
+    if (savedId) {
+      this.locationForm.reset();
+      this.locationAdded.emit(savedId);
+    }
   }
   async submitVerification(): Promise<void> {
     if (!this.canSubmitVerification()) return;

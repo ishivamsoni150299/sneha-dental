@@ -165,6 +165,29 @@ public class ProviderController {
         @Valid @RequestBody LocationRequest request
     ) {
         UUID providerId = providerId(jwt);
+        // Serialize creates for this dentist only. KEY SHARE from providerId is compatible
+        // with NO KEY UPDATE, so concurrent retries can wait without a lock upgrade cycle.
+        jdbcTemplate.queryForObject("SELECT id FROM providers WHERE id = ? FOR NO KEY UPDATE", UUID.class, providerId);
+        var existing = jdbcTemplate.queryForList("""
+            SELECT l.id, (m.consultation_fee IS NOT DISTINCT FROM ?
+                AND m.accepting_new_patients = ? AND m.schedule = cast(? AS jsonb)
+                AND l.phone_e164 IS NOT DISTINCT FROM ?) AS same_settings
+            FROM practice_locations l
+            JOIN provider_location_memberships m ON m.location_id = l.id AND m.provider_id = l.owner_provider_id
+            WHERE l.owner_provider_id = ? AND l.active AND m.membership_role = 'owner' AND m.status = 'active'
+              AND l.name = ? AND l.address_line1 = ? AND l.city = ?
+              AND l.address_line2 IS NOT DISTINCT FROM ? AND l.locality IS NOT DISTINCT FROM ?
+              AND l.state IS NOT DISTINCT FROM ? AND l.postal_code IS NOT DISTINCT FROM ?
+            """, request.consultationFee(), request.acceptingNewPatients(), json(request.schedule()),
+            blank(request.phoneE164()), providerId, request.name().trim(), request.addressLine1().trim(),
+            request.city().trim(), blank(request.addressLine2()), blank(request.locality()),
+            blank(request.state()), blank(request.postalCode()));
+        if (!existing.isEmpty()) {
+            if (existing.size() == 1 && Boolean.TRUE.equals(existing.getFirst().get("same_settings"))) {
+                return ResponseEntity.ok(Map.of("id", existing.getFirst().get("id").toString()));
+            }
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Review the existing practice before adding another.");
+        }
         UUID locationId = UUID.randomUUID();
         jdbcTemplate.update("""
             INSERT INTO practice_locations (

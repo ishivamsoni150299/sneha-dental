@@ -291,10 +291,15 @@ try {
     registrationNumber: `E2E-${suffix}`, registrationCouncil: 'Disposable test fixture',
     phoneE164: '+919876543210', languages: ['English'],
   }, dentist.accessToken);
-  await post('/api/providers/me/locations', {
+  const practice = {
     name: 'E2E Video Practice', addressLine1: 'Disposable test address', city: 'Noida',
     locality: 'Noida', consultationFee: 400, acceptingNewPatients: true, schedule,
-  }, dentist.accessToken, 201);
+  };
+  const locationPath = '/api/providers/me/locations';
+  const created = await post(locationPath, practice, dentist.accessToken, 201);
+  const retry = await post(locationPath, practice, dentist.accessToken);
+  assert.equal(retry.id, created.id);
+  assert.equal((await get('/api/providers/me', dentist.accessToken)).locations.length, 1);
   await post('/api/providers/me/submit-verification', {}, dentist.accessToken, 202);
   const provider = await get('/api/providers/me', dentist.accessToken);
   const adminContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });

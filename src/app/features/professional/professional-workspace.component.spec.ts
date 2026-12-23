@@ -130,6 +130,20 @@ describe('ProfessionalWorkspaceComponent', () => {
     expect(component.tab()).toBe('appointments');
   });
 
+  it('waits for the saved practice instead of opening hours for the first location', async () => {
+    const component = TestBed.createComponent(ProfessionalWorkspaceComponent).componentInstance;
+    spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    const first = { id: 'first', status: 'active', schedule: {} };
+    api.fetch.and.resolveTo(Response.json({ locations: [first] }));
+    await component.onLocationAdded('saved');
+    expect(component.practicesError()).toContain('saved practice');
+    api.fetch.and.resolveTo(Response.json({ locations: [first, { ...first, id: 'saved' }] }));
+    await component.loadPractices();
+    expect(component.selectedId).toBe('saved');
+    expect(component.practicesError()).toBeNull();
+    expect(api.fetch.calls.allArgs().every(args => args[0] === '/api/providers/me')).toBeTrue();
+  });
+
   it('keeps failed practice loading separate from appointment errors and clears it on retry', async () => {
     const component = TestBed.createComponent(ProfessionalWorkspaceComponent).componentInstance;
     component.error.set('Appointment update failed');
