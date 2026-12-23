@@ -363,7 +363,8 @@ try {
   await page.getByText('Add a booking made while signed out', { exact: true }).click();
   await page.locator('#claim-booking-ref').fill(guest.bookingRef);
   await page.getByRole('button', { name: 'Send linking code', exact: true }).click();
-  await page.getByText(/sent a linking code/i).waitFor();
+  await page.getByRole('status').filter({ hasText: /Check the email used for the booking/ }).waitFor();
+  await page.locator('#claim-code').waitFor({ state: 'visible' });
   await page.locator('#claim-code').fill(await claimCodeFor(patientEmail));
   await page.getByRole('button', { name: 'Link appointment', exact: true }).click();
   await page.getByText('Appointment linked to your account.', { exact: true }).waitFor();
