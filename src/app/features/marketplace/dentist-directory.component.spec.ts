@@ -552,9 +552,11 @@ describe('DentistDirectoryComponent', () => {
     expect(component.activeFilterCount()).toBe(2);
     const removeSearch = fixture.nativeElement.querySelector('button[aria-label="Remove Search: No matching dentist"]') as HTMLButtonElement;
     expect(removeSearch).not.toBeNull();
+    removeSearch.focus();
     removeSearch.click();
     fixture.detectChanges();
 
+    expect(document.activeElement?.id).toBe('marketplace-results');
     expect(component.searchTerm()).toBe('');
     expect(component.locality()).toBe('Noida');
     expect(component.filteredClinics().length).toBe(1);

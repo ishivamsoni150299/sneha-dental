@@ -871,7 +871,7 @@ export class DentistDirectoryComponent implements OnInit {
   changeLocation(): void {
     if (!this.isBrowser) return;
     const location = document.getElementById('dentist-locality');
-    location?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    location?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'center' });
     location?.focus({ preventScroll: true });
   }
 

@@ -82,7 +82,7 @@
     </form>
   </div>
 </section>
-<section id="marketplace-results" class="results-section" tabindex="-1" aria-label="Dentist search results">
+<section #results id="marketplace-results" class="results-section" tabindex="-1" aria-label="Dentist search results">
   <div class="ui-container">
     <div class="results-heading">
       <div class="results-title">
@@ -115,7 +115,11 @@
     </dialog>
     @if (displayedFilterChips().length) {
       <div class="active-filters">
-        @for (chip of displayedFilterChips(); track chip.id) {<button type="button" (click)="removeFilter(chip.id)" [attr.aria-label]="'Remove ' + chip.label">{{ chip.label }}<i class="ph ph-x" aria-hidden="true"></i></button>}
+        @for (chip of displayedFilterChips(); track chip.id) {
+          <button type="button" (click)="removeFilter(chip.id); results.focus()" [attr.aria-label]="'Remove ' + chip.label">
+            {{ chip.label }}<i class="ph ph-x" aria-hidden="true"></i>
+          </button>
+        }
         <button type="button" (click)="clearFilters(); findDentists()">Clear all</button>
       </div>
     }

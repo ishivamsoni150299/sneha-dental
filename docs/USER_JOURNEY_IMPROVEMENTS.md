@@ -4,6 +4,8 @@ Baseline 9036088 includes the shorter professional onboarding. Merge b76d63b car
 
 ## Decisions and backlog
 
+**Improved · keyboard access.** Removing an individual filter left focus on the document body at both 390 and 1440 px. It now focuses the named results section, like Clear all. Change location now honors reduced motion. Playwright verified focus, retained search controls and instant area scrolling with reduced motion at both widths. All 380 Angular tests, lint, production build and artifact checks passed.
+
 **Improved · Mili home.** The guest Find a dentist shortcut opens a separate embedded booking flow. Its no-match message previously offered only advice. It now lets patients widen an area search, preserving the query, date and period, or open the existing consent-based help form with the applied area and query. This remains a request for contact. It does not select a dentist or reserve a time. Check unsaved edits when leaving this form in the next pass.
 
 **Also improved · assistance.** On /dentists/root-canal/noida, removing the treatment left the original treatment in the help form because the breadcrumb falls back to route metadata. Prefill now uses only active filters and keeps manual edits. When the directory has no listings, the disclosure explains that requesting help does not book a visit.
@@ -15,6 +17,8 @@ Baseline 9036088 includes the shorter professional onboarding. Merge b76d63b car
 5. **Next · onboarding.** Test practice-save failure after credentials save, retry without duplicate practice, verification pending/rejected, free clinic hours corrections and the paid review boundary. Never imply that saving publishes a listing. Stop before external checkout.
 
 ## Route coverage
+
+**Live check after ac3008c.** Production / returns HTTP 308 to /dentists in PrerenderedPageController. The client-only route test starts on Mili instead. From the production directory, followed the home link into Mili at 390 and 1440 px, opened Find a dentist, waited for initial search, searched Gurugram, verified the help form prefill and widened the area while retaining the evening preference. Both searches returned 200 and focus returned to step guidance. GET requests only. Keep a production-entry check in addition to client routing. Investigate the platform-host clinic resolver 404 separately before classifying it as a fault.
 
 **Second pass through d89a7fe.** Integrated the visit format changes from 44beccc. The first deployment (8027551) showed the updated assistance text at 390 and 1440 px via read-only GETs. No verified supply appeared, so booking and widening used fixtures only. First CI read the location before Angular rendered and a local audit attempted to open a second page in a single-page patient context. The test now waits for the rendered value and opens an explicit context. A development server reload interrupted the 320 px login redirect, so the repeat sweep uses a static build.
 
@@ -30,7 +34,7 @@ Source reviewed against app.routes.ts and business.routes.ts. Braces enumerate s
 
 | Audience | Paths reviewed |
 | --- | --- |
-| Entry | / (platform redirects to /mili), /mili, /book, /workspace, /account (login and patient, dentist, clinic signup), /account/recovery, /video-test, /coming-soon, ** |
+| Entry | / (production → /dentists, client-only → /mili), /mili, /book, /workspace, /account (login and patient, dentist, clinic signup), /account/recovery, /video-test, /coming-soon, ** |
 | Search | /dentists, /dentists/{noida,delhi,gurugram,ghaziabad,faridabad,noida/sector-75,delhi/south-delhi,gurugram/cyber-city} |
 | Treatment | /dentists/{root-canal,dental-implants}/{delhi,noida,gurugram}, /dentists/{braces,teeth-whitening,cleaning-scaling,emergency}/{delhi,noida} |
 | Profile and patient | /dentists/:slug, /dentists/:slug/book, /dentist/:slug, /clinic/:slug, /appointments, signed-in /workspace and /mili |
@@ -42,6 +46,6 @@ Source reviewed against app.routes.ts and business.routes.ts. Braces enumerate s
 
 ## Dialog and state ledger
 
-- Search and account checks cover mobile platform menu Escape and focus restoration, filter dialog open/close, no matches, assistance disclosure, unverified exclusion, verified success, sign-in, guest claim and rescheduling. Check remaining focus after individual chip removal, slow loading, request failures, retry, comparison and unavailable time slots.
+- Search and account checks cover mobile platform menu Escape and focus restoration, filter dialog open/close, no matches, assistance disclosure, unverified exclusion, verified success, sign-in, guest claim and rescheduling. Check comparison, unavailable time slots and focus after retries.
 - Source inventoried, pending full keyboard, focus return, narrow-screen and error tests: clinic mobile navigation, gallery viewer, receptionist call, private video room, platform more menu, clinic owner login, clinic removal, dentist deletion, lead call review/control, doctor removal and appointment detail/reschedule/cancel. The platform menu also has a 320 px interaction check in the browser suite.
 - For every row, treat loading, empty, error, success, keyboard order, visible focus, zoom and wrong-role denial as unverified unless explicitly recorded. Real media, payment and outbound delivery remain outside this audit. Do not infer real service readiness from a mocked success.
