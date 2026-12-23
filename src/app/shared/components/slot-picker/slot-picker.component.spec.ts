@@ -37,6 +37,33 @@ describe('SlotPickerComponent', () => {
     expect(component.days()[0].slots).toEqual([]);
   });
 
+  it('keeps the chosen date through a refresh and falls back when that day fills up', async () => {
+    const { component, service } = await setup();
+    component.selectDate(1);
+    const day = availability.days[1];
+    component.selectSlot(day.slots[0], day);
+    await component.loadAvailability();
+    expect(component.currentDay()?.date).toBe(day.date);
+    expect(component.isSelected(day, day.slots[0])).toBeTrue();
+    service.getAvailability.and.resolveTo({ ...availability, days: [availability.days[0], { ...day, slots: [] }] });
+    await component.loadAvailability();
+    expect(component.currentDay()?.date).toBe(availability.days[0].date);
+    expect(component.selectedSlotKey()).toBeNull();
+  });
+
+  it('ignores a late availability response after a more recent refresh', async () => {
+    const { component, service } = await setup();
+    let resolveOld!: (data: MarketplaceAvailability) => void;
+    service.getAvailability.and.returnValue(new Promise(resolve => resolveOld = resolve));
+    const old = component.loadAvailability();
+    service.getAvailability.and.resolveTo(availability);
+    await component.loadAvailability(availability.days[1].date);
+    resolveOld({ ...availability, days: [] });
+    await old;
+    expect(component.currentDay()?.date).toBe(availability.days[1].date);
+    expect(component.loading()).toBeFalse();
+  });
+
   it('clears a selected time when the patient switches dates', async () => {
     const { fixture, component } = await setup();
     const selected = spyOn(component.slotSelected, 'emit');

@@ -239,7 +239,7 @@ export class MarketplaceBookingComponent implements OnInit {
   setEditingTime(editing: boolean): void {
     if (this.submitting()) return;
     this.editingTime.set(editing);
-    if (editing) void this.slotPicker()?.loadAvailability();
+    if (editing) void this.slotPicker()?.loadAvailability(this.selectedSlot()?.date);
     this.focusBookingStep(editing);
   }
 

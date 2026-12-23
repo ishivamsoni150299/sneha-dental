@@ -44,6 +44,7 @@ export class SlotPickerComponent implements OnInit {
   private readonly element: ElementRef<HTMLElement> = inject(ElementRef);
   private readonly injector = inject(Injector);
   private destroyed = false;
+  private availabilityRequest = 0;
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -103,27 +104,35 @@ export class SlotPickerComponent implements OnInit {
     }
   }
 
-  async loadAvailability(): Promise<void> {
+  async loadAvailability(preferredDate = this.currentDay()?.date): Promise<void> {
+    const request = ++this.availabilityRequest;
     this.loading.set(true);
     this.error.set(null);
     try {
       const data = this.fromDate
         ? await this.marketplace.getAvailability(this.slug, 1, this.fromDate)
         : await this.marketplace.getAvailability(this.slug, 7);
+      if (request !== this.availabilityRequest || this.destroyed) return;
       const period = ['morning', 'afternoon', 'evening'].indexOf(this.period);
       this.now.set(Date.now());
       this.availability.set({ ...data, days: data.days.map(day => ({
         ...day, slots: day.slots.filter(slot => period < 0 || this.periodIndex(slot) === period)
           .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt)),
       })) });
-      // Auto-select first day with slots
-      const firstDayWithSlots = this.days().findIndex(day => day.slots.length > 0);
-      if (firstDayWithSlots >= 0) this.selectedDateIndex.set(firstDayWithSlots);
+      // The seven-day window can shift while the patient enters their details.
+      const days = this.days();
+      const preferred = days.findIndex(day => day.date === preferredDate && day.slots.length > 0);
+      const index = preferred >= 0 ? preferred : days.findIndex(day => day.slots.length > 0);
+      this.selectedDateIndex.set(Math.max(index, 0));
+      const day = this.currentDay();
+      if (!day?.slots.some(slot => this.isSelected(day, slot))) this.selectedSlotKey.set(null);
     } catch {
-      this.error.set('Could not load available times. Please try again.');
+      if (request === this.availabilityRequest) this.error.set('Could not load available times. Please try again.');
     } finally {
-      this.loading.set(false);
-      this.revealSelectedDate();
+      if (request === this.availabilityRequest) {
+        this.loading.set(false);
+        this.revealSelectedDate();
+      }
     }
   }
 

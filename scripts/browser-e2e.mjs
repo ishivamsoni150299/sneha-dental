@@ -261,6 +261,12 @@ try {
   await page.getByRole('group', { name: 'Appointment dates' }).getByRole('button').nth(availability.days.indexOf(day)).click();
   await page.locator('app-slot-picker').getByRole('button', { name: /E2E Dentist/ }).first().click();
   await page.locator('#appointment-name').fill('E2E Patient');
+  await page.getByRole('group', { name: 'Selected appointment' }).getByRole('button', { name: 'Change time' }).click();
+  const chosenDay = page.getByRole('group', { name: 'Appointment dates' }).getByRole('button').nth(availability.days.indexOf(day));
+  await chosenDay.waitFor();
+  assert.equal(await chosenDay.getAttribute('aria-pressed'), 'true', 'Editing a time should reopen the selected day');
+  await page.getByRole('button', { name: 'Keep this time', exact: true }).click();
+  assert.equal(await page.locator('#appointment-name').inputValue(), 'E2E Patient');
   await page.locator('#appointment-phone').fill('9876543210');
   await page.getByText('More details (optional)', { exact: true }).click();
   await page.locator('#appointment-email').fill(patientEmail);
@@ -322,7 +328,7 @@ try {
   await page.getByRole('heading', { name: 'Sign in', exact: true }).waitFor();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${appUrl}/dentists/${provider.slug}/book?mode=video`);
-  await page.getByRole('heading', { name: 'Book a video consultation', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Request a video consultation', exact: true }).waitFor();
   assert.equal(await page.getByRole('button', { name: /In-clinic visit/ }).count(), 0);
   await page.locator('app-slot-picker').getByRole('button', { name: /E2E Video Dentist/ }).first().click();
   await page.getByRole('heading', { name: 'Sign in to continue', exact: true }).waitFor();
