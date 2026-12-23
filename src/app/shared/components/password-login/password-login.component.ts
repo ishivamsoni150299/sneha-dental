@@ -27,8 +27,12 @@ import { RouterLink } from '@angular/router';
         } @else {
           @if (recoveryAuthFailed()) {
             <p role="alert" class="ui-body">Your account was created. Check your password or reopen sign-in if your session ended. You can generate a code later in Account recovery.</p>
-            <!-- Reload to check the session cookie before routing to a workspace. -->
-            <a href="/account" class="ui-link inline-flex min-h-11 items-center">Reopen sign-in</a>
+            @if (inlineRecovery()) {
+              <button type="button" class="ui-link min-h-11" (click)="reopenSignIn()">Reopen sign-in</button>
+            } @else {
+              <!-- Reload to check the session cookie before routing to a workspace. -->
+              <a href="/account" class="ui-link inline-flex min-h-11 items-center">Reopen sign-in</a>
+            }
           } @else {
             <p role="alert" class="ui-body">Your account is ready, but we couldn’t display a recovery code. You can try again here or use Account recovery later.</p>
           }
@@ -77,6 +81,8 @@ import { RouterLink } from '@angular/router';
 export class PasswordLoginComponent implements OnChanges {
   readonly portal = input<'clinic' | 'dentist' | 'platform' | 'patient'>('clinic');
   readonly signup = input(false);
+  readonly inlineRecovery = input(false);
+  readonly signInRequested = output<void>();
   readonly authenticated = output<AuthRole>();
   readonly busy = signal(false);
   readonly error = signal('');
@@ -114,6 +120,13 @@ export class PasswordLoginComponent implements OnChanges {
     this.busy.set(true);
     try { await this.generateCode(password); }
     finally { this.busy.set(false); }
+  }
+  reopenSignIn(): void {
+    if (!this.inlineRecovery() || !this.recoveryAuthFailed() || this.busy()) return;
+    this.form.reset({ email: this.auth.currentUser()?.email ?? '' });
+    this.accountCreated.set(false);
+    this.recoveryAuthFailed.set(false);
+    this.signInRequested.emit();
   }
   continueAfterSignup(): void {
     if (!this.busy() && this.accountCreated()) this.authenticated.emit(this.auth.role()!);

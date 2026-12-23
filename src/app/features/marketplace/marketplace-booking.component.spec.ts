@@ -332,6 +332,39 @@ describe('MarketplaceBookingComponent', () => {
     expect(fixture.nativeElement.querySelector('[aria-labelledby="video-signin-heading"]').hidden).toBeTrue();
   });
 
+  it('reopens sign-in after failed recovery without accepting the earlier role or losing the video time', async () => {
+    const provider = clinic(); provider.isIndependent = true;
+    const fixture = await createStateFixture(provider, true, 'video');
+    const slot = { doctorId: provider.id, doctorName: 'Dr. Asha', date: '2030-01-10', time: '10:00:00' };
+    const signedIn = signal(false);
+    spyOn(TestBed.inject(PatientAuthService), 'isSignedIn').and.callFake(signedIn);
+    Object.assign(TestBed.inject(AuthFacade), {
+      createPatientAccount: async () => signedIn.set(true),
+      currentUser: signal({ email: 'patient@example.test' }),
+      generateRecoveryCode: async () => { throw { code: 'auth/invalid-credential' }; },
+      signInWithEmail: async () => 'patient',
+    });
+    fixture.componentInstance.onSlotSelected(slot);
+    fixture.componentInstance.setSignup(true);
+    fixture.detectChanges();
+    const login: PasswordLoginComponent = fixture.debugElement.query(By.directive(PasswordLoginComponent)).componentInstance;
+    login.form.patchValue({ email: 'patient@example.test', password: 'test-only', confirm: 'test-only' });
+    await login.submit();
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector('app-password-login button.ui-link').click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(document.activeElement?.id).toBe('video-signin-heading');
+    expect(login.form.getRawValue()).toEqual({ email: 'patient@example.test', password: '', confirm: '', name: '' });
+    expect(fixture.nativeElement.querySelector('app-appointment')).toBeNull();
+    login.form.controls.password.setValue('test-only');
+    await login.submit();
+    fixture.detectChanges();
+    const form: AppointmentComponent = fixture.debugElement.query(By.directive(AppointmentComponent)).componentInstance;
+    expect(form.preselectedSlot).toEqual(slot);
+    expect(TestBed.inject(AppointmentService).bookAppointment).not.toHaveBeenCalled();
+  });
+
   for (const signup of [false, true]) {
     it(`continues the selected video slot after inline ${signup ? 'signup and recovery' : 'sign-in'}`, async () => {
       const provider = clinic(); provider.isIndependent = true;

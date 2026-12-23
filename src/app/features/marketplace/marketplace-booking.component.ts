@@ -42,6 +42,7 @@ export class MarketplaceBookingComponent implements OnInit {
   readonly patientAuth = inject(PatientAuthService);
   private readonly analytics = inject(AnalyticsService);
   readonly signup = signal(false);
+  readonly reauthenticating = signal(false);
   private readonly login = viewChild(PasswordLoginComponent);
 
   readonly clinic = signal<MarketplaceClinic | null>(null);
@@ -222,7 +223,9 @@ export class MarketplaceBookingComponent implements OnInit {
     this.setSignup(false);
   }
 
-  setSignup(signup: boolean): void {
+  setSignup(signup: boolean, reauthenticate = false): void {
+    // Signup may have set a patient role before recovery authorization failed.
+    this.reauthenticating.set(reauthenticate);
     this.signup.set(signup);
     this.focusBookingStep(false);
   }
