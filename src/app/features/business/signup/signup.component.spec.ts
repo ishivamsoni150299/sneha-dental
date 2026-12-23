@@ -75,6 +75,18 @@ describe('SignupComponent', () => {
     expect(component.step()).toBe(0);
   });
 
+  it('creates a free clinic directly from hours without checkout or duplicate requests', async () => {
+    const component = create('incomplete-signup');
+    await component.onAuthenticated('incomplete-signup');
+    component.step1.patchValue({ name: 'Clinic', slug: 'clinic', phone: '9999999999' });
+    component.step.set(2);
+    api.fetch.and.resolveTo(Response.json({ clinicId: 'clinic-id', plan: 'trial' }));
+    await Promise.all([component.submit(), component.submit()]);
+    expect(component.step()).toBe(5);
+    expect(api.fetch).toHaveBeenCalledTimes(1);
+    expect(billing.createSubscription).not.toHaveBeenCalled();
+  });
+
   it('retries payment after successful signup without creating the clinic twice', async () => {
     const component = create('incomplete-signup');
     await component.onAuthenticated('incomplete-signup');

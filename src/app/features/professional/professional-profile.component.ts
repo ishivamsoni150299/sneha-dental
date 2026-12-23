@@ -48,7 +48,7 @@ interface ProviderProfile {
           </div>
         }
         @else {
-          <div class="mt-5 grid items-start gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,0.9fr)]">
+          <fieldset [disabled]="saving() || savingLocation()" class="mt-5 grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,0.9fr)]">
             <form [formGroup]="profileForm" (ngSubmit)="saveProfile()" class="ui-card min-w-0 p-4 sm:p-6">
               <h2 class="text-lg font-bold text-ui-ink">1. Professional details</h2>
               <p class="mt-1 text-sm text-ui-ink-muted">Confirm your name and professional credentials. Optional details can wait.</p>
@@ -88,9 +88,9 @@ interface ProviderProfile {
                 </div>
               </details>
               @if (profileForm.dirty) {
-                <p class="ui-helper mt-4" role="status">Save your changes before adding a practice or submitting for verification.</p>
+                <p class="ui-helper mt-4" role="status">{{ firstPractice() ? 'Continue to your practice below to save both sections together.' : 'Save your changes before adding a practice or submitting for verification.' }}</p>
               }
-              <button class="ui-btn ui-btn-primary mt-5" [disabled]="saving() || savingLocation()">{{ saving() ? 'Saving…' : 'Save professional details' }}</button>
+              <button class="ui-btn mt-5" [class.ui-btn-secondary]="firstPractice()" [class.ui-btn-primary]="!firstPractice()" [disabled]="saving() || savingLocation()">{{ saving() ? 'Saving…' : firstPractice() ? 'Save details only' : 'Save professional details' }}</button>
             </form>
             <div class="space-y-5">
               <section class="ui-card p-5 sm:p-6">
@@ -104,8 +104,8 @@ interface ProviderProfile {
                   <div class="grid gap-3 sm:grid-cols-2"><label class="text-sm font-semibold">Locality (optional)<input formControlName="locality" class="ui-field mt-1 text-base"></label><label class="text-sm font-semibold">City<input formControlName="city" autocomplete="address-level2" required class="ui-field mt-1 text-base"></label></div>
                   <label class="block text-sm font-semibold">Consultation fee (₹)<input formControlName="consultationFee" type="number" min="0" required class="ui-field mt-1 text-base"></label>
                   @if (locationError()) { <p role="alert" class="ui-alert ui-alert-danger">{{ locationError() }}</p> }
-                  @if (profileForm.dirty) { <p class="ui-helper">Save your professional details first. Your practice entries will stay here.</p> }
-                  <button class="ui-btn ui-btn-secondary w-full" [disabled]="savingLocation() || saving() || profileForm.dirty">{{ savingLocation() ? 'Saving practice…' : 'Add practice and set hours' }}</button>
+                  @if (profileForm.dirty && !firstPractice()) { <p class="ui-helper">Save your professional details first. Your practice entries will stay here.</p> }
+                  <button class="ui-btn w-full" [class.ui-btn-primary]="firstPractice()" [class.ui-btn-secondary]="!firstPractice()" [disabled]="savingLocation() || saving() || (profileForm.dirty && !firstPractice())">{{ savingLocation() ? 'Saving practice…' : saving() ? 'Saving…' : firstPractice() && profileForm.dirty ? 'Save both and set hours' : 'Add practice and set hours' }}</button>
                 </form>
                 </details>
               </section>
@@ -125,7 +125,7 @@ interface ProviderProfile {
                 <button (click)="submitVerification()" class="ui-btn ui-btn-primary mt-4 w-full" [disabled]="!canSubmitVerification()">{{ saving() ? 'Saving…' : profile()?.verificationStatus === 'pending' ? 'Verification in review' : profile()?.verificationStatus === 'verified' ? 'Profile verified' : 'Submit for verification' }}</button>
               </section>
             </div>
-          </div>
+          </fieldset>
         }
       </section>
     }
@@ -253,9 +253,13 @@ export class ProfessionalProfileComponent implements OnInit {
     } catch (error) { this.error.set((error as Error).message); }
     finally { this.saving.set(false); }
   }
+  firstPractice(): boolean {
+    const p = this.profile();
+    return p?.verificationStatus === 'draft' && !p.locations.length;
+  }
   async addLocation(): Promise<void> {
     if (this.savingLocation() || this.saving()) return;
-    if (this.profileForm.dirty) {
+    if (this.profileForm.dirty && !this.firstPractice()) {
       this.locationError.set('Save your professional details before adding a practice.');
       return;
     }
@@ -265,6 +269,21 @@ export class ProfessionalProfileComponent implements OnInit {
     if (this.locationForm.invalid) {
       this.locationError.set('Enter a practice name, street address and city, with a consultation fee of zero or more.');
       return;
+    }
+    if (this.firstPractice()) {
+      if (this.profileForm.invalid) {
+        this.profileForm.markAllAsTouched();
+        this.locationError.set('Complete your professional details in section 1 first. Your practice entries are still here.');
+        return;
+      }
+      if (this.profileForm.dirty) {
+        await this.saveProfile();
+        if (this.destroyed) return;
+        if (this.error() || this.profileForm.dirty || !this.firstPractice()) {
+          this.locationError.set('Practice not added. Check your professional details and try again.');
+          return;
+        }
+      }
     }
     this.savingLocation.set(true);
     this.error.set(null);

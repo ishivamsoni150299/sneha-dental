@@ -1,13 +1,17 @@
 <section class="account-page mx-auto max-w-lg px-4 py-8 sm:py-12" aria-labelledby="account-title">
   <div class="ui-card ui-auth-card">
+    @if (loginForm()?.accountCreated()) {
+      <h1 id="account-title" class="sr-only">Account recovery</h1>
+    } @else {
     <div class="space-y-3">
       <h1 #accountTitle id="account-title" tabindex="-1" class="ui-heading ui-heading-interface">{{ signup() ? 'Create your account' : 'Sign in' }}</h1>
-      <p class="ui-body">{{ signup() ? 'Choose the account that fits you.' : 'Use your account email. We’ll open your appointments or workspace.' }}</p>
+      @if (!signup()) { <p class="ui-body">Use your account email to open your appointments or workspace.</p> }
     </div>
+    }
     @if (!ready()) {
       <p role="status" class="ui-body">Checking your session…</p>
     } @else {
-      @if (signup()) {
+      @if (signup() && !loginForm()?.accountCreated()) {
         <fieldset class="account-type-options" [disabled]="auth.isAuthenticated || loginForm()?.busy()">
           <legend class="ui-label mb-2">I’m joining as a</legend>
           @for (type of types; track type.id) {
@@ -22,7 +26,7 @@
         }
       }
       <app-password-login [portal]="signup() ? accountType() : 'patient'" [signup]="signup()" (authenticated)="onAuthenticated($event)" />
-      @if (!auth.isAuthenticated) {
+      @if (!auth.isAuthenticated && !loginForm()?.accountCreated()) {
         <div class="ui-auth-footer">
           {{ signup() ? 'Already have an account?' : 'New here?' }}
           <button type="button" class="ui-link min-h-11 px-2" [disabled]="loginForm()?.busy()" (click)="setMode(!signup())">{{ signup() ? 'Sign in' : 'Create account' }}</button>

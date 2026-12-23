@@ -86,6 +86,27 @@ describe('Professional profile feedback', () => {
     expect(component.locationForm.controls.name.value).toBe('Example');
   });
 
+  it('saves draft credentials before adding the first practice and stops on a failed save', async () => {
+    const component = TestBed.createComponent(ProfessionalProfileComponent).componentInstance;
+    const profile = { fullName: 'Dr Test', qualification: 'BDS', speciality: 'General dentistry', biography: '', experienceYears: 5, registrationNumber: 'TEST123', registrationCouncil: 'Test council', phoneE164: '', photoUrl: null, languages: [], verificationStatus: 'draft', locations: [] };
+    component.profile.set(profile);
+    component.profileForm.patchValue({ ...profile, languages: '' });
+    component.profileForm.markAsDirty();
+    component.locationForm.patchValue({ name: 'Practice', addressLine1: 'Address', city: 'Noida' });
+    const added = spyOn(component.locationAdded, 'emit');
+    api.fetch.and.returnValues(Promise.resolve(new Response(null, { status: 400 })),
+      Promise.resolve(new Response()), Promise.resolve(Response.json(profile)),
+      Promise.resolve(new Response()), Promise.resolve(Response.json(profile)));
+    await component.addLocation();
+    expect(api.fetch).toHaveBeenCalledTimes(1);
+    expect(component.locationForm.controls.name.value).toBe('Practice');
+    expect(added).not.toHaveBeenCalled();
+    await component.addLocation();
+    expect(api.fetch.calls.argsFor(1)[1]?.method).toBe('PATCH');
+    expect(api.fetch.calls.argsFor(3)[0]).toBe('/api/providers/me/locations');
+    expect(added).toHaveBeenCalledTimes(1);
+  });
+
   it('does not reload or emit from a destroyed practice editor', async () => {
     const fixture = TestBed.createComponent(ProfessionalProfileComponent);
     const component = fixture.componentInstance;

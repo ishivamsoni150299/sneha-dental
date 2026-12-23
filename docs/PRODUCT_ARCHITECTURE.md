@@ -1,5 +1,13 @@
 # Product architecture
 
+## First-time professional setup
+
+New dentists can save credentials and their first practice together before
+setting hours. The profile must save and reload successfully before the
+practice request. A failed practice request does not undo saved credentials.
+Verification remains a separate submission. Free clinics can finish from
+services and hours; paid plans still go through plan review and checkout.
+
 ## Independent dentist profile deletion
 
 Platform administrators use **Dentists → Independent profiles** to search by name

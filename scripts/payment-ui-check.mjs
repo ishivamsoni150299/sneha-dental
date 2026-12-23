@@ -73,7 +73,7 @@ try {
     await page.locator('#signup-clinic-name').fill('Payment Test Clinic');
     await page.locator('#signup-clinic-phone').fill('9999999999');
     await page.getByRole('button', { name: 'Continue → Services and hours' }).click();
-    await page.getByRole('button', { name: 'Choose plan', exact: true }).click();
+    await page.getByRole('button', { name: /^(Choose plan|Compare plans)$/ }).click();
     await page.getByRole('radio', { name: /Basic/ }).click();
     await page.getByRole('button', { name: 'Create clinic and continue to payment' }).click();
     await page.getByRole('alert').filter({ hasText: 'Checkout temporarily unavailable' }).waitFor();

@@ -484,8 +484,7 @@ try {
       await signupPage.getByRole('button', { name: 'Continue → Services and hours' }).click();
       await signupPage.getByRole('heading', { name: 'What do you offer?', exact: true }).waitFor();
       assert.ok(await signupPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
-      await signupPage.getByRole('button', { name: 'Choose plan', exact: true }).click();
-      await signupPage.getByRole('button', { name: 'Create free clinic workspace', exact: true }).click();
+      await signupPage.getByRole('button', { name: 'Create free clinic', exact: true }).click();
       await signupPage.getByRole('heading', { name: 'Your clinic workspace is ready', exact: true }).waitFor();
       await signupPage.getByRole('link', { name: 'Open dashboard', exact: true }).click();
       await signupPage.waitForURL('**/business/clinic/dashboard');
