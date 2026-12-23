@@ -128,7 +128,8 @@ const doctor = await post('/api/clinics/current/doctors', {
 
 const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_BIN ? { executablePath: process.env.CHROME_BIN } : {}) });
 try {
-  const page = await browser.newPage();
+  const patientContext = await browser.newContext();
+  const page = await patientContext.newPage();
   page.setDefaultTimeout(30_000);
   const admin = await post('/api/auth/login', { email: adminEmail, password: adminPassword });
   for (const [path, location] of [
@@ -247,6 +248,7 @@ try {
     await widen.waitFor();
     await page.screenshot({ path: `artifacts/ux-route-checks/journeys/widen-${width}.png`, fullPage: true });
     await widen.press('Enter');
+    await page.waitForFunction(() => document.querySelector('#dentist-locality')?.value === '');
     assert.equal(await page.evaluate(() => document.activeElement.id), 'marketplace-results');
     assert.equal(await search.inputValue(), 'E2E Clinic');
     assert.equal(await page.locator('#dentist-locality').inputValue(), '');
