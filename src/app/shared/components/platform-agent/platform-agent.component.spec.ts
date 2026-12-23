@@ -105,6 +105,15 @@ describe('PlatformAgentComponent', () => {
       expect(component.hasTask()).toBeFalse();
     }
   });
+  it('opens professional tools directly without asking the assistant to navigate', async () => {
+    role.set('dentist');
+    await component.choose(component.shortcuts()[1]);
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/professional/profile');
+    role.set('platform-admin');
+    await component.choose(component.shortcuts()[1]);
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/business/dentists/verification');
+    expect(api.fetch).not.toHaveBeenCalled();
+  });
   it('offers clinic setup only to eligible accounts', () => {
     expect(component.shortcuts().some(item => item.title === 'Set up my clinic')).toBeTrue();
     role.set('dentist');
@@ -159,7 +168,7 @@ describe('PlatformAgentComponent', () => {
   });
   it('keeps direct tasks usable when AI is unavailable', async () => {
     fixture.componentRef.setInput('mainPage', true); component.available.set(false); role.set('patient'); fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Voice and AI requests are currently unavailable');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.composer, .notice')).toBeNull();
     await component.choose(component.shortcuts()[0]);
     expect(component.result()?.status).toBe('booking');
     expect(router.navigateByUrl).not.toHaveBeenCalled(); expect(api.fetch).not.toHaveBeenCalled();

@@ -24,6 +24,7 @@ input{width:100%;min-width:0;min-height:46px;border:1px solid var(--ui-line);bor
 @media(max-height:600px) and (max-width:900px){.workspace-body{padding-top:12px;gap:12px}.character-scene{height:82px}.large{transform:scale(.7)}.mili-stage h3{margin-top:10px;font-size:24px}.has-task .workspace-body{padding-top:8px}.composer{margin-top:0}}
 @media(prefers-reduced-motion:reduce){.task-canvas{animation:none}}
 .guest-sign-in,.prompt-example{display:block;margin-inline:auto;color:var(--ui-primary);background:none;border:0;text-decoration:underline;text-underline-offset:3px}
+@media (min-width:48rem){.guest-sign-in{display:none}}
 .prompt-example{margin-top:-12px;text-align:start}
 .task-menu{border-block:1px solid var(--ui-line)}
 .task-menu button{display:flex;align-items:center;justify-content:space-between;gap:1rem;width:100%;padding:1rem .75rem;text-align:start;border:0;border-radius:0}

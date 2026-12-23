@@ -29,7 +29,11 @@ integration were not exercised by these frontend checks.
 
 ## Platform navigation improvements — 13 October 2026
 
-Mili remains the default home and default sign-in destination. Explicit
+Mili is the default home. Guests and patients see booking and appointment
+actions. Professional shortcuts open the relevant schedule, profile, settings
+or administration pages directly. Clinic onboarding accounts see a single
+resume action. These controls work without voice or AI and do not expand
+the assistant's permitted navigation destinations. Explicit
 `/workspace` links now resolve to the signed-in role's actual workspace; signing
 in with that return destination preserves this intent. Existing destination
 guards and role-specific return-path allowlists still enforce access.

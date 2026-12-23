@@ -12,14 +12,11 @@
         <div class="mili-stage" [attr.data-state]="state()" [class.has-conversation]="hasTask()">
           <div class="character-scene" aria-hidden="true"><span class="mili-character large"><i class="petal petal-one"></i><i class="petal petal-two"></i><i class="petal petal-three"></i><i class="petal petal-four"></i><span class="eyes"><i></i><i></i></span><span class="smile"></span></span></div>
           <h3>{{ hasTask() ? 'I’m here with you.' : 'What can I do for you?' }}</h3>
-          <p role="status">{{ busy() ? 'Working on your request…' : voice() === 'connecting' ? 'Connecting your microphone…' : muted() ? 'Microphone muted' : voice() === 'listening' ? 'I’m listening' : voice() === 'speaking' ? 'Mili is speaking' : available() && auth.currentUser() ? 'Say it or type it. Let’s take care of it.' : 'Find care. Manage your day. Start here.' }}</p>
+          <p role="status">{{ busy() ? 'Working on your request…' : voice() === 'connecting' ? 'Connecting your microphone…' : muted() ? 'Microphone muted' : voice() === 'listening' ? 'I’m listening' : voice() === 'speaking' ? 'Mili is speaking' : available() && auth.currentUser() ? 'Speak or type your request.' : !auth.currentUser() && !hasTask() ? 'You can search without signing in.' : '' }}</p>
         </div>
-        @if (!auth.currentUser()) {
-          <p class="notice">You can look for a dentist without signing in.</p>
+        @if (!auth.currentUser() && !hasTask()) {
           <button type="button" class="guest-sign-in" (click)="signIn()">Sign in to your account</button>
-        } @else if (!available()) {
-          <p class="notice" role="status">{{ checked() ? 'Voice and AI requests are currently unavailable. Use the task controls to continue.' : 'Checking voice and AI availability…' }}</p>
-        } @else {
+        } @else if (available() && auth.currentUser()) {
           @if (latestReply()) { <p class="mili-reply" role="status">{{ latestReply() }}</p> }
           @if (messages().length > 2) {
             <details class="conversation-history"><summary>Conversation · {{ messages().length }} messages</summary>
@@ -58,7 +55,7 @@
               }
             </div>
           </div>
-          @if (!hasTask() && !input && voice() === 'off') {
+          @if (!hasTask() && !input && voice() === 'off' && auth.role() === 'patient') {
             <button class="prompt-example" type="button" (click)="input = 'Find a dentist in Noida tomorrow morning'; command.focus()">Try a request: “Find a dentist in Noida tomorrow morning”</button>
           }
       }

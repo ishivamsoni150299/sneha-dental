@@ -11,7 +11,11 @@
       <a routerLink="/business" [routerLinkActiveOptions]="{exact: true}" routerLinkActive="active" ariaCurrentWhenActive="page">For Clinics</a>
     </nav>
     @if (auth.role(); as role) {
-      <a class="account-link ui-btn ui-btn-secondary" routerLink="/workspace">{{ role === 'patient' ? 'My account' : 'Workspace' }}</a>
+      @if (role === 'patient') {
+        <a class="account-link ui-btn ui-btn-secondary" routerLink="/account/recovery">Account security</a>
+      } @else {
+        <a class="account-link ui-btn ui-btn-secondary" routerLink="/workspace">{{ role === 'incomplete-signup' || role === 'unverified' ? 'Finish setup' : 'Workspace' }}</a>
+      }
     } @else {
       <a class="account-link ui-btn ui-btn-primary" routerLink="/account">Sign in</a>
     }

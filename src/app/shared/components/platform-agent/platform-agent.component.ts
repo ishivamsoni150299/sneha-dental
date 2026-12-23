@@ -42,18 +42,34 @@ export class PlatformAgentComponent {
   readonly directWorkspace = computed(() => roleWorkspace(this.auth.role()));
   readonly taskTitle = signal('What would you like to do?');
   readonly shortcuts = computed<TaskShortcut[]>(() => {
-    const common = [{ title: 'Find a dentist', detail: 'Choose a dentist and request a time', action: 'booking' },
-      { title: 'My appointments', detail: 'Open your appointments', path: '/appointments' }];
     const role = this.auth.role();
-    if (role === 'incomplete-signup') return [{ title: 'Set up my clinic', detail: 'Continue your clinic setup', path: '/business/signup?resume=true' }, common[0]];
-    if (role === 'clinic-admin') return [{ title: 'Clinic workspace', detail: 'Appointments and daily work', path: '/business/clinic/dashboard' },
-      { title: 'Clinic settings', detail: 'Manage your clinic details', path: '/business/clinic/settings' }];
-    if (role === 'dentist') return [{ title: 'Dentist workspace', detail: 'Appointments, hours and your profile', path: roleWorkspace(role) }, common[0]];
-    if (role === 'platform-admin') return [{ title: 'Manage clinics', detail: 'Open the clinic directory', path: roleWorkspace(role) }, common[0]];
-    return common;
+    switch (role) {
+      case 'incomplete-signup':
+      case 'unverified':
+        return [{ title: 'Set up my clinic', detail: 'Continue where you left off', path: roleWorkspace(role) }];
+      case 'clinic-admin':
+        return [
+          { title: 'Clinic appointments', detail: 'Review requests and today’s schedule', path: roleWorkspace(role) },
+          { title: 'Clinic settings', detail: 'Update clinic details, dentists and hours', path: '/business/clinic/settings' },
+        ];
+      case 'dentist':
+        return [
+          { title: 'My schedule', detail: 'Manage appointments and availability', path: roleWorkspace(role) },
+          { title: 'My dentist profile', detail: 'Update practice details and verification', path: '/professional/profile' },
+        ];
+      case 'platform-admin':
+        return [
+          { title: 'Manage clinics', detail: 'Find or add a clinic', path: roleWorkspace(role) },
+          { title: 'Manage dentists', detail: 'Review applications and independent profiles', path: '/business/dentists/verification' },
+        ];
+      default:
+        return [
+          { title: 'Find a dentist', detail: 'Choose a dentist and request a time', action: 'booking' },
+          { title: 'My appointments', detail: 'Check a request or upcoming visit', path: '/appointments' },
+        ];
+    }
   });
   readonly available = signal(false);
-  readonly checked = signal(false);
   readonly busy = signal(false);
   readonly voice = signal<'off' | 'connecting' | 'listening' | 'speaking'>('off');
   readonly muted = signal(false);
@@ -107,7 +123,6 @@ export class PlatformAgentComponent {
       const status = await response.json() as { available?: boolean };
       this.available.set(status.available === true);
     } catch { this.available.set(false); }
-    finally { this.checked.set(true); }
   }
 
   close(): void { this.stopVoice(); }
@@ -128,7 +143,7 @@ export class PlatformAgentComponent {
       this.result.set({ status: 'booking', message: 'Choose a dentist and a time.', booking: { query: '', locality: '', date: '', period: 'any' } });
       this.revealTask(); return;
     }
-    if (!shortcut.path || !DESTINATIONS.has(shortcut.path)) return;
+    if (!shortcut.path || !(DESTINATIONS.has(shortcut.path) || this.shortcuts().some(item => item.path === shortcut.path))) return;
     const path = shortcut.path === '/workspace' ? this.directWorkspace() : shortcut.path;
     this.taskTitle.set(shortcut.title); this.error.set(''); this.busy.set(true);
     const version = this.generation;
