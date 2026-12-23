@@ -25,7 +25,13 @@ import { RouterLink } from '@angular/router';
         } @else if (busy()) {
           <p role="status" class="ui-body">Your account is ready. Please wait for your code.</p>
         } @else {
-          <p role="alert" class="ui-body">Your account is ready, but we couldn’t display a recovery code. You can try again here or use Account recovery later.</p>
+          @if (recoveryAuthFailed()) {
+            <p role="alert" class="ui-body">Your account was created. Check your password or reopen sign-in if your session ended. You can generate a code later in Account recovery.</p>
+            <!-- Reload to check the session cookie before routing to a workspace. -->
+            <a href="/account" class="ui-link inline-flex min-h-11 items-center">Reopen sign-in</a>
+          } @else {
+            <p role="alert" class="ui-body">Your account is ready, but we couldn’t display a recovery code. You can try again here or use Account recovery later.</p>
+          }
           <form class="space-y-3" (submit)="$event.preventDefault(); retryRecovery(currentPassword.value)">
             <label class="ui-label">Current password
               <input #currentPassword type="password" required autocomplete="current-password" maxlength="72" class="ui-field mt-2 text-base">
@@ -60,7 +66,7 @@ import { RouterLink } from '@angular/router';
           <input formControlName="confirm" type="password" autocomplete="new-password" maxlength="72" required class="ui-field mt-2 text-base">
         </label>
       }
-      @if (error()) { <p role="alert" class="ui-alert ui-alert-danger text-sm">{{ error() }}</p> }
+      @if (error()) { <p #formError role="alert" tabindex="-1" class="ui-alert ui-alert-danger text-sm">{{ error() }}</p> }
       <button type="submit" [disabled]="busy()" [attr.aria-busy]="busy()" class="ui-btn ui-btn-primary ui-btn-block">@if (busy()) { <i class="ph ph-spinner animate-spin motion-reduce:animate-none" aria-hidden="true"></i> }{{ busy() ? 'Please wait…' : signup() ? 'Create account' : 'Sign in' }}@if (!busy()) { <i class="ph ph-arrow-right" aria-hidden="true"></i> }</button>
       @if (!signup()) { <div class="text-center"><a routerLink="/account/recovery" class="ui-btn ui-btn-ghost">Forgot your password?</a></div> }
       </fieldset>
@@ -75,6 +81,7 @@ export class PasswordLoginComponent implements OnChanges {
   readonly busy = signal(false);
   readonly error = signal('');
   readonly recoveryCode = signal('');
+  readonly recoveryAuthFailed = signal(false);
   readonly accountCreated = signal(false);
   readonly showPassword = signal(false);
   readonly copyMessage = signal('');
@@ -88,11 +95,15 @@ export class PasswordLoginComponent implements OnChanges {
   }
   private readonly injector = inject(Injector);
   private readonly recoveryTitle = viewChild<ElementRef<HTMLElement>>('recoveryTitle');
+  private readonly formError = viewChild<ElementRef<HTMLElement>>('formError');
   private async generateCode(password: string): Promise<void> {
+    this.recoveryAuthFailed.set(false);
     try {
       this.recoveryCode.set(await this.auth.generateRecoveryCode(password));
-    } catch {
+    } catch (error) {
       // Account creation already succeeded. Only retry the code request.
+      const code = (error as { code?: string } | null)?.code;
+      this.recoveryAuthFailed.set(code === 'auth/invalid-credential' || code === 'auth/session-expired');
       this.recoveryCode.set('');
     } finally {
       afterNextRender(() => this.recoveryTitle()?.nativeElement.focus(), { injector: this.injector });
@@ -134,7 +145,16 @@ export class PasswordLoginComponent implements OnChanges {
         const role = await this.auth.signInWithEmail(v.email.trim(), v.password);
         this.authenticated.emit(role);
       }
-    } catch (error) { this.error.set(error instanceof Error ? error.message : 'Sign-in failed. Please try again.'); }
+    } catch (error) {
+      this.error.set(error instanceof Error ? error.message : 'Sign-in failed. Please try again.');
+      if (this.signup()) {
+        afterNextRender(() => {
+          const alert = this.formError()?.nativeElement;
+          alert?.focus({ preventScroll: true });
+          alert?.scrollIntoView({ block: 'center' });
+        }, { injector: this.injector });
+      }
+    }
     finally { this.busy.set(false); }
   }
 }

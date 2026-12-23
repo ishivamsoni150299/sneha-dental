@@ -80,6 +80,9 @@ export class AuthFacade {
     const response = await fetch('/api/auth/recovery-code', { method: 'POST', credentials: 'include',
       signal: AbortSignal.timeout(30_000),
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ password }) });
+    if (response.status === 401) {
+      throw this.authError('auth/invalid-credential', 'Check your password or sign in again.');
+    }
     const data = await response.json();
     if (!response.ok) throw new Error(data.message || data.detail || 'Could not generate a recovery code.');
     return data.recoveryCode;
@@ -157,14 +160,24 @@ export class AuthFacade {
   }
 
   private async authRequest(path: string, body?: object): Promise<AuthResponse> {
+    const signup = path.endsWith('/signup');
+    const unconfirmed = () => this.authError('auth/signup-unconfirmed',
+      'We couldn’t confirm whether your account was created. Try signing in with the same email and password before creating another account.');
     const response = await fetch(path, {
       method: 'POST',
       credentials: 'include',
       headers: body ? { 'Content-Type': 'application/json' } : undefined,
       body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(30_000),
+    }).catch(error => {
+      if (signup) throw unconfirmed();
+      throw error;
     });
     const data = await response.json().catch(() => ({})) as AuthResponse & { code?: string; message?: string };
+    if (signup && (response.status >= 500 || response.status === 408 ||
+      (response.ok && (!data?.accessToken || !data.user?.id || !data.user.role)))) {
+      throw unconfirmed();
+    }
     if (!response.ok) {
       const code = response.status === 409 ? 'auth/email-already-in-use' :
         data.code === 'password_migration_required' ? 'auth/password-migration-required' :

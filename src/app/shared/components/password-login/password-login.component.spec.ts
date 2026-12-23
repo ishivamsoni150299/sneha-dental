@@ -71,4 +71,15 @@ describe('PasswordLoginComponent', () => {
     expect(auth.logout).not.toHaveBeenCalled();
     expect(emit).toHaveBeenCalledWith('clinic-admin');
   });
+  it('offers a fresh session check after recovery authorization fails without logging out', async () => {
+    const { component, auth, fixture } = setup(true);
+    fixture.detectChanges();
+    auth.generateRecoveryCode.and.rejectWith({ code: 'auth/invalid-credential' });
+    await component.submit();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('a[href="/account"]').textContent).toContain('Reopen sign-in');
+    expect(auth.logout).not.toHaveBeenCalled();
+    expect(auth.createAccountWithEmail).toHaveBeenCalledTimes(1);
+    expect(auth.generateRecoveryCode).toHaveBeenCalledTimes(1);
+  });
 });

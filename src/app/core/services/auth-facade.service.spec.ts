@@ -23,6 +23,34 @@ describe('AuthFacade', () => {
     expect(service.isAuthenticated).toBeFalse();
   });
 
+  it('leaves signup unconfirmed after a lost or incomplete response without replaying it', async () => {
+    fetchSpy.calls.reset();
+    fetchSpy.and.rejectWith(new TypeError('Failed to fetch'));
+    await expectAsync(service.createPatientAccount('a@example.test', 'example-password'))
+      .toBeRejectedWithError(/Try signing in/);
+    fetchSpy.and.resolveTo(new Response('', { status: 201 }));
+    await expectAsync(service.createProfessionalAccount('Example', 'b@example.test', 'example-password'))
+      .toBeRejectedWithError(/Try signing in/);
+    fetchSpy.and.resolveTo(new Response('', { status: 503 }));
+    await expectAsync(service.createAccountWithEmail('c@example.test', 'example-password'))
+      .toBeRejectedWithError(/Try signing in/);
+    expect(fetchSpy).toHaveBeenCalledTimes(3);
+    expect(service.isAuthenticated).toBeFalse();
+    expect(service.role()).toBeNull();
+  });
+
+  it('preserves a signup rate limit and does not replay unauthorized recovery', async () => {
+    fetchSpy.and.resolveTo(new Response('', { status: 429, headers: { 'Retry-After': '120' } }));
+    await expectAsync(service.createPatientAccount('a@example.test', 'example-password'))
+      .toBeRejectedWithError(/120 seconds/);
+    spyOn(service, 'getFreshIdToken').and.resolveTo('fixture');
+    fetchSpy.calls.reset();
+    fetchSpy.and.resolveTo(new Response('', { status: 401 }));
+    await expectAsync(service.generateRecoveryCode('example-password'))
+      .toBeRejectedWith(jasmine.objectContaining({ code: 'auth/invalid-credential' }));
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+
   it('derives authentication from the current user signal', () => {
     service.currentUser.set({ uid: 'clinic-owner' } as PlatformUser);
     expect(service.isAuthenticated).toBeTrue();
