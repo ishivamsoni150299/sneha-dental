@@ -3,7 +3,7 @@
       <dialog appModal (dismissed)="closeReschedule()" aria-labelledby="reschedule-title"
         class="clinic-reschedule-dialog ui-modal max-w-lg bg-white rounded-2xl shadow-xl">
         <div class="p-6">
-        <h2 id="reschedule-title" class="text-lg font-bold text-ui-ink">Reschedule appointment</h2>
+        <h2 id="reschedule-title" tabindex="-1" autofocus class="text-lg font-bold text-ui-ink">Reschedule appointment</h2>
         <p class="text-sm text-gray-500 mt-1">{{ appointment.name }} · {{ appointment.bookingRef }}</p>
         <p class="ui-caption mt-2">Choose a new time in IST. Confirm the change with the patient.</p>
         <div class="clinic-reschedule-fields mt-5">
