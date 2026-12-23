@@ -117,10 +117,10 @@ interface ProviderProfile {
                 </form>
                 </details>
               </section>
-              <section class="ui-card p-5 sm:p-6">
-                <h2 class="text-lg font-bold">3. Verification</h2>
-                <p class="ui-body mt-2">{{ profile()?.verificationStatus === 'verified' ? 'Your credentials have been verified. Keep your professional details and practice hours up to date.' : profile()?.verificationStatus === 'pending' ? 'Your details are under review. You can check the outcome here.' : 'After saving your details, adding a practice and setting hours, submit for review. Your profile appears to patients once approved.' }}</p>
-                @if (profile()?.verificationStatus !== 'verified' && profile()?.verificationStatus !== 'pending') {
+              @if (profile()?.verificationStatus !== 'verified' && profile()?.verificationStatus !== 'pending') {
+                <section class="ui-card p-5 sm:p-6">
+                  <h2 class="text-lg font-bold">3. Verification</h2>
+                  <p class="ui-body mt-2">Complete these steps, then submit your profile for review.</p>
                   <ol class="mt-3 grid gap-2 text-sm">
                     @for (step of verificationSteps(); track step.label) {
                       <li class="flex items-start gap-2">
@@ -129,9 +129,9 @@ interface ProviderProfile {
                       </li>
                     }
                   </ol>
-                }
-                <button (click)="submitVerification()" class="ui-btn ui-btn-primary mt-4 w-full" [disabled]="!canSubmitVerification()">{{ saving() ? 'Saving…' : profile()?.verificationStatus === 'pending' ? 'Verification in review' : profile()?.verificationStatus === 'verified' ? 'Profile verified' : 'Submit for verification' }}</button>
-              </section>
+                  <button (click)="submitVerification()" class="ui-btn ui-btn-primary mt-4 w-full" [disabled]="!canSubmitVerification()">{{ saving() ? 'Saving…' : 'Submit for verification' }}</button>
+                </section>
+              }
             </div>
           </fieldset>
         }

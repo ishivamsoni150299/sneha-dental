@@ -24,117 +24,109 @@ interface Practice { id: string; name: string; city: string; status: string; sch
     <div class="professional-workspace min-h-screen bg-ui-muted pb-10">
       <header class="ui-topbar">
         <div class="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2">
-          <span class="text-sm font-bold text-ui-ink">Dentist workspace</span>
+          <span class="flex items-center gap-2 text-sm font-bold text-ui-ink"><i class="ph ph-tooth text-2xl text-ui-primary" aria-hidden="true"></i>Dentist workspace</span>
+          <nav class="professional-workspace-tabs flex gap-1" aria-label="Workspace">
+            @for (item of sections; track item.id) {
+              <button (click)="accountMenu.open = false; selectTab(item.id)" [disabled]="!tab() || busy() || saving() || profileEditor()?.saving() || profileEditor()?.savingLocation()"
+                      [attr.aria-pressed]="tab() === item.id" [class.ui-tab-active]="tab() === item.id" class="ui-btn ui-btn-ghost">
+                <i class="ph {{ item.icon }}" aria-hidden="true"></i>{{ item.label }}
+              </button>
+            }
+          </nav>
           <details #accountMenu class="professional-account relative" (keydown.escape)="accountMenu.open = false; accountToggle.focus()"><summary #accountToggle class="ui-btn ui-btn-ghost cursor-pointer">Account<i class="ph ph-caret-down" aria-hidden="true"></i></summary><div class="ui-card absolute right-0 z-50 mt-2 grid min-w-52 gap-1 p-2"><a routerLink="/mili" (click)="accountMenu.open = false" class="ui-btn ui-btn-ghost">Mili home</a><a routerLink="/professional/video-test" (click)="accountMenu.open = false" class="ui-btn ui-btn-ghost">Test video call</a><a routerLink="/account/recovery" (click)="accountMenu.open = false" class="ui-btn ui-btn-ghost">Account recovery</a><button (click)="logout()" class="ui-btn ui-btn-ghost">Sign out</button></div></details>
         </div>
       </header>
-      <main class="mx-auto max-w-6xl px-4 py-6 sm:py-10">
-        <h1 class="ui-heading ui-heading-interface">{{ tab() === 'appointments' ? 'Your appointments' : tab() === 'availability' ? 'Your hours' : 'Your profile' }}</h1>
-        <p class="ui-caption mt-2">{{ tab() === 'appointments' ? 'Open Pending to review new requests. Times in IST.' : tab() === 'availability' ? 'Choose when patients can book. Times in IST.' : 'Keep your practice and registration details up to date.' }}</p>
+      <main class="mx-auto max-w-6xl px-4 py-6 sm:py-8">
+        @if (!tab()) { <p role="status" class="ui-body">Loading workspace…</p> }
+        @else {
+        <h1 #heading tabindex="-1" class="ui-heading ui-heading-interface scroll-mt-24">{{ tab() === 'appointments' ? 'Appointments' : tab() === 'availability' ? 'Practice hours' : 'Your profile' }}</h1>
         @let needsHours = practices().length > 0 && !hasBookableHours();
-        @if (verificationStatus() && verificationStatus() !== 'verified' && tab() !== (needsHours ? 'availability' : 'profile')) {
-          <section class="mt-5 ui-card p-5" aria-labelledby="dentist-setup-title">
-            <h2 id="dentist-setup-title" class="font-semibold">{{ verificationStatus() === 'pending' ? 'Your profile is under review' : 'Get ready for patient bookings' }}</h2>
-            @if (verificationStatus() === 'pending') {
-              <p class="ui-body mt-2">Your details have been submitted. You can review your profile and hours while the team checks your registration.</p>
-            } @else {
-              <details class="mt-2">
-              <summary class="ui-link flex min-h-11 cursor-pointer items-center text-sm">View setup steps<i class="ph ph-caret-down ml-2" aria-hidden="true"></i></summary>
-              <ol class="mt-2 grid gap-3 text-sm sm:grid-cols-3">
-                <li>1. Profile and practice <span class="block text-ui-ink-muted">{{ practices().length ? 'Practice added · review your details' : 'Add your details and practice' }}</span></li>
-                <li>2. Appointment hours <span class="block text-ui-ink-muted">{{ hasBookableHours() ? 'Hours saved' : 'Choose when patients can book' }}</span></li>
-                <li>3. Verification <span class="block text-ui-ink-muted">{{ verificationStatus() === 'rejected' ? 'Update the details flagged in your profile' : 'Submit your council registration for review' }}</span></li>
-              </ol>
-              </details>
-              <button (click)="selectTab(needsHours ? 'availability' : 'profile')" [disabled]="saving() || profileEditor()?.saving() || profileEditor()?.savingLocation()" class="ui-btn ui-btn-primary mt-4">{{ needsHours ? 'Set appointment hours' : hasBookableHours() ? 'Review and submit profile' : 'Complete your profile' }}</button>
+        @if (tab() === 'appointments' && verificationStatus() && verificationStatus() !== 'verified') {
+          <div class="ui-alert mt-4 flex flex-wrap items-center justify-between gap-2">
+            @if (verificationStatus() === 'pending') { Your profile is under review. }
+            @else {
+              <span>{{ verificationStatus() === 'rejected' ? 'Your profile needs changes.' : 'Finish setup to receive online bookings.' }}</span>
+              <button (click)="selectTab(needsHours ? 'availability' : 'profile')" [disabled]="busy()" class="ui-btn ui-btn-secondary">{{ needsHours ? 'Set appointment hours' : hasBookableHours() ? 'Review and submit profile' : 'Complete your profile' }}</button>
             }
-          </section>
+          </div>
         }
-        <nav class="professional-workspace-tabs mt-6 flex flex-wrap gap-2" aria-label="Workspace">
-          <button (click)="selectTab('appointments')" [disabled]="saving() || profileEditor()?.saving() || profileEditor()?.savingLocation()" [attr.aria-pressed]="tab() === 'appointments'" [class.ui-tab-active]="tab() === 'appointments'" class="ui-btn ui-btn-secondary flex-1"><i class="ph ph-calendar-blank" aria-hidden="true"></i>Appointments</button>
-          <button (click)="selectTab('availability')" [disabled]="saving() || profileEditor()?.saving() || profileEditor()?.savingLocation()" [attr.aria-pressed]="tab() === 'availability'" [class.ui-tab-active]="tab() === 'availability'" class="ui-btn ui-btn-secondary flex-1"><i class="ph ph-clock" aria-hidden="true"></i>Hours</button>
-          <button (click)="selectTab('profile')" [disabled]="saving() || profileEditor()?.saving() || profileEditor()?.savingLocation()" [attr.aria-pressed]="tab() === 'profile'" [class.ui-tab-active]="tab() === 'profile'" class="ui-btn ui-btn-secondary flex-1"><i class="ph ph-user" aria-hidden="true"></i>Profile</button>
-        </nav>
         @if (error()) { <p role="alert" class="mt-4 ui-alert ui-alert-danger">{{ error() }}</p> }
         @if (message()) { <p role="status" class="mt-4 ui-alert">{{ message() }}</p> }
         @if (tab() === 'profile') {
           <app-professional-profile [embedded]="true" [hasHours]="hasBookableHours()" (locationAdded)="onLocationAdded()" (profileChanged)="loadPractices()" />
         } @else if (tab() === 'appointments') {
           <div class="professional-visit-toolbar my-5 flex flex-wrap items-center justify-between gap-3">
-            <div class="professional-visit-filters flex flex-wrap gap-2" role="group" aria-label="Appointment views">
+            <div class="professional-visit-filters flex gap-1 border-b border-ui-line" role="group" aria-label="Appointment views">
               @for (option of appointmentViews; track option.id) {
-                <button type="button" (click)="changeView(option.id)" [disabled]="busy() || loading()" [attr.aria-pressed]="view() === option.id" [class.ui-tab-active]="view() === option.id" class="ui-btn ui-btn-secondary">{{ option.label }}</button>
+                <button type="button" (click)="changeView(option.id)" [disabled]="busy() || loading()" [attr.aria-pressed]="view() === option.id" [class.ui-tab-active]="view() === option.id" class="ui-btn ui-btn-ghost">{{ option.label }}</button>
               }
             </div>
-          </div>
-          <div class="mb-4 flex items-end gap-2">
-            <label class="min-w-0 flex-1"><span class="ui-label">Find a patient</span><input type="search" [ngModel]="search()" (ngModelChange)="search.set($event)" class="ui-field" placeholder="Name, phone or reference"></label>
+            <div class="flex w-full items-center gap-2 md:w-auto">
+            <label class="min-w-0 flex-1 md:w-64"><span class="sr-only">Find a patient by name, phone or reference</span><input type="search" [ngModel]="search()" (ngModelChange)="search.set($event)" class="ui-field" placeholder="Patient, phone or reference"></label>
             <button type="button" (click)="loadVisits()" [disabled]="busy() || loading()" class="ui-btn ui-btn-secondary">
               <i class="ph ph-arrow-clockwise" aria-hidden="true"></i>
               <span class="sr-only sm:not-sr-only">{{ loading() ? 'Refreshing…' : 'Refresh' }}</span>
             </button>
+            </div>
           </div>
+          @if (visitError()) { <p role="alert" class="ui-alert ui-alert-danger">{{ visitError() }}</p> }
           @if (loading()) { <p role="status" class="py-8 text-ui-ink-muted">Loading appointments…</p> }
           @else {
             @for (visit of visibleVisits(); track visit.id) {
-              <article class="professional-visit-card mb-4 ui-card p-5">
-                <div class="flex flex-wrap items-center justify-between gap-3">
+              @let video = visit.consultation_mode === 'video' || visit.service.toLowerCase().includes('video');
+              <article class="professional-visit-card mb-3 ui-card p-5 md:grid md:grid-cols-[10rem_minmax(0,1fr)_auto] md:items-center md:gap-x-5">
+                <div class="flex flex-wrap items-baseline gap-x-3 font-bold tabular-nums text-ui-ink md:flex-col md:border-r md:border-ui-line">
+                  <span class="text-lg">{{ formatSlotDisplay(visit.time) }} <span class="ui-caption font-normal">IST</span></span>
+                  <time class="ui-caption" [attr.datetime]="visit.date">{{ visit.date | date:'EEE, d MMM y' }}</time>
+                </div>
+                <div class="mt-2 min-w-0 [overflow-wrap:anywhere] md:mt-0">
                   <div class="flex flex-wrap items-center gap-2">
                     <h2 class="text-lg font-bold text-ui-ink">{{ visit.patient_name }}</h2>
-                    @if (visit.consultation_mode === 'video' || visit.service.toLowerCase().includes('video')) {
-                      <span class="rounded-lg bg-indigo-100 px-2.5 py-0.5 text-xs font-semibold text-indigo-800">Video consultation</span>
-                    } @else {
-                      <span class="rounded-lg bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">In-clinic</span>
-                    }
+                    <span class="ui-badge capitalize" [class.ui-badge-warning]="visit.status === 'pending'" [class.ui-badge-success]="visit.status === 'confirmed' || visit.status === 'checked_in'">{{ visit.status.replace('_', ' ') }}</span>
                   </div>
-                  <span class="ui-badge capitalize" [class.ui-badge-warning]="visit.status === 'pending'" [class.ui-badge-success]="visit.status === 'confirmed' || visit.status === 'checked_in'">{{ visit.status.replace('_', ' ') }}</span>
-                </div>
-                <div class="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 font-semibold tabular-nums text-ui-ink">
-                  <time [attr.datetime]="visit.date">{{ visit.date | date:'EEE, d MMM y' }}</time>
-                  <span>{{ formatSlotDisplay(visit.time) }} <span class="ui-caption font-normal">IST</span></span>
-                </div>
-                <details class="mt-1">
+                  <p class="ui-caption">{{ video ? 'Video consultation' : 'In-clinic' }} · {{ visit.location_name }}</p>
+                <details>
                   <summary class="ui-disclosure-summary">Visit details</summary>
-                  <p class="ui-body">{{ visit.location_name }} · {{ visit.service }}</p>
+                  <p class="ui-body">{{ visit.service }}</p>
                   <p class="ui-caption">Booking reference <span class="font-mono text-ui-ink">{{ visit.booking_ref }}</span></p>
                   <a [href]="'tel:' + visit.phone_e164" class="ui-btn ui-btn-ghost">Call {{ visit.phone_e164 }}</a>
                 </details>
-                @if (visit.status === 'pending') {
-                  <div class="mt-3 flex flex-wrap gap-2">
-                    <button (click)="updateVisit(visit, 'confirmed')" [disabled]="busy()" class="ui-btn ui-btn-primary">Confirm</button>
-                    <button (click)="openDecline(visit)" [disabled]="busy()" class="ui-btn ui-btn-secondary">{{ visit.source === 'marketplace' ? 'Decline' : 'Cancel' }}</button>
-                  </div>
-                }
-                @if (visit.status === 'confirmed') {
-                  <div class="mt-3 flex flex-wrap gap-2">
-                    <button (click)="updateVisit(visit, 'checked_in')" [disabled]="busy()" class="ui-btn ui-btn-primary">Mark checked in</button>
-                    @if (visit.consultation_mode === 'video' || visit.service.toLowerCase().includes('video')) {
-                      <app-video-consultation [appointmentId]="visit.id" [staff]="true" [dentist]="true" />
-                    }
-                  </div>
-                }
-                @if (visit.status === 'checked_in') {
-                  <div class="mt-3 flex flex-wrap gap-2">
-                    <button (click)="updateVisit(visit, 'completed')" [disabled]="busy()" class="ui-btn ui-btn-primary">Complete visit</button>
-                    @if (visit.consultation_mode === 'video' || visit.service.toLowerCase().includes('video')) {
-                      <app-video-consultation [appointmentId]="visit.id" [staff]="true" [dentist]="true" />
-                    }
-                  </div>
-                }
+                </div>
                 @if (declining()?.id === visit.id) {
+                  <div class="md:col-span-full">
                   <label class="mt-4 block text-sm font-semibold" [for]="'reason-' + visit.id">Reason for patient</label>
                   <textarea [id]="'reason-' + visit.id" [(ngModel)]="reason" maxlength="500" class="ui-field mt-2 text-base" rows="2"></textarea>
                   <button (click)="updateVisit(visit, visit.source === 'marketplace' ? 'declined' : 'cancelled', reason)" [disabled]="busy() || !reason.trim()" class="ui-btn ui-btn-primary mt-2">{{ visit.source === 'marketplace' ? 'Decline request' : 'Cancel appointment' }}</button>
                   <button (click)="declining.set(null)" [disabled]="busy()" class="ui-btn ui-btn-ghost">Keep appointment</button>
+                  </div>
+                } @else if (visit.status === 'pending') {
+                  <div class="mt-3 flex flex-wrap gap-2 md:mt-0">
+                    <button (click)="updateVisit(visit, 'confirmed')" [disabled]="busy()" class="ui-btn ui-btn-primary">Confirm</button>
+                    <button (click)="openDecline(visit)" [disabled]="busy()" class="ui-btn ui-btn-secondary">{{ visit.source === 'marketplace' ? 'Decline' : 'Cancel' }}</button>
+                  </div>
+                }
+                @if (visit.status === 'confirmed' || visit.status === 'checked_in') {
+                  <div class="mt-3 flex flex-wrap gap-2 md:mt-0 md:max-w-64 md:justify-end">
+                    <button (click)="updateVisit(visit, visit.status === 'confirmed' ? 'checked_in' : 'completed')" [disabled]="busy()" class="ui-btn ui-btn-primary">{{ visit.status === 'confirmed' ? 'Mark checked in' : 'Complete visit' }}</button>
+                    @if (video) {
+                      <app-video-consultation [appointmentId]="visit.id" [staff]="true" [dentist]="true" />
+                    }
+                  </div>
                 }
               </article>
-            } @empty { @if (!error()) { <div class="ui-card p-8 text-center"><h2 class="font-bold text-ui-ink">{{ search() ? 'No matching patients' : 'No appointments in this view' }}</h2>@if (search()) {<button type="button" (click)="search.set('')" class="ui-btn ui-btn-secondary mt-3">Clear search</button>} @else {<p class="mt-2 text-sm text-ui-ink-muted">Clinic bookings assigned to your dentist profile appear here.</p>}</div> } }
+            } @empty {
+              @if (!visitError()) {
+                <div class="ui-empty-state" role="status">
+                  <h2 class="ui-title">{{ search().trim() ? 'No matching patients' : view() === 'pending' ? 'No pending requests' : view() === 'history' ? 'No past visits' : 'No upcoming appointments' }}</h2>
+                  @if (search().trim()) { <button type="button" (click)="search.set('')" class="ui-btn ui-btn-secondary mt-3">Clear search</button> }
+                </div>
+              }
+            }
             @if (visits().length === 200) { <p class="text-sm text-ui-ink-muted">Showing the first 200 appointments in this view.</p> }
           }
         } @else {
           <section class="mt-5 ui-card p-4 sm:p-6">
-            <h2 class="text-xl font-bold text-ui-ink">Practice hours</h2>
-            <p class="mt-2 text-sm text-ui-ink-muted">30-minute appointments. Schedule changes cannot remove a time with an upcoming booking.</p>
+            <p class="ui-body">30-minute appointments · All times in IST. Keep slots with existing bookings open.</p>
             @if (profileLoading()) { <p class="mt-6" role="status">Loading locations…</p> }
             @else if (practicesError()) {
               <p role="alert" class="ui-alert ui-alert-danger mt-6">{{ practicesError() }}</p>
@@ -191,11 +183,12 @@ interface Practice { id: string; name: string; city: string; status: string; sch
                       </div>
                     }
                   </details>
-                  <button class="ui-btn ui-btn-primary mt-4 w-full" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Save availability' }}</button>
+                  <button class="ui-btn ui-btn-primary mt-4 w-full" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Save hours' }}</button>
                 </fieldset>
               </form>
             }
           </section>
+        }
         }
       </main>
     </div>
@@ -208,7 +201,14 @@ export class ProfessionalWorkspaceComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly auth = inject(AuthFacade);
-  readonly tab = signal<'profile' | 'appointments' | 'availability'>('profile');
+  readonly sections = [
+    { id: 'appointments', label: 'Appointments', icon: 'ph-calendar-blank' },
+    { id: 'availability', label: 'Hours', icon: 'ph-clock' },
+    { id: 'profile', label: 'Profile', icon: 'ph-user' },
+  ] as const;
+  readonly tab = signal<'profile' | 'appointments' | 'availability' | null>(null);
+  readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
+  readonly visitError = signal<string | null>(null);
   readonly verificationStatus = signal('');
   readonly view = signal('upcoming');
   readonly search = signal('');
@@ -270,8 +270,14 @@ export class ProfessionalWorkspaceComponent implements OnInit {
     else this.tab.set(this.verificationStatus() === 'verified' ? 'appointments' : 'profile');
   }
   selectTab(tab: 'profile' | 'appointments' | 'availability'): void {
-    if (this.saving() || this.profileEditor()?.saving() || this.profileEditor()?.savingLocation()) return;
-    this.tab.set(tab);
+    if (this.busy() || this.saving() || this.profileEditor()?.saving() || this.profileEditor()?.savingLocation()) return;
+    if (tab !== this.tab()) {
+      this.error.set(null);
+      this.message.set(null);
+      this.tab.set(tab);
+      this.heading()?.nativeElement.focus({ preventScroll: true });
+      this.heading()?.nativeElement.scrollIntoView({ block: 'start' });
+    }
     void this.router.navigate([], { relativeTo: this.route, queryParams: { tab }, queryParamsHandling: 'merge', replaceUrl: true });
   }
   async onLocationAdded(): Promise<void> { await this.loadPractices(); this.selectTab('availability'); this.message.set('Practice added. Set your weekly hours next.'); }
@@ -283,9 +289,9 @@ export class ProfessionalWorkspaceComponent implements OnInit {
     return data as T;
   }
   async loadVisits(): Promise<void> {
-    this.loading.set(true); this.error.set(null);
+    this.loading.set(true); this.visitError.set(null);
     try { this.visits.set(await this.request<Visit[]>(`/api/providers/me/appointments?view=${this.view()}`)); }
-    catch (e) { this.error.set((e as Error).message); }
+    catch (e) { this.visits.set([]); this.visitError.set((e as Error).message); }
     finally { this.loading.set(false); }
   }
   async loadPractices(): Promise<void> {
@@ -299,7 +305,15 @@ export class ProfessionalWorkspaceComponent implements OnInit {
     } catch (e) { this.practicesError.set((e as Error).message); }
     finally { this.profileLoading.set(false); }
   }
-  changeView(view: string): void { if (view === this.view() || this.busy() || this.loading()) return; this.view.set(view); this.search.set(''); this.declining.set(null); void this.loadVisits(); }
+  changeView(view: string): void {
+    if (view === this.view() || this.busy() || this.loading()) return;
+    this.view.set(view);
+    this.search.set('');
+    this.error.set(null);
+    this.message.set(null);
+    this.declining.set(null);
+    void this.loadVisits();
+  }
   openDecline(visit: Visit): void { this.reason = ''; this.declining.set(visit); }
   async updateVisit(visit: Visit, status: string, reason?: string): Promise<void> {
     if (this.busy()) return;
