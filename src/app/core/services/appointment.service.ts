@@ -302,9 +302,13 @@ export class AppointmentService {
 
     const clinicId = context?.clinicId ?? this.clinicId;
     const normalizedTime = normalizeTimeValue(data.time);
+    const video = context?.consultationMode === 'video';
+    const uid = video ? this.auth.currentUser()?.uid : undefined;
     await this.auth.authReady;
-    const book = this.auth.role() === 'patient' ? this.api.fetch.bind(this.api) : globalThis.fetch.bind(globalThis);
-    const response = await book('/api/public/appointments', {
+    if (video && (!uid || this.auth.role() !== 'patient')) {
+      throw Object.assign(new Error('Sign in again.'), { code: 'auth/session-expired' });
+    }
+    const request: RequestInit = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(verificationProof ? { 'X-Booking-Verification': verificationProof } : {}) },
       body: JSON.stringify({
@@ -322,7 +326,13 @@ export class AppointmentService {
       consentVersion: '2026-08-29',
       holdToken: holdToken ?? null,
       }),
-    });
+    };
+    const response = this.auth.role() === 'patient'
+      ? await this.api.fetch('/api/public/appointments', request, uid)
+      : await fetch('/api/public/appointments', request);
+    if (video && response.status === 401) {
+      throw Object.assign(new Error('Sign in again.'), { code: 'auth/session-expired' });
+    }
     if (!response.ok) throw await this.error(response, 'Could not book this appointment.');
     return (await response.json() as { bookingRef: string }).bookingRef;
   }

@@ -9,6 +9,7 @@ import { DoctorService, formatSlotDisplay, type Doctor } from '../../core/servic
 import {
   AppointmentComponent,
   type BookingSubmission,
+  type VideoContactDraft,
 } from '../appointment/appointment.component';
 import {
   MarketplaceService,
@@ -218,7 +219,22 @@ export class MarketplaceBookingComponent implements OnInit {
     }, { injector: this.injector });
   }
 
+  expiredContact: VideoContactDraft | null = null;
+
+  resumeVideoBooking(): void {
+    const draft = this.expiredContact;
+    this.expiredContact = null;
+    this.setSignup(false);
+    if (!draft) return;
+    afterNextRender(() => {
+      if (this.consultationMode() === 'video' && this.patientAuth.user()?.uid === draft.uid) {
+        this.appointmentForm()?.form.patchValue({ name: draft.name, phone: draft.phone });
+      }
+    }, { injector: this.injector });
+  }
+
   async switchAccount(): Promise<void> {
+    this.expiredContact = null;
     await this.patientAuth.logout();
     this.setSignup(false);
   }
@@ -260,6 +276,7 @@ export class MarketplaceBookingComponent implements OnInit {
     if (mode === 'in_person' && this.isIndependent()) return;
     if (mode === 'video' && (!this.videoReady() || (!this.isIndependent() && !this.clinic()?.marketplaceProfile?.videoConsultationEnabled))) return;
     if (mode !== this.consultationMode()) {
+      this.expiredContact = null;
       this.signup.set(false);
       this.selectedSlot.set(null);
       this.slotPicker()?.selectedSlotKey.set(null);

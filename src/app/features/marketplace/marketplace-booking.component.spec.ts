@@ -402,6 +402,38 @@ describe('MarketplaceBookingComponent', () => {
     });
   }
 
+  it('requires fresh patient sign-in and a new hold after video session expiry', async () => {
+    const provider = clinic(); provider.isIndependent = true;
+    const fixture = await createStateFixture(provider, true, 'video', true);
+    const patient = TestBed.inject(PatientAuthService);
+    spyOn(patient, 'user').and.returnValue({ uid: 'patient', email: null, emailVerified: false, phoneNumber: null, clinicId: null });
+    const service = TestBed.inject(AppointmentService);
+    const hold = spyOn(service, 'holdSlot').and.callThrough();
+    const release = spyOn(service, 'releaseHold').and.callThrough();
+    const book = service.bookAppointment as jasmine.Spy;
+    book.and.rejectWith(Object.assign(new Error('Expired'), { code: 'auth/invalid-credential' }));
+    fixture.componentInstance.onSlotSelected({ doctorId: provider.id, doctorName: 'Dr. Asha',
+      date: new Date(Date.now() + 86400000).toISOString().slice(0, 10), time: '10:00:00' });
+    fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+    const details = () => fixture.debugElement.query(By.directive(AppointmentComponent))?.componentInstance as AppointmentComponent;
+    const form = details();
+    form.form.patchValue({ name: 'Test Patient', phone: '9876543210', message: 'Private', privacyAccepted: true });
+    spyOn(form.mobileVerification()!, 'canSubmit').and.returnValue(true);
+    await form.onSubmit();
+    fixture.detectChanges();
+    expect(details()).toBeUndefined();
+    expect(release).toHaveBeenCalledWith('test-hold');
+    expect(document.activeElement?.id).toBe('video-signin-heading');
+    fixture.componentInstance.resumeVideoBooking();
+    fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+    expect(details().form.controls.name.value).toBe('Test Patient');
+    expect(details().form.controls.phone.value).toBe('9876543210');
+    expect(details().form.controls.message.value).toBeFalsy();
+    expect(details().form.controls.privacyAccepted.value).toBeFalse();
+    expect(hold).toHaveBeenCalledTimes(2);
+    expect(book).toHaveBeenCalledTimes(1);
+  });
+
   it('shows a concise video receipt with one next action and no confirmation promise', async () => {
     const provider = clinic(); provider.isIndependent = true;
     const fixture = await createStateFixture(provider, true, 'video', true);

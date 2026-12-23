@@ -36,6 +36,12 @@ import { PatientAuthService } from '../../core/services/patient-auth.service';
 import { AnalyticsService } from '../../core/services/analytics.service';
 import { BookingOtpComponent } from '../../shared/components/booking-otp.component';
 
+export interface VideoContactDraft {
+  uid: string;
+  name: string;
+  phone: string;
+}
+
 export interface BookingSubmission {
   consultationMode?: 'in_person' | 'video';
   ref: string;
@@ -59,6 +65,7 @@ export class AppointmentComponent implements OnInit, OnChanges, OnDestroy {
   @Input() bookingContext: BookingClinicContext | null = null;
   @Input() preselectedSlot: { doctorId: string; doctorName: string; date: string; time: string } | null = null;
   @Output() readonly bookingCompleted = new EventEmitter<BookingSubmission>();
+  @Output() readonly sessionExpired = new EventEmitter<VideoContactDraft>();
   @Output() readonly changeTime = new EventEmitter<void>();
 
   get compactVideoBooking(): boolean {
@@ -641,6 +648,7 @@ export class AppointmentComponent implements OnInit, OnChanges, OnDestroy {
     }
 
     if (!this.mobileVerification()?.canSubmit()) return;
+    const uid = this.bookingContext?.consultationMode === 'video' ? this.patientAuth.user()?.uid : null;
     this.submitting.set(true);
     this.error.set(null);
 
@@ -686,6 +694,12 @@ export class AppointmentComponent implements OnInit, OnChanges, OnDestroy {
         info: submission,
       });
     } catch (e) {
+      const code = e instanceof Error && 'code' in e ? e.code : null;
+      if (uid && (code === 'auth/invalid-credential' || code === 'auth/session-expired')) {
+        const { name, phone } = this.form.getRawValue();
+        this.sessionExpired.emit({ uid, name: name ?? '', phone: phone ?? '' });
+        return;
+      }
       console.error('[Appointment] Booking failed:', e);
       const message = e instanceof Error && e.message
         ? e.message
