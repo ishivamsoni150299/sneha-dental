@@ -14,6 +14,27 @@ describe('Professional profile feedback', () => {
     ] });
   });
 
+  it('guides a draft dentist to the practice without submitting either form', async () => {
+    api.fetch.and.resolveTo({ ok: true, json: async () => ({ fullName: 'Test Dentist', verificationStatus: 'draft', locations: [] }) } as Response);
+    const fixture = TestBed.createComponent(ProfessionalProfileComponent);
+    fixture.componentRef.setInput('embedded', true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    const next = root.querySelector<HTMLButtonElement>('form button.ui-btn-primary')!;
+    next.click();
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(root.querySelector('[formControlName="qualification"]'));
+    fixture.componentInstance.profileForm.patchValue({ qualification: 'BDS', speciality: 'General dentistry', registrationNumber: 'TEST', registrationCouncil: 'Test council' });
+    fixture.detectChanges();
+    next.click();
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(root.querySelector('[formControlName="name"]'));
+    expect(fixture.componentInstance.error()).toBeNull();
+    expect(api.fetch).toHaveBeenCalledTimes(1);
+  });
+
   it('offers a retry instead of blank editable details when the profile fails to load', async () => {
     api.fetch.and.resolveTo(new Response('{}', { status: 503 }));
     const fixture = TestBed.createComponent(ProfessionalProfileComponent);

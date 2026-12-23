@@ -10,6 +10,8 @@ supported cities. Local guides and regional price examples remain local.
 
 ## First-time professional setup
 
+For a draft without a practice, **Continue to practice** checks credentials and moves focus to the practice name without saving. **Save details only** still saves credentials independently.
+
 New dentists can save credentials and their first practice together before
 setting hours. The profile must save and reload successfully before the
 practice request. A failed practice request does not undo saved credentials.
