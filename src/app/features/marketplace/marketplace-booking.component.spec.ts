@@ -404,6 +404,25 @@ describe('MarketplaceBookingComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Pending clinic confirmation');
   });
 
+  it('checks the server deadline when returning to a suspended booking', async () => {
+    const fixture = await createStateFixture(clinic());
+    const service = TestBed.inject(AppointmentService);
+    const now = Date.now();
+    const clock = spyOn(Date, 'now').and.returnValue(now);
+    spyOn(service, 'holdSlot').and.resolveTo({
+      holdToken: 'fixture', expiresAt: new Date(now - 3600000 + 600000).toISOString(), clockOffsetMs: -3600000,
+    });
+    fixture.nativeElement.querySelector('button[aria-label="10:00 AM · Dr. Asha"]').click();
+    fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+    const form = fixture.debugElement.query(By.directive(AppointmentComponent)).componentInstance as AppointmentComponent;
+    expect(form.holdToken()).toBe('fixture');
+    clock.and.returnValue(now + 601000);
+    window.dispatchEvent(new Event('pageshow'));
+    expect(form.holdExpired()).toBeTrue();
+    expect(form.holdToken()).toBeNull();
+    expect(service.bookAppointment).not.toHaveBeenCalled();
+  });
+
   it('blocks a stale hold even when the browser timer was suspended and lets the patient retry', async () => {
     const fixture = await createStateFixture(clinic());
     fixture.nativeElement.querySelector('button[aria-label="10:00 AM · Dr. Asha"]').click();

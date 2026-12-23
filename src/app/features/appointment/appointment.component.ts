@@ -4,6 +4,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   EventEmitter,
+  HostListener,
   NgZone,
   Input,
   Output,
@@ -88,12 +89,23 @@ export class AppointmentComponent implements OnInit, OnChanges, OnDestroy {
   readonly holdExpired = signal(false);
   private readonly zone = inject(NgZone);
   private expiryTimer?: ReturnType<typeof setTimeout>;
+  private holdClockOffsetMs = 0;
+
+  private remainingHoldMs(): number {
+    return Date.parse(this.holdExpiresAt() ?? '') - (Date.now() + this.holdClockOffsetMs);
+  }
+
+  @HostListener('document:visibilitychange')
+  @HostListener('window:pageshow')
+  resumeHold(): void {
+    if (!this.document.hidden && this.holdToken()) this.checkHoldExpiry();
+  }
 
   private checkHoldExpiry(): void {
     clearTimeout(this.expiryTimer);
     const expires = this.holdExpiresAt();
     if (!this.simpleBooking || !expires || this.submitting()) return;
-    const remaining = Date.parse(expires) - Date.now();
+    const remaining = this.remainingHoldMs();
     if (remaining > 0) {
       this.expiryTimer = this.zone.runOutsideAngular(() =>
         setTimeout(() => this.checkHoldExpiry(), Math.min(remaining, 2147483647)));
@@ -143,6 +155,7 @@ export class AppointmentComponent implements OnInit, OnChanges, OnDestroy {
         return false;
       }
       this.holdToken.set(res.holdToken);
+      this.holdClockOffsetMs = res.clockOffsetMs ?? 0;
       this.holdExpiresAt.set(res.expiresAt);
       this.checkHoldExpiry();
       return true;
@@ -609,7 +622,7 @@ export class AppointmentComponent implements OnInit, OnChanges, OnDestroy {
     this.form.markAllAsTouched();
     if (this.simpleBooking && this.preselectedSlot) {
       if (this.slotsLoading() || !this.holdToken()) return;
-      if (!(Date.parse(this.holdExpiresAt() ?? '') > Date.now())) {
+      if (!(this.remainingHoldMs() > 0)) {
         this.checkHoldExpiry();
         return;
       }

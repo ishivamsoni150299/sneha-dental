@@ -62,6 +62,21 @@ describe('AppointmentService', () => {
     expect(service).toBeTruthy();
   });
 
+  it('estimates clock skew for each hold and falls back when Date is unavailable', async () => {
+    const now = Date.UTC(2030, 0, 1);
+    spyOn(Date, 'now').and.returnValue(now);
+    const request = spyOn(window, 'fetch');
+    for (const offset of [-3600000, 3600000, null]) {
+      const expiresAt = new Date(now + (offset ?? 0) + 600000).toISOString();
+      request.and.resolveTo(Response.json({ holdToken: 'fixture', expiresAt }, {
+        headers: offset == null ? {} : { Date: new Date(now + offset).toUTCString() },
+      }));
+      const hold = await service.holdSlot('clinic-001', '2030-01-02', '10:00');
+      expect(hold.clockOffsetMs).toBe(offset ?? 0);
+      expect(hold.expiresAt).toBe(expiresAt);
+    }
+  });
+
   // ── canCancel() — pure date arithmetic ────────────────────────────────────
   describe('canCancel()', () => {
     it('returns true when appointment is 25 hours away', () => {

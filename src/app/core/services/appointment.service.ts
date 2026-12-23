@@ -253,7 +253,7 @@ export class AppointmentService {
     date: string,
     time: string,
     doctorId?: string | null,
-  ): Promise<{ holdToken: string; expiresAt: string }> {
+  ): Promise<{ holdToken: string; expiresAt: string; clockOffsetMs?: number }> {
     const normalizedTime = normalizeTimeValue(time);
     const response = await fetch('/api/public/appointments/hold-slot', {
       method: 'POST',
@@ -268,7 +268,12 @@ export class AppointmentService {
     if (!response.ok) {
       throw await this.error(response, 'That time is temporarily reserved by another patient. Please choose another slot.');
     }
-    return (await response.json()) as { holdToken: string; expiresAt: string };
+    // HTTP Date is rounded down to seconds. Estimate the server clock at
+    // receipt without changing the server's expiry or the device clock.
+    const serverTime = Date.parse(response.headers.get('Date') ?? '');
+    const clockOffsetMs = Number.isFinite(serverTime) ? serverTime - Date.now() : 0;
+    const hold = await response.json() as { holdToken: string; expiresAt: string };
+    return { ...hold, clockOffsetMs };
   }
 
   /**
