@@ -182,8 +182,16 @@ try {
   await page.getByText('Request help finding a dentist', { exact: true }).click();
   const dentistRequest = page.locator('app-request-dentist');
   await dentistRequest.getByRole('heading', { name: 'Request a dentist' }).waitFor();
-  assert.equal(await page.getByRole('button', { name: /All filters/ }).count(), 1,
+  const resultsRegion = page.getByRole('region', { name: 'Dentist search results' });
+  const filtersButton = resultsRegion.getByRole('button', { name: /^Filters(?:\s+\d+)?$/i });
+  await filtersButton.waitFor({ state: 'visible' });
+  assert.equal(await filtersButton.count(), 1,
     'Filters remain reachable so an empty search can be widened');
+  await filtersButton.click();
+  const filtersDialog = page.getByRole('dialog', { name: 'Filter results' });
+  await filtersDialog.waitFor({ state: 'visible' });
+  await filtersDialog.getByRole('button', { name: 'Close filters', exact: true }).click();
+  await filtersDialog.waitFor({ state: 'hidden' });
   assert.equal(await page.getByRole('button', { name: 'Available today', exact: true }).count(), 0);
   await dentistRequest.getByLabel('Location', { exact: true }).fill('Noida');
   await dentistRequest.getByLabel('Treatment or problem', { exact: true }).fill('Root canal advice');
@@ -229,6 +237,21 @@ try {
   assert.ok(slot, 'Only the verified dentist should have bookable slots');
 
   const patient = await post('/api/auth/login', { email: patientEmail, password });
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(appUrl + '/dentists?treatment=root-canal&location=Gurugram');
+    const search = page.locator('#dentist-search');
+    await search.fill('E2E Clinic');
+    await search.press('Enter');
+    const widen = page.getByRole('button', { name: 'Search all Delhi NCR' });
+    await widen.waitFor();
+    await page.screenshot({ path: `artifacts/ux-route-checks/journeys/widen-${width}.png`, fullPage: true });
+    await widen.press('Enter');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'marketplace-results');
+    assert.equal(await search.inputValue(), 'E2E Clinic');
+    assert.equal(await page.locator('#dentist-locality').inputValue(), '');
+    await page.locator(`a[href^="/dentists/${listingSlug}/book"]`).first().waitFor();
+  }
   await page.goto(appUrl + '/dentists?treatment=root-canal&location=Noida');
   const bookingLink = page.locator(`a[href^="/dentists/${listingSlug}/book"]`).filter({ hasText: /More times|Check availability/ }).first();
   await bookingLink.click();
@@ -302,13 +325,17 @@ try {
   await page.locator('app-slot-picker').getByRole('button', { name: /E2E Video Dentist/ }).first().click();
   await page.getByRole('heading', { name: 'Sign in to continue', exact: true }).waitFor();
   assert.equal(await page.locator('#booking-time-picker').isVisible(), false);
-  await page.getByRole('link', { name: 'Sign in or create an account', exact: true }).click();
-  await page.waitForURL('**/account?**');
-  const bookingReturnUrl = new URL(page.url()).searchParams.get('returnUrl');
-  assert.ok(bookingReturnUrl?.includes('doctorId=') && bookingReturnUrl.includes('date=') && bookingReturnUrl.includes('time='), 'Sign-in must preserve the selected booking slot');
-  await page.getByRole('textbox', { name: 'Email address' }).fill(patientEmail);
-  await page.locator('#auth-password').fill(password);
-  await page.locator('form').getByRole('button', { name: 'Sign in', exact: true }).click();
+  const selectedAppointment = page.getByRole('group', { name: 'Selected appointment' });
+  const selectedTime = await selectedAppointment.locator('p').innerText();
+  const bookingUrl = page.url();
+  const inlineSignIn = page.getByRole('region', { name: 'Sign in to continue' });
+  await inlineSignIn.getByRole('textbox', { name: 'Email address' }).fill(patientEmail);
+  await inlineSignIn.getByLabel('Password', { exact: true }).fill(password);
+  await inlineSignIn.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.locator('#appointment-name').waitFor({ state: 'visible' });
+  assert.equal(page.url(), bookingUrl, 'Inline sign-in must keep the patient on the booking page');
+  assert.equal(await selectedAppointment.locator('p').innerText(), selectedTime,
+    'Inline sign-in must preserve the selected booking slot');
   await page.locator('#appointment-name').fill('E2E Video Patient');
   await page.locator('#appointment-phone').fill('9876543210');
   await page.getByRole('button', { name: 'Change time', exact: true }).click();
@@ -351,7 +378,8 @@ try {
   await page.getByText('Add a booking made while signed out', { exact: true }).click();
   await page.locator('#claim-booking-ref').fill(guest.bookingRef);
   await page.getByRole('button', { name: 'Send linking code', exact: true }).click();
-  await page.getByText(/sent a linking code/i).waitFor();
+  await page.getByRole('status').filter({ hasText: /Check the email used for the booking/ }).waitFor();
+  await page.locator('#claim-code').waitFor({ state: 'visible' });
   await page.locator('#claim-code').fill(await claimCodeFor(patientEmail));
   await page.getByRole('button', { name: 'Link appointment', exact: true }).click();
   await page.getByText('Appointment linked to your account.', { exact: true }).waitFor();
@@ -499,19 +527,29 @@ try {
     const guestContext = await browser.newContext();
     const guestPage = await guestContext.newPage();
     const failures = await checkUxRoutes(guestPage, appUrl, 'public', [
-      '/', '/book', '/services', '/about', '/gallery', '/testimonials', '/contact', '/appointment',
+      '/', '/mili', '/book', '/services', '/about', '/gallery', '/testimonials', '/contact', '/appointment',
+      '/admin', '/admin/settings', '/admin/login',
+      ...['delhi', 'gurugram', 'ghaziabad', 'faridabad', 'noida/sector-75', 'delhi/south-delhi',
+        'gurugram/cyber-city', 'root-canal/delhi', 'root-canal/gurugram', 'dental-implants/delhi',
+        'dental-implants/noida', 'dental-implants/gurugram', 'braces/delhi', 'braces/noida',
+        'teeth-whitening/delhi', 'teeth-whitening/noida', 'cleaning-scaling/delhi',
+        'cleaning-scaling/noida', 'emergency/delhi', 'emergency/noida'].map(path => '/dentists/' + path),
       '/appointment/confirmed', '/my-appointment', '/privacy', '/terms', '/coming-soon', '/not-a-real-page',
       '/dentists', '/dentists/noida', '/dentists/root-canal/noida', `/dentists/${listingSlug}`,
       `/dentists/${listingSlug}/book`, `/dentist/${provider.slug}`, `/clinic/${listingSlug}`,
       '/workspace', '/business/forgot-password', '/business/reset-password', '/account', '/account?mode=signup', '/account?mode=signup&type=dentist', '/account?mode=signup&type=clinic', '/appointments', '/professional', '/professional/signup', '/professional/login', '/account/recovery',
       '/business', '/business/signup', '/business/login', '/business/privacy', '/business/terms', '/platform/login', '/video-test',
     ]);
+    failures.push(...await checkUxRoutes(page, appUrl, 'patient', ['/appointments', '/workspace', '/mili']));
     failures.push(...await checkUxRoutes(clinicPage, appUrl, 'clinic', [
+      '/business/clinic', '/business/clinic/expired', '/mili',
       '/workspace', '/business/clinic/dashboard', '/business/clinic/settings', '/business/clinic/settings?tab=subscription',
       ...['contact', 'hours', 'services', 'testimonials', 'social', 'theme', 'logo'].map(tab => `/business/clinic/settings?tab=${tab}`),
       '/business/clinic/doctors', '/business/clinic/patients', '/business/clinic/reviews',
     ]));
+    const leadId = await sql("insert into dental.leads (name, status) values ('UX fixture', 'new') returning id");
     failures.push(...await checkUxRoutes(adminPage, appUrl, 'platform', [
+      `/business/leads/${leadId}/edit`, '/mili',
       '/workspace', '/business/patient-requests', '/business/clinics', '/business/clinics/new', `/business/clinics/${onboarded.clinicId}/edit`,
       '/business/dentists/verification', '/business/reviews', '/business/analytics', '/business/revenue',
       '/business/leads', '/business/leads/new', '/business/leads/discover',
@@ -522,6 +560,7 @@ try {
     await passwordLogin(dentistPage, appUrl + '/professional/login', `dentist-${suffix}@example.test`, password);
     await dentistPage.waitForURL('**/professional/workspace**');
     failures.push(...await checkUxRoutes(dentistPage, appUrl, 'dentist', [
+      '/mili', '/professional/workspace',
       '/workspace', '/professional/workspace?tab=appointments', '/professional/workspace?tab=profile',
       '/professional/workspace?tab=availability', '/professional/profile', '/professional/video-test',
     ]));

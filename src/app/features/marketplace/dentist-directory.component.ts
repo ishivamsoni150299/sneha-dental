@@ -204,6 +204,11 @@ export class DentistDirectoryComponent implements OnInit {
     return this.locationChoices.slice(1).includes(city) ? city.toLowerCase().replace(/\s+/g, '-') : '';
   });
 
+  readonly requestProblem = computed(() => {
+    const service = this.serviceId();
+    return this.searchTerm().trim() || (service ? this.marketplace.serviceLabel(service as MarketplaceDentalServiceId) : '');
+  });
+
   readonly currentBreadcrumbTreatment = computed(() => {
     const sid = this.serviceId() || (this.route.snapshot.data['initialServiceId'] as string | undefined);
     return sid ? this.marketplace.serviceLabel(sid as MarketplaceDentalServiceId) : '';
