@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { AuthenticatedApiService } from '../../core/services/authenticated-api.service';
 
 interface ProviderProfile {
+  id?: string;
   fullName: string;
   qualification: string | null;
   speciality: string | null;
@@ -33,13 +34,34 @@ interface ProviderProfile {
             @if (firstPractice()) {
               <p class="ui-caption font-semibold">Details → Practice → Hours → Review</p>
             } @else { <p class="ui-title">{{ dentist.fullName }}</p> }
-            <span class="ui-badge" [class.ui-badge-success]="dentist.verificationStatus === 'verified'"
-                  [class.ui-badge-warning]="dentist.verificationStatus === 'pending'">
-              {{ dentist.verificationStatus === 'verified' ? 'Verified' : dentist.verificationStatus === 'pending' ? 'In review' : dentist.verificationStatus === 'rejected' ? 'Changes needed' : 'Draft profile' }}
-            </span>
+            @if (!statusUnknown()) {
+              <span class="ui-badge" [class.ui-badge-success]="dentist.verificationStatus === 'verified'"
+                    [class.ui-badge-warning]="dentist.verificationStatus === 'pending'">
+                {{ dentist.verificationStatus === 'verified' ? 'Verified' : dentist.verificationStatus === 'pending' ? 'In review' : dentist.verificationStatus === 'rejected' ? 'Changes needed' : 'Draft profile' }}
+              </span>
+            }
+          </div>
+          <div #feedback id="verification-feedback" tabindex="-1" class="scroll-mt-24">
+            @if (statusUnknown()) {
+              <p role="alert" class="ui-alert ui-alert-danger mt-4">We couldn’t confirm your review status. Check it before submitting again.</p>
+              <button type="button" class="ui-btn ui-btn-secondary mt-3 min-h-11" [disabled]="saving() || savingLocation() || loading()" (click)="checkVerification()">
+                {{ checking() ? 'Checking status…' : 'Check verification status' }}
+              </button>
+            } @else if (dentist.verificationStatus === 'pending') {
+              <p role="status" class="ui-alert mt-4">Your profile is under review. No further submission is needed. Online bookings require verification and publication.</p>
+            } @else if (dentist.verificationStatus === 'rejected') {
+              <div class="mt-4 ui-alert ui-alert-danger break-words" role="status">
+                @if (dentist.verificationReason) { <p class="font-semibold">{{ dentist.verificationReason }}</p> }
+                @if (checkedStatus()) { <p>No new review is pending. Your profile still needs changes.</p> }
+                <p>Review your registration details, save corrections, then resubmit using the checklist below.</p>
+              </div>
+            } @else if (dentist.verificationStatus === 'verified') {
+              <p class="ui-body mt-2" role="status">Your profile is verified. Publication is a separate step.</p>
+            } @else if (checkedStatus()) {
+              <p role="status" class="ui-alert mt-4">Your profile is still a draft. Check the required steps below and try submitting again.</p>
+            }
           </div>
         }
-        @if (profile()?.verificationStatus === 'rejected' && profile()?.verificationReason) { <p class="mt-4 ui-alert ui-alert-danger" role="status">Verification rejected: {{ profile()?.verificationReason }}. Update your details and submit again.</p> }
         @if (message()) { <p class="mt-4 ui-alert ui-alert-success" role="status">{{ message() }}</p> }
         @if (error()) { <p class="mt-4 ui-alert ui-alert-danger" role="alert">{{ error() }}</p> }
         @if (loading()) { <p role="status" class="mt-8 ui-body">Loading your profile…</p> }
@@ -117,7 +139,7 @@ interface ProviderProfile {
                 </form>
                 </details>
               </section>
-              @if (profile()?.verificationStatus !== 'verified' && profile()?.verificationStatus !== 'pending') {
+              @if (!statusUnknown() && (profile()?.verificationStatus === 'draft' || profile()?.verificationStatus === 'rejected')) {
                 <section class="ui-card p-5 sm:p-6">
                   <h2 class="text-lg font-bold">Verification checklist</h2>
                   <p class="ui-body mt-2">Complete these steps, then submit your profile for review.</p>
@@ -129,7 +151,7 @@ interface ProviderProfile {
                       </li>
                     }
                   </ol>
-                  <button (click)="submitVerification()" class="ui-btn ui-btn-primary mt-4 w-full" [disabled]="!canSubmitVerification()">{{ saving() ? 'Saving…' : 'Submit for verification' }}</button>
+                  <button (click)="submitVerification()" class="ui-btn ui-btn-primary mt-4 w-full" [disabled]="!canSubmitVerification()">{{ checking() ? 'Checking status…' : saving() ? 'Saving…' : profile()?.verificationStatus === 'rejected' ? 'Resubmit for verification' : 'Submit for verification' }}</button>
                 </section>
               }
             </div>
@@ -154,6 +176,10 @@ export class ProfessionalProfileComponent implements OnInit {
   readonly loading = signal(true);
   readonly saving = signal(false);
   readonly savingLocation = signal(false);
+  readonly statusUnknown = signal(false);
+  readonly checking = signal(false);
+  readonly checkedStatus = signal(false);
+  private readonly feedback = viewChild<ElementRef<HTMLElement>>('feedback');
   readonly message = signal<string | null>(null);
   readonly error = signal<string | null>(null);
   readonly locationError = signal<string | null>(null);
@@ -174,14 +200,14 @@ export class ProfessionalProfileComponent implements OnInit {
     const p = this.profile();
     return [
       { label: 'Save your professional credentials', done: !this.profileForm.dirty && !!p?.qualification?.trim() && !!p.speciality?.trim() && !!p.registrationNumber?.trim() && !!p.registrationCouncil?.trim() },
-      { label: 'Add a practice location', done: !!p?.locations.length },
+      { label: 'Add a practice location', done: !!p?.locations.some(location => location.status === 'active') },
       { label: 'Set at least one bookable day in Hours', done: this.hasHours() },
     ];
   }
   canSubmitVerification(): boolean {
     const p = this.profile();
     return !!p && !this.loading() && !this.saving() && !this.savingLocation()
-      && !['pending', 'verified'].includes(p.verificationStatus) && this.verificationSteps().every(step => step.done);
+      && !this.statusUnknown() && ['draft', 'rejected'].includes(p.verificationStatus) && this.verificationSteps().every(step => step.done);
   }
   async load(): Promise<void> {
     this.loading.set(true); this.error.set(null);
@@ -190,6 +216,8 @@ export class ProfessionalProfileComponent implements OnInit {
       if (!r.ok) throw new Error('Could not load profile.');
       const p = await r.json() as ProviderProfile;
       this.profile.set(p);
+      this.statusUnknown.set(false);
+      this.checkedStatus.set(false);
       this.profileForm.patchValue({ fullName: p.fullName, qualification: p.qualification ?? '', speciality: p.speciality ?? '', biography: p.biography ?? '', experienceYears: p.experienceYears ?? 0, registrationNumber: p.registrationNumber ?? '', registrationCouncil: p.registrationCouncil ?? '', phoneE164: p.phoneE164 ?? '', languages: (p.languages ?? []).join(', ') });
       this.profileForm.markAsPristine();
       await this.loadPhoto(p.photoUrl);
@@ -356,14 +384,37 @@ export class ProfessionalProfileComponent implements OnInit {
     this.saving.set(true);
     this.message.set(null);
     this.error.set(null);
+    // A lost response or conflict can mean that a previous submission already succeeded.
+    await this.api.fetch('/api/providers/me/submit-verification', { method: 'POST' }).catch(() => undefined);
+    this.saving.set(false);
+    if (!this.destroyed) await this.checkVerification();
+  }
+
+  async checkVerification(): Promise<void> {
+    const current = this.profile();
+    if (!current || this.saving() || this.savingLocation() || this.loading()) return;
+    this.saving.set(true);
+    this.checking.set(true);
     try {
-      const r = await this.api.fetch('/api/providers/me/submit-verification', { method: 'POST' });
-      const body = await r.json().catch(() => ({})) as { message?: string };
-      if (!r.ok) throw new Error(body.message ?? 'Complete all required details first.');
+      const response = await this.api.fetch('/api/providers/me');
+      const latest = response.ok ? await response.json() as ProviderProfile : null;
       if (this.destroyed) return;
-      await this.load();
-      if (!this.destroyed && !this.error()) this.message.set('Profile submitted for verification.');
-    } catch (error) { this.error.set((error as Error).message); }
-    finally { this.saving.set(false); }
+      if (!latest?.id || latest.id !== current.id || !['draft', 'rejected', 'pending', 'verified'].includes(latest.verificationStatus)) {
+        this.statusUnknown.set(true);
+        return;
+      }
+      // A status retry must not overwrite edits made since the failed read.
+      const { verificationStatus, verificationReason } = latest;
+      this.profile.set({ ...current, verificationStatus, verificationReason });
+      this.statusUnknown.set(false);
+      this.checkedStatus.set(true);
+      this.profileChanged.emit();
+    } catch {
+      this.statusUnknown.set(true);
+    } finally {
+      this.checking.set(false);
+      this.saving.set(false);
+      if (!this.destroyed) afterNextRender(() => this.feedback()?.nativeElement.focus(), { injector: this.injector });
+    }
   }
 }

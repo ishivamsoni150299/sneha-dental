@@ -47,14 +47,19 @@ describe('Professional profile feedback', () => {
     expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain('Could not load profile');
   });
 
-  it('submits verification once while pending and restores the action after failure', async () => {
+  function readyForReview() {
     const fixture = TestBed.createComponent(ProfessionalProfileComponent);
     const component = fixture.componentInstance;
     fixture.componentRef.setInput('hasHours', true);
     component.loading.set(false);
-    component.profile.set({ fullName: 'Dr Test', qualification: 'BDS', speciality: 'General dentistry', biography: '', experienceYears: 5, registrationNumber: 'TEST123', registrationCouncil: 'Test council', phoneE164: null, photoUrl: null, languages: [], verificationStatus: 'draft', locations: [{ id: 'practice', name: 'Practice', city: 'Noida', status: 'active' }] });
+    component.profile.set({ id: 'fixture', fullName: 'Dr Test', qualification: 'BDS', speciality: 'General dentistry', biography: '', experienceYears: 5, registrationNumber: 'TEST123', registrationCouncil: 'Test council', phoneE164: null, photoUrl: null, languages: [], verificationStatus: 'draft', locations: [{ id: 'practice', name: 'Practice', city: 'Noida', status: 'active' }] });
+    return component;
+  }
+
+  it('submits once and restores the action only after confirming the draft', async () => {
+    const component = readyForReview();
     let finish!: (response: Response) => void;
-    api.fetch.and.returnValue(new Promise(resolve => { finish = resolve; }));
+    api.fetch.and.returnValues(new Promise(resolve => { finish = resolve; }), Promise.resolve(Response.json(component.profile())));
     const pending = component.submitVerification();
     expect(component.saving()).toBeTrue();
     expect(component.canSubmitVerification()).toBeFalse();
@@ -64,7 +69,46 @@ describe('Professional profile feedback', () => {
     await pending;
     expect(component.saving()).toBeFalse();
     expect(component.canSubmitVerification()).toBeTrue();
-    expect(component.error()).toBe('Please try again');
+    expect(component.checkedStatus()).toBeTrue();
+    expect(api.fetch.calls.argsFor(1)).toEqual(['/api/providers/me']);
+  });
+
+  it('recognizes a pending review after a lost response without submitting again', async () => {
+    const component = readyForReview();
+    component.profile.update(p => ({ ...p!, verificationStatus: 'rejected' }));
+    api.fetch.and.callFake(async url => {
+      if (url === '/api/providers/me/submit-verification') throw new TypeError('Failed to fetch');
+      return Response.json({ id: 'fixture', verificationStatus: 'pending' });
+    });
+    await component.submitVerification();
+    await component.submitVerification();
+    expect(component.profile()?.verificationStatus).toBe('pending');
+    expect(component.canSubmitVerification()).toBeFalse();
+    expect(api.fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps status retries read-only and preserves edits without accepting another profile', async () => {
+    const component = readyForReview();
+    api.fetch.and.returnValues(
+      Promise.resolve(new Response(null, { status: 202 })),
+      Promise.resolve(new Response(null, { status: 503 })),
+      Promise.resolve(Response.json({ id: 'other', verificationStatus: 'verified' })),
+      Promise.resolve(Response.json({ id: 'fixture', verificationStatus: 'pending' })),
+    );
+    await component.submitVerification();
+    expect(component.statusUnknown()).toBeTrue();
+    await component.submitVerification();
+    expect(api.fetch).toHaveBeenCalledTimes(2);
+    component.profileForm.controls.registrationNumber.setValue('EDIT');
+    component.profileForm.markAsDirty();
+    await component.checkVerification();
+    expect(component.statusUnknown()).toBeTrue();
+    expect(component.profile()?.verificationStatus).toBe('draft');
+    await component.checkVerification();
+    expect(component.statusUnknown()).toBeFalse();
+    expect(component.profileForm.dirty).toBeTrue();
+    expect(component.profileForm.controls.registrationNumber.value).toBe('EDIT');
+    expect(api.fetch.calls.allArgs().slice(1).every(args => args.length === 1 && args[0] === '/api/providers/me')).toBeTrue();
   });
 
   it('explains invalid professional details without making a request', async () => {
