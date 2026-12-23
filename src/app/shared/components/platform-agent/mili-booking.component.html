@@ -40,7 +40,16 @@
   }
   @if (loading()) { <p role="status">Finding verified dentists…</p> }
   @else if (error()) { <p role="alert">{{ error() }}</p><button type="button" (click)="find(offset())">Try again</button> }
-  @else if (!choices().length) { <p role="status">No matching dentists are accepting requests. Try a different area or search.</p> }
+  @else if (!choices().length) {
+    <p role="status">No matching dentists are accepting requests. You can change your search or ask for help.</p>
+    @if (applied.locality.trim() && search.locality === applied.locality && search.query === applied.query) {
+      <button type="button" class="mt-3" [disabled]="updating" (click)="widenSearch()">Search all Delhi NCR</button>
+    }
+    <details class="mt-3">
+      <summary class="ui-link min-h-11 cursor-pointer py-3">Request help finding a dentist</summary>
+      <app-request-dentist [location]="applied.locality" [problem]="applied.query" />
+    </details>
+  }
   @else {
     <div class="choices">
       @for (dentist of choices(); track dentist.id) {

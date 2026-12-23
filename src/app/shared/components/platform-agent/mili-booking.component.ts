@@ -1,6 +1,7 @@
 import { Component, DestroyRef, ElementRef, Injector, afterNextRender, Input, OnChanges, OnInit, SimpleChanges, Output, EventEmitter, ViewChild, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MarketplaceBookingComponent } from '../../../features/marketplace/marketplace-booking.component';
+import { RequestDentistComponent } from '../../../features/marketplace/request-dentist.component';
 import { BookingSubmission } from '../../../features/appointment/appointment.component';
 import { formatDateInTimeZone } from '../../../core/utils/date-input';
 
@@ -8,7 +9,7 @@ export interface BookingCriteria { query: string; locality: string; date: string
 interface DentistChoice { id: string; slug: string; clinicName: string; dentistName: string; city: string; locality: string; consultationFee: number | null; acceptingNewPatients: boolean }
 
 @Component({
-  selector: 'app-mili-booking', standalone: true, imports: [FormsModule, MarketplaceBookingComponent],
+  selector: 'app-mili-booking', standalone: true, imports: [FormsModule, MarketplaceBookingComponent, RequestDentistComponent],
   templateUrl: './mili-booking.component.html', styleUrl: './mili-booking.component.css',
 })
 export class MiliBookingComponent implements OnChanges, OnInit {
@@ -81,6 +82,13 @@ export class MiliBookingComponent implements OnChanges, OnInit {
     }
   }
   async ngOnInit(): Promise<void> { if (!this.request && !this.updating) await this.find(); }
+
+  widenSearch(): void {
+    if (this.updating || this.loading() || this.checkout?.submitting()) return;
+    this.search.locality = '';
+    void this.find();
+    this.focusSearch();
+  }
 
   async find(offset = 0): Promise<void> {
     if (this.checkout?.submitting() || this.updating) return;

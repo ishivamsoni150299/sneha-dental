@@ -22,6 +22,22 @@ describe('MiliBookingComponent', () => {
     expect(component.choices().length).toBe(1);
     expect(fetch.calls.allArgs().every(args => !args[1]?.method || args[1].method === 'GET')).toBeTrue();
   });
+  it('offers help on no matches and widens the area without changing visit preferences', async () => {
+    const { component, fixture, fetch } = await setup();
+    fetch.and.resolveTo(response([]));
+    component.search = { locality: 'Noida', query: 'Cleaning', date: component.today, period: 'morning' };
+    await component.find();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-request-dentist textarea').value).toBe('Cleaning');
+    fetch.and.resolveTo(response());
+    component.widenSearch();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(component.applied).toEqual({ locality: '', query: 'Cleaning', date: component.today, period: 'morning' });
+    expect(fetch.calls.mostRecent().args[0]).toContain('locality=&acceptingNewPatients=true');
+    expect(fixture.nativeElement.querySelector('app-request-dentist')).toBeNull();
+  });
+
   it('ignores stale results after the search changes', async () => {
     const { component, fetch } = await setup();
     let finish!: (value: Response) => void;
