@@ -228,6 +228,11 @@ or production deployment.
 
 ## 5. Actions
 
+Directory filter resets preserve the patient's visit type. Empty results
+offer a wider search within that format, an explicit switch to another
+listed format, or a request for help. Show video joining guidance only
+when the search has video results.
+
 Every action starts with `ui-btn`.
 
 ```html

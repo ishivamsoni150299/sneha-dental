@@ -294,6 +294,33 @@ describe('DentistDirectoryComponent', () => {
     expect(fixture.nativeElement.querySelector('.empty-actions button')).toBeNull();
   });
 
+  it('keeps video selected when widening a filtered search and restores matching listings', async () => {
+    marketplaceSpy.getVerifiedProviders.and.resolveTo([provider]);
+    const { fixture, component } = await setupComponent();
+    component.chooseVideo();
+    component.searchTerm.set('nonexistent');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).not.toContain('Join from My appointments');
+    fixture.nativeElement.querySelector('.empty-actions button').click();
+    fixture.detectChanges();
+    expect(component.videoOnly()).toBeTrue();
+    expect(component.filteredProviders()).toEqual([provider]);
+    expect(fixture.nativeElement.textContent).toContain('Join from My appointments');
+  });
+
+  it('offers clinic visits without silently changing the search when video is unavailable', async () => {
+    marketplaceSpy.getVerifiedProviders.and.resolveTo([]);
+    const { fixture, component } = await setupComponent();
+    component.chooseVideo();
+    component.locality.set('Noida');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Explore in-clinic visits');
+    fixture.nativeElement.querySelector('.empty-actions button').click();
+    expect(component.videoOnly()).toBeFalse();
+    expect(component.locality()).toBe('Noida');
+    expect(component.resultCount()).toBeGreaterThan(0);
+  });
+
   it('cleans up highlight rotation when the directory is destroyed', async () => {
     const { fixture } = await setupComponent();
     const clearTimer = spyOn(window, 'clearInterval').and.callThrough();

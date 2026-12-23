@@ -566,9 +566,13 @@ export class DentistDirectoryComponent implements OnInit {
 
   readonly hasFilters = computed(() => this.activeFilterCount() > 0);
   readonly displayedFilterChips = computed(() => this.activeFilterChips().filter(chip => chip.id !== 'video'));
-  readonly canSuggestVideo = computed(() => !this.hasFilters() && this.providers().some(provider =>
-    provider.isIndependent && (provider.eligibleForVideo || provider.consultationModes?.includes('video'))));
-  readonly canWidenSearch = computed(() => this.hasFilters() && this.clinics().length + this.providers().length > 0);
+  readonly hasVideoListings = computed(() => this.providers().some(provider =>
+    provider.isIndependent && (provider.eligibleForVideo || provider.consultationModes?.includes('video'))) ||
+    this.clinics().some(clinic => clinic.marketplaceProfile?.videoConsultationEnabled && clinic.marketplaceProfile.acceptingNewPatients));
+  readonly canSuggestVideo = computed(() => !this.hasFilters() && this.hasVideoListings());
+  readonly canSuggestClinic = computed(() => this.videoOnly() && !this.hasVideoListings() && this.clinics().length > 0);
+  readonly canWidenSearch = computed(() => this.displayedFilterChips().length > 0 &&
+    (this.videoOnly() ? this.hasVideoListings() : this.clinics().length > 0));
   readonly showUrgentGuidance = computed(() => this.serviceId() === 'emergency-dental-care'
     || this.route.snapshot.data['initialServiceId'] === 'emergency-dental-care');
 
@@ -682,7 +686,6 @@ export class DentistDirectoryComponent implements OnInit {
   clearFilters(): void {
     this.cancelLocation();
     this.discoveryType.set('dentists');
-    this.videoOnly.set(false);
     this.searchTerm.set('');
     this.locality.set('');
     this.serviceId.set('');

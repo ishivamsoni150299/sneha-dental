@@ -97,7 +97,7 @@
         }
       </div>
     </div>
-    @if (videoOnly()) {
+    @if (videoOnly() && resultCount() > 0 && !loading() && !error()) {
       <p class="ui-caption mb-2">Join from My appointments after confirmation. Some treatments need an in-clinic visit.</p>
     }
     <dialog #filtersDialog id="advanced-filters" class="filter-dialog" aria-labelledby="filter-heading" (close)="isMobileFilterOpen.set(false)">
@@ -196,21 +196,29 @@
         @if (resultCount() === 0) {
           <div class="empty-state empty-state-helpful">
             <div class="empty-copy">
-              <h2>{{ canSuggestVideo() ? 'No in-clinic dentists listed yet.' : canWidenSearch() ? 'No matches with these filters.' : 'No verified listings here yet.' }}</h2>
-              <p>{{ canSuggestVideo() ? 'Explore video appointments or request help with in-clinic care.' : canWidenSearch() ? 'Remove a filter or ask us to help find care.' : 'Tell us where you need care. Our team can contact you about a suitable dentist.' }}</p>
-              @if (canSuggestVideo() || canWidenSearch()) {
-                <div class="empty-actions mt-5 flex flex-wrap justify-center gap-3">
-                @if (canSuggestVideo()) {
-                  <button type="button" class="ui-btn ui-btn-primary" (click)="chooseVideo(); findDentists()">Explore video appointments</button>
-                } @else {
-                  <button type="button" (click)="clearFilters()" class="ui-btn ui-btn-primary">Reset filters</button>
-                  <button type="button" (click)="changeLocation()" class="ui-btn ui-btn-secondary">Change location</button>
-                }
+              @if (canWidenSearch()) {
+                <h2>No matches with these filters.</h2>
+                <p>Remove a filter above or see all {{ videoOnly() ? 'video' : 'in-clinic' }} options.</p>
+                <div class="empty-actions mt-5">
+                  <button type="button" (click)="clearFilters(); findDentists()" class="ui-btn ui-btn-primary">{{ videoOnly() ? 'Show all video dentists' : 'Show all in-clinic dentists' }}</button>
                 </div>
+              } @else if (canSuggestVideo() || canSuggestClinic()) {
+                <h2>{{ videoOnly() ? 'No video dentists listed yet.' : 'No in-clinic dentists listed yet.' }}</h2>
+                <p>Try another visit type or ask us to help you find care.</p>
+                <div class="empty-actions mt-5">
+                  @if (canSuggestVideo()) {
+                    <button type="button" class="ui-btn ui-btn-primary" (click)="chooseVideo(); findDentists()">Explore video appointments</button>
+                  } @else {
+                    <button type="button" class="ui-btn ui-btn-primary" (click)="videoOnly.set(false); findDentists()">Explore in-clinic visits</button>
+                  }
+                </div>
+              } @else {
+                <h2>{{ videoOnly() ? 'No video dentists listed yet.' : 'No in-clinic dentists listed yet.' }}</h2>
+                <p>Tell us where you need care. Our team can contact you about a suitable dentist.</p>
               }
             </div>
             <details class="care-request">
-              <summary [class.request-primary]="!canSuggestVideo() && !canWidenSearch()">Request help finding a dentist <i class="ph ph-plus" aria-hidden="true"></i></summary>
+              <summary [class.request-primary]="!canSuggestVideo() && !canSuggestClinic() && !canWidenSearch()">Request help finding a dentist <i class="ph ph-plus" aria-hidden="true"></i></summary>
               <div class="care-request-content"><app-request-dentist [location]="locality()" [problem]="searchTerm() || currentBreadcrumbTreatment()" /></div>
             </details>
           </div>
