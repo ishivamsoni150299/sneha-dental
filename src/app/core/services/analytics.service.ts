@@ -225,7 +225,7 @@ export class AnalyticsService {
     if (typeof queryOrDetails === 'object' && queryOrDetails !== null) {
       this.trackEvent('search', {
         search_term: queryOrDetails.search_term ?? queryOrDetails.searchTerm ?? '',
-        region: queryOrDetails.region ?? 'delhi-ncr',
+        region: queryOrDetails.region ?? 'india',
         locality: queryOrDetails.locality,
         service: queryOrDetails.service,
         results_count: queryOrDetails.results_count ?? queryOrDetails.resultsCount,

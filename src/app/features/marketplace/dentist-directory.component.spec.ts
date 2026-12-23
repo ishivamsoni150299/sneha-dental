@@ -396,7 +396,7 @@ describe('DentistDirectoryComponent', () => {
     component.searchTerm.set('Neha');
     fixture.detectChanges();
     const widen = fixture.nativeElement.querySelector('.empty-actions button') as HTMLButtonElement;
-    expect(widen.textContent).toContain('Search all Delhi NCR');
+    expect(widen.textContent).toContain('Search all India');
     widen.click();
     fixture.detectChanges();
     expect(component.locality()).toBe('');
@@ -469,7 +469,7 @@ describe('DentistDirectoryComponent', () => {
     const { fixture } = await setupComponent();
     const text = fixture.nativeElement.textContent as string;
 
-    expect(marketplaceSpy.getVerifiedClinics).toHaveBeenCalledWith('delhi-ncr');
+    expect(marketplaceSpy.getVerifiedClinics).toHaveBeenCalledWith('india');
     expect(text).toContain('Smile Perfect Dental');
     expect(text).toContain('Dr. Neha Gupta');
     expect(text).toContain('Apex Dental Care');
@@ -515,6 +515,22 @@ describe('DentistDirectoryComponent', () => {
     fixture.detectChanges();
     expect(component.filteredClinics().length).toBe(1);
     expect(component.filteredClinics()[0].name).toBe('Smile Perfect Dental');
+  });
+
+  it('lets patients enter any city and suggests cities from verified profiles', async () => {
+    marketplaceSpy.getVerifiedProviders.and.resolveTo([{ ...provider, city: 'Kochi', locality: 'Fort Kochi' }]);
+    const { fixture, component } = await setupComponent();
+    component.chooseVideo();
+    fixture.detectChanges();
+    const city = fixture.nativeElement.querySelector('#dentist-locality') as HTMLInputElement;
+    expect(component.localities()).toContain('Kochi');
+    city.value = 'kochi';
+    city.dispatchEvent(new Event('input'));
+    expect(component.resultCount()).toBe(1);
+    city.value = 'Mysuru';
+    city.dispatchEvent(new Event('input'));
+    expect(component.resultCount()).toBe(0);
+    expect(document.activeElement?.id).not.toBe('marketplace-results');
   });
 
   it('generates active filter chips and allows individual chip removal', async () => {
@@ -623,8 +639,8 @@ describe('DentistDirectoryComponent', () => {
   it('computes SEO page heading, kicker and lead paragraph dynamically based on search intent', async () => {
     const { fixture, component } = await setupComponent();
 
-    expect(component.pageHeading()).toBe('Find the Right Dentist Near You in Delhi NCR');
-    expect(component.pageKicker()).toBe('Delhi NCR Dental Discovery · Verified Clinics');
+    expect(component.pageHeading()).toBe('Find a Dentist Near You in India');
+    expect(component.pageKicker()).toBe('Dental appointments · India');
 
     marketplaceSpy.serviceLabel.and.returnValue('Root Canal Treatment');
     component.serviceId.set('root-canal');
@@ -637,7 +653,7 @@ describe('DentistDirectoryComponent', () => {
 
     component.locality.set('');
     fixture.detectChanges();
-    expect(component.pageHeading()).toBe('Root Canal Treatment Specialists in Delhi NCR');
+    expect(component.pageHeading()).toBe('Root Canal Treatment Specialists in India');
   });
 
   it('renders breadcrumbs matching Schema.org BreadcrumbList specification', async () => {

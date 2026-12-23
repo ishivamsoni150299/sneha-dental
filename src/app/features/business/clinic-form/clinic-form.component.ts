@@ -163,7 +163,7 @@ export class ClinicFormComponent implements OnInit, OnDestroy {
     // Marketplace listing and provider verification
     marketplaceStatus:      ['unlisted'],
     marketplaceSlug:        [''],
-    marketplaceRegion:      ['delhi-ncr'],
+    marketplaceRegion:      ['india'],
     marketplaceLocality:    [''],
     marketplaceLatitude:    this.fb.control<number | null>(null),
     marketplaceLongitude:   this.fb.control<number | null>(null),
@@ -400,7 +400,7 @@ export class ClinicFormComponent implements OnInit, OnDestroy {
       domain: c.domain ?? '', hostedDomain: c.hostedDomain ?? '', active: c.active ?? true,
       marketplaceStatus: c.marketplaceStatus ?? 'unlisted',
       marketplaceSlug: c.marketplaceSlug ?? '',
-      marketplaceRegion: c.marketplaceProfile?.region ?? 'delhi-ncr',
+      marketplaceRegion: c.marketplaceProfile?.region ?? 'india',
       marketplaceLocality: c.marketplaceProfile?.locality ?? '',
       marketplaceLatitude: c.marketplaceProfile?.latitude ?? null,
       marketplaceLongitude: c.marketplaceProfile?.longitude ?? null,

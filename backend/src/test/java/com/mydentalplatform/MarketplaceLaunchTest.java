@@ -299,6 +299,13 @@ class MarketplaceLaunchTest {
         UUID firstLocation = UUID.randomUUID(), secondLocation = UUID.randomUUID();
         jdbc.update("insert into clinics(id, name, marketplace_status, marketplace_slug, public_config) values (?, 'SEO Pune Clinic', 'verified', 'seo-person-0', '{\"city\":\"Pune\"}'::jsonb)", firstClinic);
         jdbc.update("insert into clinics(id, name, marketplace_status, marketplace_slug, public_config) values (?, 'SEO Mumbai Clinic', 'verified', 'seo-mumbai', '{\"city\":\"Mumbai\"}'::jsonb)", secondClinic);
+        jdbc.update("update clinics set public_config = public_config || '{\"marketplaceProfile\":{\"region\":\"india\",\"locality\":\"Bandra\"}}'::jsonb where id = ?", secondClinic);
+        jdbc.update("update clinics set public_config = public_config || '{\"marketplaceProfile\":{\"region\":\"pune\",\"locality\":\"Kothrud\"}}'::jsonb where id = ?", firstClinic);
+        var nationwide = request("GET", "/api/marketplace/clinics?region=india", null, null, 200);
+        assertTrue(nationwide.toString().contains("seo-mumbai"));
+        assertTrue(nationwide.toString().contains("seo-person-0"));
+        assertFalse(request("GET", "/api/marketplace/clinics?region=pune", null, null, 200).toString().contains("seo-mumbai"));
+        assertEquals(1, request("GET", "/api/marketplace/clinics?region=india&limit=1&offset=1", null, null, 200).size());
         jdbc.update("insert into practice_locations(id, clinic_id, name, address_line1, city) values (?, ?, 'Pune Practice', 'Real Road', 'Pune')", firstLocation, firstClinic);
         jdbc.update("insert into practice_locations(id, clinic_id, name, address_line1, city) values (?, ?, 'Mumbai Practice', 'Second Road', 'Mumbai')", secondLocation, secondClinic);
         UUID selected = null;

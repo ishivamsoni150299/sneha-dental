@@ -152,12 +152,12 @@ export class DentistDirectoryComponent implements OnInit {
     }
     if (service) {
       const serviceLabel = this.marketplace.serviceLabel(service as MarketplaceDentalServiceId);
-      return `${serviceLabel} Specialists in Delhi NCR`;
+      return `${serviceLabel} Specialists in India`;
     }
     if (loc) {
       return `Dental Care Directory for ${loc}`;
     }
-    return routeTitle?.replace(/ \| mydentalplatform$/, '') || 'Find the Right Dentist Near You in Delhi NCR';
+    return routeTitle?.replace(/ \| mydentalplatform$/, '') || 'Find a Dentist Near You in India';
   });
 
   readonly pageKicker = computed(() => {
@@ -167,12 +167,12 @@ export class DentistDirectoryComponent implements OnInit {
       return `Specialist Care · ${loc} Directory`;
     }
     if (service) {
-      return 'Specialist Dental Care · Verified Delhi NCR Clinics';
+      return 'Specialist Dental Care · India';
     }
     if (loc) {
       return `Dental Clinic Coverage · ${loc}`;
     }
-    return 'Delhi NCR Dental Discovery · Verified Clinics';
+    return 'Dental appointments · India';
   });
 
   readonly pageLead = computed(() => {
@@ -184,12 +184,12 @@ export class DentistDirectoryComponent implements OnInit {
     }
     if (service) {
       const label = this.marketplace.serviceLabel(service as MarketplaceDentalServiceId);
-      return `Explore ${label.toLowerCase()} guidance across Delhi NCR. Dentist profiles, fees and appointment times appear only after verification and may not yet be available in every area.`;
+      return `Explore ${label.toLowerCase()} guidance across India. Dentist profiles, fees and appointment times appear only after verification and may not yet be available in every area.`;
     }
     if (loc) {
       return `We are building verified dental coverage in ${loc}. When approved profiles are available, you can compare published fees and appointment times here with zero platform booking fees.`;
     }
-    return 'Tell us what you need. Compare verified dentists and dental clinics across Delhi NCR, check real-time appointment availability, and request a booking in 60 seconds with zero convenience fees.';
+    return 'Search across India, compare verified dentists and clinic fees, and request an available appointment.';
   });
 
   readonly currentBreadcrumbCity = computed(() => {
@@ -303,7 +303,7 @@ export class DentistDirectoryComponent implements OnInit {
         return false;
       }
       return (!search || [p.fullName, p.qualification, p.speciality, p.locationName, p.city, p.locality, ...(p.serviceIds ?? []).map(id => this.marketplace.serviceLabel(id as MarketplaceDentalServiceId))].join(' ').toLowerCase().includes(search)) &&
-        (!this.locality() || [p.city, p.locality].join(' ').toLowerCase().includes(this.locality().toLowerCase())) &&
+        (!this.locality() || [p.city, p.locality].join(' ').toLowerCase().includes(this.locality().trim().toLowerCase())) &&
         (!this.serviceId() || (p.serviceIds ?? []).includes(this.serviceId())) &&
         (!this.language() || p.languages.includes(this.language())) &&
         (!this.minExperience() || (p.experienceYears ?? 0) >= this.minExperience()) &&
@@ -356,7 +356,7 @@ export class DentistDirectoryComponent implements OnInit {
     { label: 'Teeth Whitening', icon: '💎', serviceId: 'teeth-whitening', subtitle: 'Smile brightening' },
   ];
 
-  readonly locationChoices = ['All Delhi NCR', 'Noida', 'Delhi', 'Gurugram', 'Ghaziabad', 'Faridabad'];
+  readonly locationChoices = ['All India', 'Noida', 'Delhi', 'Gurugram', 'Ghaziabad', 'Faridabad'];
 
   readonly locationHighlights = computed(() => {
     const highlights: Record<string, { icon: string; title: string; text: string }[]> = {
@@ -401,8 +401,8 @@ export class DentistDirectoryComponent implements OnInit {
       answer: 'Use the "Available Today" filter to check whether a participating clinic has published a suitable time. Availability is not guaranteed; severe symptoms may require a hospital emergency department.',
     },
     {
-      question: 'Which areas in Delhi NCR are covered?',
-      answer: 'We cover major hubs across Delhi NCR, including Noida (Sector 18, 62, 75, 76, 137), South & Central Delhi, Gurugram (DLF Cyber City, Sector 56, Golf Course Ext), Ghaziabad (Indirapuram, Vaishali), and Faridabad.',
+      question: 'Can I search anywhere in India?',
+      answer: 'Yes. Enter any Indian city or neighbourhood. Listings depend on verified practices in that area. If there are no matches, you can request help finding a dentist.',
     },
   ];
 
@@ -471,9 +471,10 @@ export class DentistDirectoryComponent implements OnInit {
   }
 
   readonly localities = computed(() => [...new Set(
-    [String(this.route.snapshot.data['initialLocation'] ?? ''), ...this.clinics()
-      .map(clinic => clinic.marketplaceProfile?.locality.trim())]
-      .filter((value): value is string => Boolean(value) && !this.locationChoices.some(city => city.toLowerCase() === value?.toLowerCase())),
+    [String(this.route.snapshot.data['initialLocation'] ?? ''),
+      ...this.clinics().flatMap(clinic => [clinic.city, clinic.marketplaceProfile?.locality]),
+      ...this.providers().flatMap(provider => [provider.city, provider.locality])]
+      .map(value => value?.trim()).filter((value): value is string => Boolean(value)),
   )].sort((first, second) => first.localeCompare(second)));
 
   readonly languages = computed(() => [...new Set(
@@ -537,7 +538,7 @@ export class DentistDirectoryComponent implements OnInit {
 
   readonly filteredClinics = computed(() => {
     const search = this.searchTerm().trim().toLowerCase();
-    const locality = this.locality().toLowerCase();
+    const locality = this.locality().trim().toLowerCase();
     const serviceId = this.serviceId();
 
     return this.clinics()
@@ -634,7 +635,7 @@ export class DentistDirectoryComponent implements OnInit {
     this.availability.set({}); this.upcomingAvailability.set({}); this.availabilityErrors.set({}); this.nextAppointments.set({});
     try {
       const [response, providers] = await Promise.all([
-        this.marketplace.getVerifiedClinics('delhi-ncr'), this.marketplace.getVerifiedProviders(),
+        this.marketplace.getVerifiedClinics('india'), this.marketplace.getVerifiedProviders(),
       ]);
       this.providers.set(providers);
       this.clinics.set(response.dentists);
@@ -680,8 +681,8 @@ export class DentistDirectoryComponent implements OnInit {
   }
 
   updateLocality(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value;
-    this.chooseLocation(value);
+    this.cancelLocation();
+    this.locality.set((event.target as HTMLInputElement).value);
   }
 
   updateService(event: Event): void {

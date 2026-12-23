@@ -59,15 +59,9 @@ public class ClinicQueryService {
                    public_config::text AS public_config
             FROM clinics
             WHERE active = true AND marketplace_status = 'verified'
-              AND lower(public_config -> 'marketplaceProfile' ->> 'region') = lower(?)
             """);
         List<Object> params = new java.util.ArrayList<>();
-        params.add(region);
-
-        if (locality != null && !locality.isBlank()) {
-            sql.append(" AND lower(public_config -> 'marketplaceProfile' ->> 'locality') = lower(?)");
-            params.add(locality.trim());
-        }
+        appendLocation(sql, params, region, locality);
         if (serviceId != null && !serviceId.isBlank()) {
             sql.append(" AND public_config -> 'marketplaceProfile' -> 'serviceIds' @> cast(? AS jsonb)");
             params.add("[\"" + serviceId.trim().replace("\"", "") + "\"]");
@@ -83,7 +77,7 @@ public class ClinicQueryService {
             params.add(pattern);
         }
 
-        sql.append(" ORDER BY average_rating DESC NULLS LAST, name ASC");
+        sql.append(" ORDER BY average_rating DESC NULLS LAST, name ASC, id ASC");
         sql.append(" LIMIT ? OFFSET ?");
         params.add(Math.min(limit, 50));
         params.add(Math.max(offset, 0));
@@ -108,19 +102,27 @@ public class ClinicQueryService {
         }, params.toArray()));
     }
 
+    private static void appendLocation(StringBuilder sql, List<Object> params, String region, String locality) {
+        sql.append(" AND public_config -> 'marketplaceProfile' ->> 'region' IS NOT NULL");
+        if (!"india".equalsIgnoreCase(region)) {
+            sql.append(" AND lower(public_config -> 'marketplaceProfile' ->> 'region') = lower(?)");
+            params.add(region);
+        }
+        if (locality != null && !locality.isBlank()) {
+            sql.append(" AND (lower(public_config -> 'marketplaceProfile' ->> 'locality') = lower(?) OR lower(public_config ->> 'city') = lower(?))");
+            params.add(locality.trim());
+            params.add(locality.trim());
+        }
+    }
+
     public int countMarketplace(String region, String locality, String serviceId,
                                 Boolean acceptingNewPatients, String query) {
         StringBuilder sql = new StringBuilder("""
             SELECT count(*) FROM clinics
             WHERE active = true AND marketplace_status = 'verified'
-              AND lower(public_config -> 'marketplaceProfile' ->> 'region') = lower(?)
             """);
         List<Object> params = new java.util.ArrayList<>();
-        params.add(region);
-        if (locality != null && !locality.isBlank()) {
-            sql.append(" AND lower(public_config -> 'marketplaceProfile' ->> 'locality') = lower(?)");
-            params.add(locality.trim());
-        }
+        appendLocation(sql, params, region, locality);
         if (serviceId != null && !serviceId.isBlank()) {
             sql.append(" AND public_config -> 'marketplaceProfile' -> 'serviceIds' @> cast(? AS jsonb)");
             params.add("[\"" + serviceId.trim().replace("\"", "") + "\"]");

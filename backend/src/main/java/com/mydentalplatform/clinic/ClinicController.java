@@ -79,8 +79,10 @@ public class ClinicController {
     }
 
     @GetMapping("/marketplace/clinics")
-    List<Map<String, Object>> marketplace(@RequestParam String region) {
-        return clinicQueryService.findMarketplace(region.trim());
+    List<Map<String, Object>> marketplace(@RequestParam String region,
+                                         @RequestParam(defaultValue = "50") int limit,
+                                         @RequestParam(defaultValue = "0") int offset) {
+        return clinicQueryService.findMarketplace(region.trim(), null, null, null, null, Math.max(1, limit), offset);
     }
 
     @GetMapping("/marketplace/clinics/{slug}")

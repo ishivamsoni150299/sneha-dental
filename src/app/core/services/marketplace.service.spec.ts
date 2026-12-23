@@ -47,6 +47,16 @@ function clinic(overrides: Partial<MarketplaceClinic> = {}): MarketplaceClinic {
 describe('MarketplaceService public URLs', () => {
   const service = new MarketplaceService();
 
+  it('includes clinics beyond the first 50 in nationwide searches', async () => {
+    const fetch = spyOn(window, 'fetch').and.returnValues(
+      Promise.resolve(Response.json(Array.from({ length: 50 }, (_, id) => ({ id: String(id) })))),
+      Promise.resolve(Response.json([{ id: 'last', city: 'Kochi' }])),
+    );
+    const results = await service.getVerifiedClinics('india');
+    expect(results.dentists[50].city).toBe('Kochi');
+    expect(fetch.calls.mostRecent().args[0]).toContain('offset=50');
+  });
+
   it('uses the independent practice fee and schedule without inventing hours', async () => {
     spyOn(window, 'fetch').and.resolveTo(new Response(JSON.stringify({
       id: 'sneha', slug: 'sneha', fullName: 'Sneha Soni', services: [],

@@ -27,7 +27,7 @@ import tools.jackson.databind.ObjectMapper;
 
 @Service
 public class MarketplaceApiService {
-    public static final String DEFAULT_REGION = "delhi-ncr";
+    public static final String DEFAULT_REGION = "india";
     public static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
 
     private final ClinicQueryService clinics;

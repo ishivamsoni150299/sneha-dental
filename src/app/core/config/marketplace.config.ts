@@ -1,4 +1,5 @@
 export const MARKETPLACE_REGIONS = [
+  { id: 'india', label: 'India' },
   { id: 'delhi-ncr', label: 'Delhi NCR' },
 ] as const;
 

@@ -158,7 +158,7 @@ export function buildMarketplaceListingUpdate(
     profile: status === 'unlisted' && !hasProfileData ? null : {
       region: (values.marketplaceRegion === 'delhi-ncr'
         ? values.marketplaceRegion
-        : 'delhi-ncr') as MarketplaceRegionId,
+        : 'india') as MarketplaceRegionId,
       locality,
       latitude: optionalNumber(values.marketplaceLatitude, -90, 90),
       longitude: optionalNumber(values.marketplaceLongitude, -180, 180),

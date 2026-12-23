@@ -22,7 +22,7 @@
   <app-marketplace-booking [embeddedSlug]="dentist.slug" [initialDate]="applied.date" [preferredPeriod]="applied.period" (requestSent)="complete($event)" />
 } @else {
   <div class="search-chips" aria-label="Current search">
-    <span>{{ applied.locality || 'Delhi NCR' }}</span>
+    <span>{{ applied.locality || 'India' }}</span>
     @if (applied.query) { <span>{{ applied.query }}</span> }
     <span>{{ dateLabel() }}</span><span>{{ applied.period === 'any' ? 'Any time' : applied.period }}</span>
     <button type="button" [disabled]="updating" [attr.aria-expanded]="editingSearch()" (click)="editingSearch.set(!editingSearch())">{{ editingSearch() ? 'Hide filters' : 'Edit search' }}</button>
@@ -43,7 +43,7 @@
   @else if (!choices().length) {
     <p role="status">No matching dentists are accepting requests. You can change your search or ask for help.</p>
     @if (applied.locality.trim() && search.locality === applied.locality && search.query === applied.query) {
-      <button type="button" class="mt-3" [disabled]="updating" (click)="widenSearch()">Search all Delhi NCR</button>
+      <button type="button" class="mt-3" [disabled]="updating" (click)="widenSearch()">Search all India</button>
     }
     <details class="mt-3">
       <summary class="ui-link min-h-11 cursor-pointer py-3">Request help finding a dentist</summary>

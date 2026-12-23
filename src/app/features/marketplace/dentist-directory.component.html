@@ -34,7 +34,7 @@
     </nav>
     }
     <div class="hero-intro">
-      <p class="ui-eyebrow">Dental appointments · Delhi NCR</p>
+      <p class="ui-eyebrow">Dental appointments · India</p>
       <h1>
         @if (isDiscoveryHome) {Find your dentist.}
         @else { {{ pageHeading() }} }
@@ -59,17 +59,17 @@
       <div class="search-fields">
         <div>
           <div class="area-heading">
-            <label for="dentist-locality" class="ui-label">Area</label>
+            <label for="dentist-locality" class="ui-label">City or area</label>
             @if (!videoOnly()) {
               <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm nearby-action" (click)="useMyLocation()" [disabled]="locating()" aria-label="Find dentists near my location"><i class="ph ph-crosshair" aria-hidden="true"></i>{{ locating() ? 'Locating…' : 'Use my location' }}</button>
             }
           </div>
-          <select id="dentist-locality" name="locality" class="ui-field" [ngModel]="userCoordinates() ? '__nearby' : locality()" (change)="updateLocality($event)">
-            @if (userCoordinates()) { <option value="__nearby" disabled>Within 25 km</option> }
-            <option value="">All Delhi NCR</option>
-            @for (place of locationChoices.slice(1); track place) { <option [value]="place">{{ place }}</option> }
-            @for (place of localities(); track place) { <option [value]="place">{{ place }}</option> }
-          </select>
+          <input id="dentist-locality" name="locality" class="ui-field" type="search" maxlength="100"
+                 list="directory-areas" enterkeyhint="search" [placeholder]="userCoordinates() ? 'Within 25 km' : 'All India'"
+                 [value]="locality()" (input)="updateLocality($event)">
+          <datalist id="directory-areas">
+            @for (place of localities(); track place) { <option [value]="place"></option> }
+          </datalist>
         </div>
         <div>
           <label for="dentist-search" class="ui-label">Dentist or treatment <span class="optional-label">(optional)</span></label>
@@ -86,7 +86,7 @@
   <div class="ui-container">
     <div class="results-heading">
       <div class="results-title">
-        <h2 class="ui-title">{{ videoOnly() ? 'Video appointments' : userCoordinates() ? 'Dentists near you' : (discoveryType() === 'clinics' ? 'Clinics in ' : 'Dentists in ') + (locality() || 'Delhi NCR') }}</h2>
+        <h2 class="ui-title">{{ videoOnly() ? 'Video appointments' : userCoordinates() ? 'Dentists near you' : (discoveryType() === 'clinics' ? 'Clinics in ' : 'Dentists in ') + (locality() || 'India') }}</h2>
         <p class="ui-caption result-summary" aria-live="polite">{{ loading() ? 'Finding dentists…' : error() ? 'Listings unavailable' : resultCount() + ' verified ' + (discoveryType() === 'dentists' ? (resultCount() === 1 ? 'dentist' : 'dentists') : (resultCount() === 1 ? 'clinic' : 'clinics')) }}</p>
       </div>
       <div class="results-controls">
@@ -205,7 +205,7 @@
                 <p>Remove a filter above or broaden your search.</p>
                 <div class="empty-actions mt-5 flex flex-wrap justify-center gap-3">
                   @if (locality() || userCoordinates()) {
-                    <button type="button" (click)="chooseLocation('')" class="ui-btn ui-btn-primary">Search all Delhi NCR</button>
+                    <button type="button" (click)="chooseLocation('')" class="ui-btn ui-btn-primary">Search all India</button>
                   } @else {
                     <button type="button" (click)="clearFilters(); findDentists()" class="ui-btn ui-btn-primary">{{ videoOnly() ? 'Show all video dentists' : 'Show all in-clinic dentists' }}</button>
                   }
@@ -289,7 +289,7 @@
       </article>
     }
     <div class="promotion-footer">
-      <p>Dental care in {{ locality() || 'Delhi NCR' }}</p>
+      <p>Dental care in {{ locality() || 'India' }}</p>
       <div class="promotion-selectors" role="group" aria-label="Choose a highlight">
         @for (promotion of promotions; track promotion.id; let index = $index) {
           <button type="button" class="ui-btn ui-btn-ghost ui-btn-icon" [attr.aria-label]="'Show ' + promotion.label" [attr.aria-pressed]="promotionIndex() === index" [attr.title]="promotion.label" (click)="selectPromotion(index)"><span aria-hidden="true"></span></button>
@@ -306,7 +306,7 @@
     <summary class="ui-link cursor-pointer py-3">Browse all locations and treatments</summary>
     <section class="browse-matrix-section mt-4 grid grid-cols-1 md:grid-cols-2 gap-8" aria-label="Browse Dental Care by Locality and Treatment">
       <div class="matrix-column">
-        <h3>Dentists by Delhi NCR Locality</h3>
+        <h3>Local dentist guides</h3>
         <nav class="matrix-links flex flex-wrap gap-2" aria-label="Cities">
           <a routerLink="/dentists/noida">Dentists in Noida</a>
           <a routerLink="/dentists/delhi">Dentists in Delhi</a>
@@ -319,7 +319,7 @@
         </nav>
       </div>
       <div class="matrix-column">
-        <h3>Popular Dental Treatments in Delhi NCR</h3>
+        <h3>Popular dental treatments</h3>
         <nav class="matrix-links flex flex-wrap gap-2" aria-label="Treatments">
           <a routerLink="/dentists/root-canal/noida">Root Canal in Noida</a>
           <a routerLink="/dentists/root-canal/delhi">Root Canal in Delhi</a>

@@ -171,7 +171,7 @@ try {
   await page.goto(appUrl + '/dentists');
   await page.getByRole('heading', { name: /Find your dentist/i }).waitFor();
   await page.locator('#dentist-search').fill('root canal');
-  await page.locator('#dentist-locality').selectOption({ label: 'Noida' });
+  await page.locator('#dentist-locality').fill('Noida');
   await page.locator('#dentist-search').press('Enter');
   await page.getByText('Checking verified profiles and appointment times.').waitFor({ state: 'hidden' });
   assert.equal(await page.locator(`a[href="/clinic/e2e-clinic-${suffix}"]`).count(), 0,
@@ -244,7 +244,7 @@ try {
     const search = page.locator('#dentist-search');
     await search.fill('E2E Clinic');
     await search.press('Enter');
-    const widen = page.getByRole('button', { name: 'Search all Delhi NCR' });
+    const widen = page.getByRole('button', { name: 'Search all India' });
     await widen.waitFor();
     await page.screenshot({ path: `artifacts/ux-route-checks/journeys/widen-${width}.png`, fullPage: true });
     await widen.press('Enter');

@@ -54,7 +54,7 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/marketplace/dentist-directory.component').then(m => m.DentistDirectoryComponent),
         data: {
-          title: 'Find & Book Dentists Near You in Delhi NCR',
+          title: 'Find & Book Dentists Near You in India',
           description: 'Search by dental problem and location, compare verified dentists, view consultation fees and availability, and request an appointment online.',
         },
       },
@@ -183,7 +183,7 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/marketplace/dentist-profile.component').then(m => m.DentistProfileComponent),
         data: {
-          title: 'Verified Dental Clinic in Delhi NCR',
+          title: 'Verified Dental Clinic in India',
           description: 'View verified dentist details, services, consultation fees, clinic hours, and request an appointment.',
         },
       },

@@ -113,6 +113,19 @@ export class MarketplaceService {
     region: MarketplaceRegionId,
     options?: { limit?: number; offset?: number },
   ): Promise<MarketplaceSearchResponse> {
+    if (!options && region === 'india') {
+      const dentists: MarketplaceClinic[] = [];
+      const limit = 50;
+      while (true) {
+        const page = await this.getVerifiedClinics(region, { limit, offset: dentists.length });
+        if (page.dentists.length && dentists.length && page.dentists[0].id === dentists[0].id) {
+          throw new Error('Could not load the next page of dentists.');
+        }
+        dentists.push(...page.dentists);
+        if (page.dentists.length < limit) break;
+      }
+      return { dentists, totalCount: dentists.length, limit: dentists.length, offset: 0 };
+    }
     const params = new URLSearchParams({ region });
     if (options?.limit) params.set('limit', String(options.limit));
     if (options?.offset) params.set('offset', String(options.offset));
@@ -184,7 +197,7 @@ export class MarketplaceService {
         marketplaceVerifiedAt: provider.verifiedAt,
         marketplaceProfile: {
           listingImageUrl: provider.photoUrl,
-          region: 'delhi-ncr',
+          region: 'india',
           locality: practice?.locality || provider.locality || '',
           speciality: provider.speciality,
           experienceYears: provider.experienceYears,

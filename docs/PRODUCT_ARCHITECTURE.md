@@ -1,5 +1,13 @@
 # Product architecture
 
+## India-wide discovery
+
+The default directory covers India. `region=india` includes active, verified
+marketplace listings with a region, including existing `delhi-ncr` profiles.
+Explicit regional requests remain scoped. The clinic list uses stable pages
+of 50. City and area suggestions come from listings, not a fixed list of
+supported cities. Local guides and regional price examples remain local.
+
 ## First-time professional setup
 
 New dentists can save credentials and their first practice together before
@@ -192,6 +200,8 @@ The marketplace is the main product. A clinic website is an optional acquisition
 ## User flows
 
 ### Patient flow
+
+The marketplace picker groups IST times by morning, afternoon (12:00 onward) and evening (17:00 onward). It filters elapsed starts on resume and every 30 seconds while visible. Changing time reloads availability. A request still needs provider confirmation; client-side time checks do not replace server validation.
 
 ```mermaid
 flowchart LR

@@ -160,8 +160,13 @@ export class SeoService {
     const geo = this.getGeoCoordinates(path, context);
     this.setMeta('geo.region', geo.region);
     this.setMeta('geo.placename', geo.placename);
-    this.setMeta('geo.position', geo.position);
-    this.setMeta('ICBM', geo.icbm);
+    if (geo.position) {
+      this.setMeta('geo.position', geo.position);
+      this.setMeta('ICBM', geo.icbm);
+    } else {
+      this.meta.removeTag('name="geo.position"');
+      this.meta.removeTag('name="ICBM"');
+    }
 
     this.updateSchema(context, path, title, description, url, image);
   }
@@ -266,8 +271,8 @@ export class SeoService {
           isPartOf: { '@id': `${origin}/#website` },
           about: {
             '@type': 'MedicalBusiness',
-            name: 'Verified dentists and dental clinics in Delhi NCR',
-            areaServed: ['Delhi', 'Noida', 'Gurugram', 'Ghaziabad', 'Faridabad'],
+            name: 'Verified dentists and dental clinics in India',
+            areaServed: 'India',
             medicalSpecialty: [
               'Dentistry',
               'Endodontics',
@@ -721,19 +726,11 @@ export class SeoService {
         icbm: '28.4089, 77.3178',
       };
     }
-    if (context.kind === 'clinic' && context.city) {
-      return {
-        region: 'IN-DL',
-        placename: `${context.city}, Delhi NCR, India`,
-        position: '28.6139;77.2090',
-        icbm: '28.6139, 77.2090',
-      };
-    }
     return {
-      region: 'IN-DL',
-      placename: 'Delhi NCR, India',
-      position: '28.6139;77.2090',
-      icbm: '28.6139, 77.2090',
+      region: 'IN',
+      placename: context.kind === 'clinic' && context.city ? `${context.city}, India` : 'India',
+      position: '',
+      icbm: '',
     };
   }
 
@@ -932,7 +929,7 @@ export class SeoService {
         ['How are dentists verified on mydentalplatform?', 'A clinic appears in search only after its identity, physical clinic address, phone number, and dentist registration credentials with the Dental Council of India (DCI) / State Dental Council have been thoroughly reviewed.'],
         ['Can I compare consultation fees before booking?', 'Yes. Clinics publish their standard consultation fee, treatment services, locality, and whether they are currently accepting new patients.'],
         ['How do I request a dental appointment?', 'Select a dentist or clinic, choose your preferred available time slot, and submit your request. The clinic confirms your booking directly with no prepayment required.'],
-        ['Which Delhi NCR areas are covered?', 'The directory covers Delhi (South, Central, West, East), Noida (Sector 18, 62, 75, 76, 137), Gurugram (Cyber City, Sector 56, Golf Course Rd), Ghaziabad, and Faridabad.'],
+        ['Can I search anywhere in India?', 'Search by city or neighbourhood across India. Availability depends on verified practices in each area.'],
         ['Are there any booking or convenience fees?', 'No. Booking on mydentalplatform is 100% free for patients. All consultation and treatment fees are paid directly at the dental clinic.'],
         ['Can I find same-day or emergency dental appointments?', 'Use the "Available Today" filter to check whether a participating clinic has published a suitable time. Availability is not guaranteed; severe symptoms may require a hospital emergency department.'],
       ];
