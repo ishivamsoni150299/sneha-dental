@@ -4,6 +4,10 @@ Baseline 9036088 includes the shorter professional onboarding. Merge b76d63b car
 
 ## Decisions and backlog
 
+**Improved · marketplace reservation expiry.** At 390 and 1440 px a two-second fixture hold expired with Send still enabled and no retry. The server rejects expired tokens. The form now checks the server expiry on a timer and again on submission, discards the expired token and offers explicit retry or a different time. Retry checks availability and requests a new hold without submitting. Details and consent are preserved. The server remains authoritative. Test device clock skew, another patient taking the time during retry, background-tab recovery and back/refresh next. The legacy tenant wizard is separate.
+
+**Improved · fees.** Affiliated profiles previously reused an in-person practice fee for video. Use the verified booking clinic's video fee for its video link. Explicit zero is preserved, an absent video fee prompts confirmation and independent dentists keep their practice fee. Other locations still link to their own booking pages. No billing or eligibility changes. Check multi-location ordering again if PublicProviderService stops deriving bookingSlug from the first practice.
+
 **Improved · public dentist profiles.** The live /dentists/sneha-soni-d0dcf12d redirected to /dentist/sneha-soni-d0dcf12d. At 390 px a fixed booking strip obscured practice details. At 1440 px a large platform logo occupied the portrait space. Both repeated the location and fee and showed an empty services heading. Dentist profiles now show a photo or initials, verified identity, published qualifications and languages, plus one primary request beside the consultation type and fee. Video-only restrictions appear before the action. Single practices appear once, other locations retain their clinic links, empty services are omitted and the verification disclaimer remains visible. Profile errors offer retry. The clinic page keeps its own booking controls.
 
 **Live checks for bc6ed1b.** The directory bundle changed from main-C37DHEKZ.js to main-TJMZEUHL.js. GET-only keyword and location removal passed at 390 and 1440 px. With API responses intercepted locally, both deployments found clinic 51 after retry and only the new bundle retained the chosen fifth day. No production booking was submitted.
@@ -55,6 +59,10 @@ Source reviewed against app.routes.ts and business.routes.ts. Braces enumerate s
 | Platform | /business (guarded default), /business/{clinics,clinics/new,clinics/:id/edit,dentists/verification,revenue,analytics,patient-requests,reviews,leads,leads/discover,leads/new,leads/:id/edit}, /workspace, /mili |
 
 ## Dialog and state ledger
+
+- **Release checks from 18e969f.** Lint, 395 Angular tests, production build and artifact checks passed. The isolated Spring/PostgreSQL browser journeys passed before the final alert layout adjustment. On the final build at 320, 390 and 1440 px, expired holds blocked Send, Enter acquired a fresh hold and restored focus, the name stayed intact and unchecked consent stayed unchecked. No booking was sent by retry. For an affiliated profile with ₹200 and ₹500 practices, the primary clinic's separate ₹350, missing and ₹0 video prices rendered correctly at each width.
+
+- **/dentists/:slug/book and /dentist/:slug.** In an isolated Chromium profile at 200% browser zoom (1280 px window, 640 CSS px), checked independent, affiliated, multiple-practice, paused, missing and server-error profiles. The retry control originally lost focus on removal and its label wrapped letter by letter on phones. Recovery actions now stack and Enter moves focus to Your details. Zoomed retry measured 518 × 44 CSS px and passed hit testing. This is targeted zoom coverage only. Screen readers, tenant forms and signed-in workspaces still need separate checks.
 
 - **Profile release checks.** Lint, 393 Angular tests, production build, artifact smoke and the isolated Spring/PostgreSQL browser suite passed. At 390 px the browser used Enter on the independent dentist's request link and continued through video booking and account visibility. The earlier 530-check sweep was on bc6ed1b, whose GitHub run 51396684498 passed.
 
