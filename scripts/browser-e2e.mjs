@@ -327,7 +327,13 @@ try {
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await page.getByRole('heading', { name: 'Sign in', exact: true }).waitFor();
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(`${appUrl}/dentists/${provider.slug}/book?mode=video`);
+  await page.goto(`${appUrl}/dentist/${provider.slug}`);
+  const requestVideo = page.getByRole('link', { name: 'Request video consultation', exact: true });
+  await requestVideo.waitFor();
+  assert.equal(await requestVideo.getAttribute('href'), `/dentists/${provider.slug}/book?mode=video`);
+  const target = await requestVideo.boundingBox();
+  assert.ok(target && target.height >= 44 && target.y + target.height <= 844, 'Video request is visible and touch sized');
+  await requestVideo.press('Enter');
   await page.getByRole('heading', { name: 'Request a video consultation', exact: true }).waitFor();
   assert.equal(await page.getByRole('button', { name: /In-clinic visit/ }).count(), 0);
   await page.locator('app-slot-picker').getByRole('button', { name: /E2E Video Dentist/ }).first().click();

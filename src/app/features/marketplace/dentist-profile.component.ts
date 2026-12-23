@@ -60,6 +60,10 @@ export class DentistProfileComponent implements OnInit {
     });
   }
 
+  retry(): void {
+    void this.loadProfile(this.route.snapshot.paramMap.get('slug') ?? '');
+  }
+
   private async loadProfile(slug: string): Promise<void> {
     const loadId = ++this.loadId;
     this.loading.set(true); this.clinic.set(null); this.error.set(null); this.notFound.set(false);

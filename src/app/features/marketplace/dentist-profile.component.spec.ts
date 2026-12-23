@@ -174,6 +174,37 @@ describe('DentistProfileComponent', () => {
     expect(seo.setPublicProfile).toHaveBeenCalled();
   });
 
+  it('offers one video request without empty services or repeated locations', async () => {
+    const { fixture, marketplace } = await renderProfile(true, true);
+    const dentist = fixture.componentInstance.clinic()!;
+    marketplace.hasListingPhoto.and.returnValue(false);
+    fixture.componentInstance.clinic.set({
+      ...dentist, isIndependent: true, bookingSlug: 'asha-verma',
+      marketplaceProfile: { ...dentist.marketplaceProfile!, serviceIds: [] },
+    });
+    fixture.detectChanges();
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelectorAll('a[href*="/book"]').length).toBe(1);
+    expect(page.querySelector('a[href="/dentists/asha-verma/book?mode=video"]')).not.toBeNull();
+    expect(page.textContent).toContain('Video only');
+    expect(page.textContent).toContain('Verification does not guarantee a clinical outcome');
+    expect(page.querySelector('#services-heading, #location-heading, #practice-heading, .profile-booking-bar')).toBeNull();
+  });
+
+  it('keeps other practice links without repeating the primary request', async () => {
+    const { fixture } = await renderProfile(true, true);
+    const dentist = fixture.componentInstance.clinic()!;
+    const first = dentist.practiceLocations![0];
+    fixture.componentInstance.clinic.set({ ...dentist, practiceLocations: [
+      first, { ...first, id: 'other', name: 'Other practice', clinicSlug: 'other', consultationFee: null },
+    ] });
+    fixture.detectChanges();
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelectorAll('a[href="/dentists/smile-care-noida/book"]').length).toBe(1);
+    expect(page.querySelector('a[href="/dentists/other/book"]')).not.toBeNull();
+    expect(page.textContent).toContain('Ask practice');
+  });
+
   it('clears the previous profile and metadata on same-route navigation to a missing dentist', async () => {
     const { fixture, marketplace, seo, params } = await renderProfile(true, true);
     marketplace.getVerifiedProviderBySlug.and.resolveTo(null);

@@ -4,6 +4,10 @@ Baseline 9036088 includes the shorter professional onboarding. Merge b76d63b car
 
 ## Decisions and backlog
 
+**Improved · public dentist profiles.** The live /dentists/sneha-soni-d0dcf12d redirected to /dentist/sneha-soni-d0dcf12d. At 390 px a fixed booking strip obscured practice details. At 1440 px a large platform logo occupied the portrait space. Both repeated the location and fee and showed an empty services heading. Dentist profiles now show a photo or initials, verified identity, published qualifications and languages, plus one primary request beside the consultation type and fee. Video-only restrictions appear before the action. Single practices appear once, other locations retain their clinic links, empty services are omitted and the verification disclaimer remains visible. Profile errors offer retry. The clinic page keeps its own booking controls.
+
+**Live checks for bc6ed1b.** The directory bundle changed from main-C37DHEKZ.js to main-TJMZEUHL.js. GET-only keyword and location removal passed at 390 and 1440 px. With API responses intercepted locally, both deployments found clinic 51 after retry and only the new bundle retained the chosen fifth day. No production booking was submitted.
+
 **Improved · clinic rescheduling.** For a single available doctor, the focused doctor selector disappeared when loading finished. At 390 and 1440 px, focus ended on the document body. Initial focus now lands on the stable dialog title and stays there through slot loading. Escape returns to the appointment action. Tested with a synthetic confirmed visit, no changes saved. Lint, build, artifacts and 381 Angular tests passed.
 
 **Improved · clinic gallery.** The grid relied on clicks on figures and the enlarged image was an overlay with no focus management. The featured image and grid tiles now have labeled buttons. The shared native modal handles Escape, backdrop dismissal, background isolation and focus return. The close control is 44 px. The illustrative-image disclaimer is unchanged. Synthetic tenant checks at 320, 390, 740 landscape and 1440 px covered Enter, Space, click, Escape, close, backdrop, focus and overflow. Lint, build, artifact checks and 381 Angular tests passed.
@@ -51,6 +55,10 @@ Source reviewed against app.routes.ts and business.routes.ts. Braces enumerate s
 | Platform | /business (guarded default), /business/{clinics,clinics/new,clinics/:id/edit,dentists/verification,revenue,analytics,patient-requests,reviews,leads,leads/discover,leads/new,leads/:id/edit}, /workspace, /mili |
 
 ## Dialog and state ledger
+
+- **Profile release checks.** Lint, 393 Angular tests, production build, artifact smoke and the isolated Spring/PostgreSQL browser suite passed. At 390 px the browser used Enter on the independent dentist's request link and continued through video booking and account visibility. The earlier 530-check sweep was on bc6ed1b, whose GitHub run 51396684498 passed.
+
+- **/dentist/:slug tested and improved.** Isolated Chromium at 320, 390, 768 and 1440 px covered video-only, clinic, multiple practices, paused intake, missing profile and 503 recovery with Enter. Checked primary destination, target height of at least 44 px, viewport fit and overflow. Angular tests cover secondary clinic links, no borrowed reviews, empty services and the clinical disclaimer. Next test longer translated names at 200% zoom and verify how clinic-specific video fees are sourced before displaying a separate video price.
 
 - **Local release checks on the changes above 7915518.** Lint, 391 Angular tests, production build, artifact smoke and 198 backend tests passed with one skip. The isolated Spring/PostgreSQL browser journeys passed along with 530 layout checks across five viewport sizes (320 public, 15 patient, 85 clinic, 40 dentist, 70 platform). This verifies rendering, headings, horizontal overflow and uncaught errors, with login redirect checks for authenticated sessions. It does not establish full accessibility or every role boundary.
 - **Next booking case.** At 390 and 1440 px removing all fifth-day slots from the refresh moved the picker off that date and focused Choose a time. Keep this time still restored the original summary. Test active versus expired holds before changing that action because a held time can be absent from public availability. No request submitted in this scenario.
