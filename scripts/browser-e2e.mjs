@@ -182,8 +182,16 @@ try {
   await page.getByText('Request help finding a dentist', { exact: true }).click();
   const dentistRequest = page.locator('app-request-dentist');
   await dentistRequest.getByRole('heading', { name: 'Request a dentist' }).waitFor();
-  assert.equal(await page.getByRole('button', { name: /All filters/ }).count(), 1,
+  const resultsRegion = page.getByRole('region', { name: 'Dentist search results' });
+  const filtersButton = resultsRegion.getByRole('button', { name: /^Filters(?:\s+\d+)?$/i });
+  await filtersButton.waitFor({ state: 'visible' });
+  assert.equal(await filtersButton.count(), 1,
     'Filters remain reachable so an empty search can be widened');
+  await filtersButton.click();
+  const filtersDialog = page.getByRole('dialog', { name: 'Filter results' });
+  await filtersDialog.waitFor({ state: 'visible' });
+  await filtersDialog.getByRole('button', { name: 'Close filters', exact: true }).click();
+  await filtersDialog.waitFor({ state: 'hidden' });
   assert.equal(await page.getByRole('button', { name: 'Available today', exact: true }).count(), 0);
   await dentistRequest.getByLabel('Location', { exact: true }).fill('Noida');
   await dentistRequest.getByLabel('Treatment or problem', { exact: true }).fill('Root canal advice');
