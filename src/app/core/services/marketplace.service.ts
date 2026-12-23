@@ -115,11 +115,15 @@ export class MarketplaceService {
   ): Promise<MarketplaceSearchResponse> {
     if (!options && region === 'india') {
       const dentists: MarketplaceClinic[] = [];
+      const seen = new Set<string>();
       const limit = 50;
       while (true) {
         const page = await this.getVerifiedClinics(region, { limit, offset: dentists.length });
-        if (page.dentists.length && dentists.length && page.dentists[0].id === dentists[0].id) {
-          throw new Error('Could not load the next page of dentists.');
+        // Overlapping pages can hide a listing. Let the directory retry from
+        // offset zero instead of showing a partial list or looping forever.
+        for (const clinic of page.dentists) {
+          if (!clinic.id || seen.has(clinic.id)) throw new Error('Could not load the next page of dentists.');
+          seen.add(clinic.id);
         }
         dentists.push(...page.dentists);
         if (page.dentists.length < limit) break;

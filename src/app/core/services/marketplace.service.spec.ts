@@ -57,6 +57,15 @@ describe('MarketplaceService public URLs', () => {
     expect(fetch.calls.mostRecent().args[0]).toContain('offset=50');
   });
 
+  it('stops when a later clinic page repeats instead of fetching it indefinitely', async () => {
+    const page = (start: number) => Response.json(Array.from({ length: 50 }, (_, i) => ({ id: String(start + i) })));
+    const fetch = spyOn(window, 'fetch').and.returnValues(
+      Promise.resolve(page(0)), Promise.resolve(page(50)), Promise.resolve(page(50)),
+    );
+    await expectAsync(service.getVerifiedClinics('india')).toBeRejectedWithError('Could not load the next page of dentists.');
+    expect(fetch.calls.count()).toBe(3);
+  });
+
   it('uses the independent practice fee and schedule without inventing hours', async () => {
     spyOn(window, 'fetch').and.resolveTo(new Response(JSON.stringify({
       id: 'sneha', slug: 'sneha', fullName: 'Sneha Soni', services: [],
