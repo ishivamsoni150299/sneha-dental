@@ -1,6 +1,11 @@
 import { ChangeDetectionStrategy, Component, inject, signal, type OnInit } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { AuthenticatedApiService } from '../../../core/services/authenticated-api.service';
+import { ModalDirective } from '../../../shared/directives/modal.directive';
+
+interface IndependentProfile {
+  id: string; full_name: string; slug: string; verification_status: string; revision: string;
+}
 
 interface Submission {
   id: string; full_name: string; email: string | null; phone_e164: string | null;
@@ -10,17 +15,66 @@ interface Submission {
 }
 
 @Component({
-  selector: 'app-dentist-verification', standalone: true, imports: [DatePipe],
+  selector: 'app-dentist-verification', standalone: true, imports: [DatePipe, ModalDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="flex flex-wrap items-center justify-between gap-4">
-      <div><h1 class="text-2xl font-bold text-ui-ink">Dentist Verification</h1>
-      <p class="mt-2 text-gray-500">Review registration details before approving a public dentist listing.</p></div>
+      <div><h1 class="ui-heading ui-heading-interface">Dentists</h1>
+      <p class="ui-body mt-1">Review applications or manage independent profiles.</p></div>
       <button class="ui-btn ui-btn-secondary" (click)="load()" [disabled]="loading() || busy() !== null">Refresh</button>
     </div>
+    <div class="mt-5 flex flex-wrap gap-2 border-b border-ui-line pb-3" role="group" aria-label="Dentist management">
+      @for (tab of ['Awaiting verification', 'Independent profiles']; track tab; let i = $index) {
+        <button class="ui-tab min-h-11" [class.ui-tab-active]="independent() === (i === 1)"
+                [attr.aria-pressed]="independent() === (i === 1)" [disabled]="loading() || !!busy()"
+                (click)="switchView(i === 1)">{{ tab }}</button>
+      }
+    </div>
+    @if (independent()) {
+      <form class="mt-5 flex flex-wrap items-end gap-2" (submit)="$event.preventDefault(); load()">
+        <label class="min-w-0 flex-1 basis-60"><span class="ui-label">Dentist name or profile slug</span>
+          <input type="search" class="ui-field mt-1" maxlength="180" [value]="search()" [disabled]="loading() || !!busy()"
+                 #query (input)="search.set(query.value)" (search)="!query.value && load()">
+        </label>
+        <button class="ui-btn ui-btn-secondary" [disabled]="loading() || !!busy()">Search</button>
+      </form>
+    }
     @if (error()) { <p role="alert" class="mt-4 rounded-xl bg-red-50 p-4 text-red-800">{{ error() }}</p> }
     @if (message()) { <p role="status" class="mt-4 rounded-xl bg-blue-100 p-4 text-blue-900">{{ message() }}</p> }
-    @if (loading()) { <p class="mt-6 text-gray-500" role="status">Loading submissions…</p> }
+    @if (loading()) { <p class="ui-body mt-6" role="status">Loading dentists…</p> }
+    @else if (independent()) {
+      @if (profiles().length > 50) { <p class="ui-helper mt-3">Showing the latest 50 matches. Narrow your search to find more.</p> }
+      <div class="mt-5 divide-y divide-ui-line">
+        @for (profile of profiles().slice(0, 50); track profile.id) {
+          <article class="flex flex-wrap items-center justify-between gap-3 py-4">
+            <div class="min-w-0 flex-1 basis-64 [overflow-wrap:anywhere]">
+              <h2 class="ui-title">{{ profile.full_name }}</h2>
+              <p class="ui-caption mt-1">{{ profile.slug }}</p>
+            </div>
+            <span class="ui-badge capitalize" [class.ui-badge-success]="profile.verification_status === 'verified'">{{ profile.verification_status }}</span>
+            <button class="ui-btn ui-btn-secondary" [attr.aria-label]="'Delete profile for ' + profile.full_name"
+                    (click)="selected.set(profile); deleteError.set(null); message.set(null)">Delete profile</button>
+          </article>
+        } @empty { @if (!error()) { <p role="status" class="ui-body">No matching independent profiles.</p> } }
+      </div>
+      @if (selected(); as profile) {
+        <dialog appModal class="ui-modal max-w-md rounded-2xl [overflow-wrap:anywhere]" aria-labelledby="delete-title"
+                aria-describedby="delete-description" (dismissed)="cancelDelete()">
+          <div class="p-5 sm:p-6">
+            <h2 class="ui-title" id="delete-title">Delete {{ profile.full_name }}?</h2>
+            <p class="ui-caption mt-1">{{ profile.slug }}</p>
+            <p class="ui-body mt-4" id="delete-description">This permanently removes the independent profile, photo, private practices and booking availability, including video consultations. The login account and verification history remain.</p>
+            @if (deleteError()) { <p class="ui-alert ui-alert-danger mt-4" role="alert">{{ deleteError() }}</p> }
+            <div class="mt-5 flex flex-wrap justify-end gap-2">
+              <button class="ui-btn ui-btn-secondary" [disabled]="!!busy()" (click)="cancelDelete()">{{ deleteError() ? 'Close' : 'Cancel' }}</button>
+              @if (!deleteError()) {
+                <button class="ui-btn ui-btn-danger" [disabled]="!!busy()" (click)="remove()">{{ busy() ? 'Deleting…' : 'Delete permanently' }}</button>
+              }
+            </div>
+          </div>
+        </dialog>
+      }
+    }
     @else {
       @for (dentist of submissions(); track dentist.id) {
         <article class="mt-6 rounded-2xl border border-ui-line bg-white p-6 shadow-sm">
@@ -46,6 +100,11 @@ interface Submission {
 })
 export class DentistVerificationComponent implements OnInit {
   private readonly api = inject(AuthenticatedApiService);
+  readonly independent = signal(false);
+  readonly profiles = signal<IndependentProfile[]>([]);
+  readonly search = signal('');
+  readonly selected = signal<IndependentProfile | null>(null);
+  readonly deleteError = signal<string | null>(null);
   readonly submissions = signal<Submission[]>([]);
   readonly loading = signal(false);
   readonly busy = signal<string | null>(null);
@@ -54,9 +113,48 @@ export class DentistVerificationComponent implements OnInit {
 
   ngOnInit(): void { void this.load(); }
 
-  async load(): Promise<void> {
-    this.loading.set(true); this.error.set(null);
+  switchView(independent: boolean): void {
+    if (this.loading() || this.busy() || this.independent() === independent) return;
+    this.independent.set(independent);
+    void this.load();
+  }
+
+  cancelDelete(): void {
+    if (!this.busy()) this.selected.set(null);
+  }
+
+  async remove(): Promise<void> {
+    const profile = this.selected();
+    if (!profile || this.busy() || this.deleteError()) return;
+    this.busy.set(profile.id);
+    const unknown = 'Deletion could not be confirmed. Close and refresh the list before trying again.';
     try {
+      const response = await this.api.fetch(`/api/admin/providers/independent/${encodeURIComponent(profile.id)}?revision=${encodeURIComponent(profile.revision)}`, { method: 'DELETE' });
+      if (response.status !== 204) {
+        this.deleteError.set(response.status === 409 ? 'Appointments, shared practices or other linked records prevent deletion.'
+          : response.status === 404 || response.status === 412 ? 'This profile changed or no longer exists. Close and refresh the list.'
+          : response.status === 401 || response.status === 403 ? 'Sign in as a platform administrator to delete profiles.' : unknown);
+        return;
+      }
+      this.profiles.update(items => items.filter(item => item.id !== profile.id));
+      this.selected.set(null);
+      this.message.set(`Deleted the independent profile for ${profile.full_name}.`);
+    } catch {
+      this.deleteError.set(unknown);
+    } finally { this.busy.set(null); }
+  }
+
+  async load(): Promise<void> {
+    if (this.loading() || this.busy()) return;
+    this.loading.set(true); this.error.set(null); this.message.set(null);
+    this.profiles.set([]); this.submissions.set([]);
+    try {
+      if (this.independent()) {
+        const response = await this.api.fetch(`/api/admin/providers/independent?search=${encodeURIComponent(this.search().trim())}`);
+        if (!response.ok) throw new Error('Could not load independent profiles. Please refresh.');
+        this.profiles.set(await response.json() as IndependentProfile[]);
+        return;
+      }
       const response = await this.api.fetch('/api/admin/providers/pending');
       if (!response.ok) throw new Error('Could not load submissions. Please retry.');
       this.submissions.set(await response.json() as Submission[]);

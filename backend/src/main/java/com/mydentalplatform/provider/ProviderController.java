@@ -150,7 +150,7 @@ public class ProviderController {
             UPDATE providers SET full_name = ?, qualification = ?, speciality = ?, biography = ?,
                 experience_years = ?, registration_number = ?, registration_council = ?,
                 phone_e164 = ?, photo_url = CASE WHEN photo_bytes IS NULL THEN ? ELSE photo_url END, languages = cast(? AS jsonb), updated_at = now()
-            WHERE id = ?
+            WHERE id = ? AND active
             """, request.fullName().trim(), blank(request.qualification()), blank(request.speciality()),
             blank(request.biography()), request.experienceYears(), blank(request.registrationNumber()),
             blank(request.registrationCouncil()), blank(request.phoneE164()), blank(request.photoUrl()),
@@ -255,7 +255,7 @@ public class ProviderController {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Dentist access is required.");
         }
         try {
-            return jdbcTemplate.queryForObject("SELECT id FROM providers WHERE user_id = ?", UUID.class,
+            return jdbcTemplate.queryForObject("SELECT id FROM providers WHERE user_id = ? AND active FOR KEY SHARE", UUID.class,
                 UUID.fromString(jwt.getSubject()));
         } catch (EmptyResultDataAccessException error) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Dentist profile not found.");

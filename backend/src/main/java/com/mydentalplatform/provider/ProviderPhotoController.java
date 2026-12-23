@@ -27,7 +27,9 @@ public class ProviderPhotoController {
         if (input.length > MAX_UPLOAD) throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "Choose a JPG or PNG smaller than 5 MB.");
         byte[] photo = normalize(input);
         String url = "/api/public/provider-photos/" + id + "?v=" + UUID.randomUUID();
-        jdbc.update("UPDATE providers SET photo_bytes = ?, photo_url = ?, updated_at = now() WHERE id = ?", photo, url, id);
+        if (jdbc.update("UPDATE providers SET photo_bytes = ?, photo_url = ?, updated_at = now() WHERE id = ? AND active", photo, url, id) != 1) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Dentist profile not found.");
+        }
         return Map.of("photoUrl", url);
     }
 

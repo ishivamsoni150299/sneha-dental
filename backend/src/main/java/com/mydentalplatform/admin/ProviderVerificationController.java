@@ -3,6 +3,7 @@ package com.mydentalplatform.admin;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -17,6 +18,66 @@ public class ProviderVerificationController {
     private final JdbcTemplate jdbc;
 
     public ProviderVerificationController(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+
+    private static final String INDEPENDENT = """
+        FROM providers p JOIN users u ON u.id = p.user_id
+        WHERE p.active AND p.legacy_doctor_id IS NULL AND u.role = 'dentist'
+        """;
+
+    @GetMapping("/independent")
+    List<Map<String, Object>> independent(@AuthenticationPrincipal Jwt jwt,
+                                          @RequestParam(defaultValue = "") String search) {
+        requireAdmin(jwt);
+        String term = search.strip();
+        if (term.length() > 180) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Search is too long.");
+        return jdbc.queryForList("""
+            SELECT p.id, p.full_name, p.slug, p.verification_status, p.updated_at::text AS revision
+            """ + INDEPENDENT + """
+            AND (strpos(lower(p.full_name), lower(?)) > 0 OR strpos(lower(p.slug), lower(?)) > 0)
+            ORDER BY p.updated_at DESC, p.id LIMIT 51
+            """, term, term);
+    }
+
+    @DeleteMapping("/independent/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
+    public void removeIndependent(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
+                                  @RequestParam String revision) {
+        requireAdmin(jwt);
+        var versions = jdbc.queryForList("SELECT p.updated_at::text " + INDEPENDENT
+            + " AND p.id = ? FOR UPDATE OF p, u", String.class, id);
+        if (versions.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Independent profile not found.");
+        if (!versions.getFirst().equals(revision)) throw new ResponseStatusException(
+            HttpStatus.PRECONDITION_FAILED, "Profile changed. Refresh before deleting.");
+        jdbc.queryForList("SELECT id FROM practice_locations WHERE owner_provider_id = ? FOR UPDATE", UUID.class, id);
+        if (Boolean.TRUE.equals(jdbc.queryForObject("""
+            SELECT EXISTS (SELECT 1 FROM appointments WHERE provider_id = ? OR doctor_id = ?)
+                OR EXISTS (SELECT 1 FROM provider_location_memberships m
+                    JOIN practice_locations l ON l.id = m.location_id
+                    WHERE (m.provider_id = ? AND l.owner_provider_id IS DISTINCT FROM m.provider_id)
+                       OR (l.owner_provider_id = ? AND m.provider_id <> l.owner_provider_id))
+            """, Boolean.class, id, id, id, id))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Appointments or shared practices prevent deletion.");
+        }
+        try {
+            jdbc.update("DELETE FROM provider_location_memberships WHERE provider_id = ?", id);
+            jdbc.update("DELETE FROM practice_locations WHERE owner_provider_id = ?", id);
+            jdbc.update("DELETE FROM provider_services WHERE provider_id = ?", id);
+            jdbc.update("DELETE FROM provider_marketplace_listings WHERE provider_id = ?", id);
+            // Retain only the inactive identity needed by the verification audit trail.
+            jdbc.update("""
+                UPDATE providers SET active = false, user_id = NULL, slug = 'deleted-' || id::text,
+                    full_name = 'Deleted profile', qualification = NULL, speciality = NULL, biography = NULL,
+                    experience_years = NULL, registration_number = NULL, registration_council = NULL,
+                    phone_e164 = NULL, photo_url = NULL, photo_bytes = NULL, languages = '[]'::jsonb,
+                    verification_status = 'suspended', verified_at = NULL, updated_at = now()
+                WHERE id = ?
+                """, id);
+            recordReview(id, jwt, "suspended", "Independent profile deleted by platform administrator.");
+        } catch (DataIntegrityViolationException ex) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Linked records prevent deletion.", ex);
+        }
+    }
 
     @GetMapping("/pending")
     List<Map<String, Object>> pending(@AuthenticationPrincipal Jwt jwt) {

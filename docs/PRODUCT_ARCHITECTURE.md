@@ -1,5 +1,16 @@
 # Product architecture
 
+## Independent dentist profile deletion
+
+Platform administrators use **Dentists → Independent profiles** to search by name
+or slug and confirm the exact profile. The delete request checks the selected
+revision under lock. Clinic doctors, shared practices and profiles with any
+appointment history are protected. A transaction removes the listing, private
+locations, memberships and services, clears personal data and detaches the
+login from the inactive provider identity. Verification reviews and a record
+of the administrator's decision remain. This does not delete a login account
+or free its email address for another signup.
+
 ## Patient appointment recovery — 8 November 2026
 
 Guest-booking linking now keeps failures beside its form, independently of
