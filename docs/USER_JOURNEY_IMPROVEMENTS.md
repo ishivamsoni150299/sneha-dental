@@ -4,6 +4,8 @@ Baseline 9036088 includes the shorter professional onboarding. Merge b76d63b car
 
 ## Decisions and backlog
 
+**Improved · clinic gallery.** The grid relied on clicks on figures and the enlarged image was an overlay with no focus management. The featured image and grid tiles now have labeled buttons. The shared native modal handles Escape, backdrop dismissal, background isolation and focus return. The close control is 44 px. The illustrative-image disclaimer is unchanged. Synthetic tenant checks at 320, 390, 740 landscape and 1440 px covered Enter, Space, click, Escape, close, backdrop, focus and overflow. Lint, build, artifact checks and 381 Angular tests passed.
+
 **Improved · keyboard access.** Removing an individual filter left focus on the document body at both 390 and 1440 px. It now focuses the named results section, like Clear all. Change location now honors reduced motion. Playwright verified focus, retained search controls and instant area scrolling with reduced motion at both widths. All 380 Angular tests, lint, production build and artifact checks passed.
 
 **Improved · Mili home.** The guest Find a dentist shortcut opens a separate embedded booking flow. Its no-match message previously offered only advice. It now lets patients widen an area search, preserving the query, date and period, or open the existing consent-based help form with the applied area and query. This remains a request for contact. It does not select a dentist or reserve a time. Check unsaved edits when leaving this form in the next pass.
@@ -17,6 +19,8 @@ Baseline 9036088 includes the shorter professional onboarding. Merge b76d63b car
 5. **Next · onboarding.** Test practice-save failure after credentials save, retry without duplicate practice, verification pending/rejected, free clinic hours corrections and the paid review boundary. Never imply that saving publishes a listing. Stop before external checkout.
 
 ## Route coverage
+
+**Live keyboard follow-up.** After 1350e27, a GET-only directory check at 390 and 1440 px waited for Angular to finish initial loading, selected an area and entered a synthetic unmatched query. Removing just the area preserved the query. Both that action and Clear all focused the results section. CI for ac3008c passed both workflows' jobs, including the extended sweep.
 
 **Live check after ac3008c.** Production / returns HTTP 308 to /dentists in PrerenderedPageController. The client-only route test starts on Mili instead. From the production directory, followed the home link into Mili at 390 and 1440 px, opened Find a dentist, waited for initial search, searched Gurugram, verified the help form prefill and widened the area while retaining the evening preference. Both searches returned 200 and focus returned to step guidance. GET requests only. Keep a production-entry check in addition to client routing. Investigate the platform-host clinic resolver 404 separately before classifying it as a fault.
 
@@ -47,5 +51,5 @@ Source reviewed against app.routes.ts and business.routes.ts. Braces enumerate s
 ## Dialog and state ledger
 
 - Search and account checks cover mobile platform menu Escape and focus restoration, filter dialog open/close, no matches, assistance disclosure, unverified exclusion, verified success, sign-in, guest claim and rescheduling. Check comparison, unavailable time slots and focus after retries.
-- Source inventoried, pending full keyboard, focus return, narrow-screen and error tests: clinic mobile navigation, gallery viewer, receptionist call, private video room, platform more menu, clinic owner login, clinic removal, dentist deletion, lead call review/control, doctor removal and appointment detail/reschedule/cancel. The platform menu also has a 320 px interaction check in the browser suite.
+- Source inventoried, pending full keyboard, focus return, narrow-screen and error tests: clinic mobile navigation, receptionist call, private video room, platform more menu, clinic owner login, clinic removal, dentist deletion, lead call review/control, doctor removal and appointment detail/reschedule/cancel. The platform menu also has a 320 px interaction check in the browser suite.
 - For every row, treat loading, empty, error, success, keyboard order, visible focus, zoom and wrong-role denial as unverified unless explicitly recorded. Real media, payment and outbound delivery remain outside this audit. Do not infer real service readiness from a mocked success.

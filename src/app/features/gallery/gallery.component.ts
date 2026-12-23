@@ -1,12 +1,13 @@
-import { Component, ChangeDetectionStrategy, inject, signal, HostListener } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { ClinicImage } from '../../core/config/clinic.config';
 import { ClinicConfigService } from '../../core/services/clinic-config.service';
+import { ModalDirective } from '../../shared/directives/modal.directive';
 
 @Component({
   selector: 'app-gallery',
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, ModalDirective],
   templateUrl: './gallery.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -21,11 +22,6 @@ export class GalleryComponent {
 
   closeImage() {
     this.selectedImage.set(null);
-  }
-
-  @HostListener('document:keydown.escape')
-  onEscape() {
-    this.closeImage();
   }
 
   private readonly fallbackClinicImages: ClinicImage[] = [
