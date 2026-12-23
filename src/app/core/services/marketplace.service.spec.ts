@@ -97,6 +97,23 @@ describe('MarketplaceService public URLs', () => {
     expect(profile?.marketplaceSlug).toBe('asha-verma'); expect(profile?.bookingSlug).toBe('smile-care-noida');
     expect(profile?.profileEntity).toBe('dentist'); expect(profile?.practiceLocations?.length).toBe(2);
     expect(profile?.marketplaceProfile?.consultationFee).toBe(500);
+    expect(profile?.marketplaceProfile?.videoConsultationFee).toBeUndefined();
+  });
+
+  it('uses only the booking clinic video fee for affiliated dentists, including zero', async () => {
+    const provider = { id: 'person', slug: 'example', fullName: 'Example', isIndependent: false,
+      bookingSlug: 'second', practiceLocations: [{ clinicSlug: 'second', consultationFee: 500 }, { clinicSlug: 'other', consultationFee: 700 }] };
+    const fetch = spyOn(window, 'fetch');
+    for (const fee of [350, 0]) {
+      const booking = clinic();
+      booking.marketplaceProfile!.videoConsultationFee = fee;
+      booking.marketplaceProfile!.videoConsultationEnabled = true;
+      fetch.and.returnValues(Promise.resolve(Response.json(provider)), Promise.resolve(Response.json(booking)));
+      const result = await service.getVerifiedProviderBySlug('example');
+      expect(fetch.calls.mostRecent().args[0]).toBe('/api/marketplace/clinics/second');
+      expect(result?.marketplaceProfile?.videoConsultationFee).toBe(fee);
+      expect(result?.marketplaceProfile?.consultationFee).toBe(500);
+    }
   });
 
   it('does not use a provider fallback for the strict clinic namespace', async () => {

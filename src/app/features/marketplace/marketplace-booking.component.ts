@@ -134,7 +134,7 @@ export class MarketplaceBookingComponent implements OnInit {
         services = clinic.services.map(s => ({ name: s.name, price: s.price }));
       }
       if (services.length === 0) {
-        const fee = clinic.marketplaceProfile?.videoConsultationFee ?? clinic.marketplaceProfile?.consultationFee;
+        const fee = clinic.isIndependent ? clinic.marketplaceProfile?.videoConsultationFee : clinic.marketplaceProfile?.consultationFee;
         services = [{
           name: clinic.isIndependent ? 'Video Consultation' : 'Dental Consultation',
           price: fee != null ? `₹${fee}` : undefined,

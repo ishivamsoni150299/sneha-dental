@@ -93,7 +93,9 @@
             @if (!currentClinic.isIndependent) {
               <p class="mt-2 text-sm text-ui-ink-muted">The clinic confirms your requested time during its next working window.</p>
               @if (profile.videoConsultationEnabled) {
-                <a [routerLink]="['/dentists', currentClinic.bookingSlug || currentClinic.marketplaceSlug, 'book']" [queryParams]="{mode:'video'}" class="ui-link inline-flex min-h-11 items-center">Request video consultation</a>
+                <a [routerLink]="['/dentists', currentClinic.bookingSlug || currentClinic.marketplaceSlug, 'book']" [queryParams]="{mode:'video'}" class="ui-link inline-flex min-h-11 items-center">
+                  Request video consultation · {{ profile.videoConsultationFee == null ? 'Confirm fee with clinic' : '₹' + profile.videoConsultationFee }}
+                </a>
               }
             }
           } @else {

@@ -206,7 +206,9 @@ export class MarketplaceService {
           speciality: provider.speciality,
           experienceYears: provider.experienceYears,
           consultationFee: practice?.consultationFee ?? provider.consultationFee,
-          videoConsultationFee: practice?.consultationFee ?? provider.consultationFee,
+          videoConsultationFee: independent
+            ? practice?.consultationFee ?? provider.consultationFee
+            : bookingClinic?.marketplaceProfile?.videoConsultationFee,
           videoConsultationEnabled: independent || bookingClinic?.marketplaceProfile?.videoConsultationEnabled === true,
           acceptingNewPatients: (practice?.acceptingNewPatients ?? false) && (independent || bookingClinic?.marketplaceProfile?.acceptingNewPatients === true),
           serviceIds: (provider.services ?? []).map(s => typeof s === 'string' ? s : s.service_id),
