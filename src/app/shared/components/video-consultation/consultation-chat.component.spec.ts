@@ -19,6 +19,23 @@ describe('ConsultationChatComponent', () => {
     expect(transport).toHaveBeenCalledWith(jasmine.objectContaining({ kind: 'prescription', text: 'Written instructions' }));
     expect(view.nativeElement.textContent).toContain('Save prescription'); expect(chat.draft()).toBe('');
   });
+  it('confirms only the matching prescription and does not echo its content', async () => {
+    const dentist = fixture();
+    const patient = fixture();
+    dentist.view.componentRef.setInput('canPrescribe', true);
+    dentist.chat.prescription.set(true);
+    dentist.chat.draft.set('Private instructions');
+    await dentist.chat.send();
+    const sent = dentist.transport.calls.first().args[0];
+    patient.chat.receive(sent, true);
+    const receipt = patient.transport.calls.first().args[0];
+    expect(receipt).toEqual({ type: 'consultation-chat', kind: 'receipt', id: sent.id, text: '' });
+    dentist.chat.receive({ ...receipt, id: 'unrelated' });
+    expect(dentist.chat.messages()[0].delivered).toBeFalse();
+    dentist.chat.receive(receipt);
+    expect(dentist.chat.messages()[0].delivered).toBeTrue();
+    expect(dentist.chat.messages().length).toBe(1);
+  });
   it('keeps a failed message for retry', async () => {
     const { chat, transport } = fixture(); transport.and.rejectWith(new Error('offline'));
     chat.draft.set('Please repeat that'); await chat.send();

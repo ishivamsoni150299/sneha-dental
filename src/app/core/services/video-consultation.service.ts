@@ -12,10 +12,23 @@ export function validateVideoSession(session: VideoSession): VideoSession {
 }
 export interface VideoSettings { providerReady: boolean; enabled: boolean; fee: string | number | null }
 export class VideoAccessError extends Error {}
+export interface WaitingCall { appointmentId: string; connectionId: string; time: string }
 
 @Injectable({ providedIn: 'root' })
 export class VideoConsultationService {
   private readonly api = inject(AuthenticatedApiService);
+
+  async waitingCalls(dentist: boolean): Promise<WaitingCall[]> {
+    const prefix = dentist ? '/api/providers/me' : '/api/clinics/current';
+    const response = await this.api.fetch(`${prefix}/video/waiting`, { cache: 'no-store' });
+    return this.read<WaitingCall[]>(response);
+  }
+
+  async reportWaiting(id: string, connection: string, waiting: boolean): Promise<void> {
+    const query = new URLSearchParams({ connection, waiting: String(waiting) });
+    const response = await this.api.fetch(`/api/patient/account/appointments/${encodeURIComponent(id)}/video/waiting?${query}`, { method: 'POST' });
+    if (!response.ok) await this.read(response);
+  }
 
   async join(id: string, staff: boolean, bookingRef: string, phone: string, dentist = false): Promise<VideoSession> {
     const prefix = dentist ? '/api/providers/me/appointments/' : staff ? '/api/clinics/current/appointments/' : '/api/patient/account/appointments/';

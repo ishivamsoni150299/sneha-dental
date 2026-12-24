@@ -15,6 +15,9 @@
       <button type="button" (click)="leave()" aria-label="Close video consultation" class="ui-btn ui-btn-ghost ui-btn-icon shrink-0"><i class="ph ph-x text-xl" aria-hidden="true"></i></button>
     }
   </header>
+  @if (connected()) {
+    <app-call-presence [staff]="staff()" [peer]="remotePresent()" [reconnecting]="reconnecting()" />
+  }
 
   @if (error()) {
     <div role="alert" class="call-alert">

@@ -1,6 +1,7 @@
-import { TestBed } from '@angular/core/testing';
+import { fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { NativeVideoRoomComponent } from './native-video-room.component';
+import { CallPresenceComponent } from './call-presence.component';
 import type { DailyCall } from '@daily-co/daily-js';
 import { VIDEO_FRAME_FACTORY, VideoConsultationComponent } from './video-consultation.component';
 import { VideoAccessError, VideoConsultationService } from '../../../core/services/video-consultation.service';
@@ -10,7 +11,8 @@ describe('VideoConsultationComponent', () => {
   let video: jasmine.SpyObj<VideoConsultationService>;
   let call: jasmine.SpyObj<DailyCall>;
   beforeEach(() => {
-    video = jasmine.createSpyObj('VideoConsultationService', ['join', 'checkAccess']);
+    video = jasmine.createSpyObj('VideoConsultationService', ['join', 'checkAccess', 'reportWaiting']);
+    video.reportWaiting.and.resolveTo();
     video.join.and.resolveTo(session);
     video.checkAccess.and.resolveTo();
     call = jasmine.createSpyObj('DailyCall', ['join', 'destroy', 'on', 'off', 'participants', 'sendAppMessage']);
@@ -31,6 +33,31 @@ describe('VideoConsultationComponent', () => {
     fixture.detectChanges(); return fixture;
   }
 
+  it('shows role-specific presence and resets the wait when a peer leaves', fakeAsync(() => {
+    const view = TestBed.createComponent(CallPresenceComponent);
+    view.componentRef.setInput('staff', false);
+    view.componentRef.setInput('peer', false);
+    view.detectChanges();
+    tick(61000);
+    view.detectChanges();
+    expect(view.nativeElement.textContent).toContain('Dentist: Offline');
+    expect(view.nativeElement.textContent).toContain('Waiting 1:01');
+    view.componentRef.setInput('peer', true);
+    view.detectChanges();
+    expect(view.nativeElement.textContent).toContain('Dentist: Online');
+    expect(view.nativeElement.querySelector('[role="timer"]')).toBeNull();
+    view.componentRef.setInput('peer', false);
+    view.componentRef.setInput('staff', true);
+    view.detectChanges();
+    view.detectChanges();
+    expect(view.nativeElement.textContent).toContain('Patient: Offline');
+    expect(view.nativeElement.textContent).toContain('Waiting 0:00');
+    view.componentRef.setInput('reconnecting', true);
+    view.detectChanges();
+    expect(view.nativeElement.textContent).not.toContain('Offline');
+    view.destroy();
+  }));
+
   it('joins with the patient credentials and destroys media on close', async () => {
     const view = fixture();
     await view.componentInstance.join();
@@ -39,6 +66,35 @@ describe('VideoConsultationComponent', () => {
     view.componentInstance.close();
     expect(call.destroy).toHaveBeenCalled();
     expect(view.nativeElement.querySelector('dialog').open).toBeFalse();
+  });
+
+  it('only notifies after native connection and clears when answered', async () => {
+    video.join.and.resolveTo({ ...session, provider: 'livekit' });
+    const view = fixture();
+    await view.componentInstance.join();
+    view.detectChanges();
+    const room: NativeVideoRoomComponent = view.debugElement.query(By.directive(NativeVideoRoomComponent)).componentInstance;
+    expect(video.reportWaiting).not.toHaveBeenCalled();
+    room.connected.set(true);
+    view.detectChanges();
+    await Promise.resolve();
+    expect(video.reportWaiting).toHaveBeenCalledWith('appointment-1', jasmine.any(String), true);
+    const connection = video.reportWaiting.calls.first().args[1];
+    room.remotePresent.set(true);
+    view.detectChanges();
+    expect(video.reportWaiting).toHaveBeenCalledWith('appointment-1', connection, false);
+    view.componentInstance.close();
+  });
+
+  it('clears a Daily waiting alert when the patient leaves', async () => {
+    const view = fixture();
+    await view.componentInstance.join();
+    view.detectChanges();
+    await Promise.resolve();
+    expect(video.reportWaiting).toHaveBeenCalledWith('appointment-1', jasmine.any(String), true);
+    view.componentInstance.close();
+    view.detectChanges();
+    expect(video.reportWaiting.calls.mostRecent().args[2]).toBeFalse();
   });
 
   it('shows actionable server errors without creating a call', async () => {

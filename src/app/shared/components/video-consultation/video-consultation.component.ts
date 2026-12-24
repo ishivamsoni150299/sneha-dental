@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, Component, ElementRef, InjectionToken, OnDestroy, inject, input, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, InjectionToken, OnDestroy, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import type { DailyCall, DailyEventObjectAppMessage } from '@daily-co/daily-js';
 import { VideoAccessError, VideoConsultationService, VideoSession } from '../../../core/services/video-consultation.service';
 import { NativeVideoRoomComponent } from './native-video-room.component';
 import { AnalyticsService } from '../../../core/services/analytics.service';
 import { ConsultationChatComponent, ConsultationMessage } from './consultation-chat.component';
 import { CallViewportDirective } from './call-viewport.directive';
+import { CallPresenceComponent } from './call-presence.component';
 
 export const VIDEO_FRAME_FACTORY = new InjectionToken<(element: HTMLElement) => Promise<DailyCall>>('Video frame factory', {
   providedIn: 'root', factory: () => async element => {
@@ -14,12 +15,13 @@ export const VIDEO_FRAME_FACTORY = new InjectionToken<(element: HTMLElement) => 
 });
 
 @Component({
-  selector: 'app-video-consultation', standalone: true, imports: [NativeVideoRoomComponent, ConsultationChatComponent, CallViewportDirective], changeDetection: ChangeDetectionStrategy.OnPush,
+  selector: 'app-video-consultation', standalone: true, imports: [NativeVideoRoomComponent, ConsultationChatComponent, CallViewportDirective, CallPresenceComponent], changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <button type="button" (click)="join()" [disabled]="loading()" class="ui-btn ui-btn-primary">
       <i class="ph ph-video-camera text-lg" aria-hidden="true"></i> {{ loading() ? 'Opening…' : 'Join video call' }}
     </button>
     <dialog #dialog appCallViewport class="video-room" aria-label="Private video consultation" (cancel)="cancelDialog($event)">
+      @if (alertFailed()) { <p role="alert" class="ui-alert ui-alert-danger">Could not notify the dentist. Keep this room open while we retry.</p> }
       @if (!nativeSession()) {
         <header class="flex items-center justify-between gap-2 border-b border-ui-line bg-ui-surface px-4 py-2.5 sm:px-6">
           <div class="min-w-0">
@@ -29,6 +31,9 @@ export const VIDEO_FRAME_FACTORY = new InjectionToken<(element: HTMLElement) => 
           <div class="flex gap-2">@if (dailyReady()) { <button type="button" (click)="toggleChat(!chatOpen())" [attr.aria-expanded]="chatOpen()" class="ui-btn ui-btn-secondary"><i class="ph ph-chat-circle-text" aria-hidden="true"></i>Chat {{ unread() ? '(' + unread() + ')' : '' }}</button> }
           <button type="button" (click)="close()" aria-label="Close video consultation" class="ui-btn ui-btn-ghost ui-btn-icon"><i class="ph ph-x text-xl" aria-hidden="true"></i></button></div>
         </header>
+        @if (dailyReady()) {
+          <app-call-presence [staff]="staff() || dentist()" [peer]="dailyPeer()" />
+        }
       }
       @if (loading()) {
         <div role="status" class="room-state"><span class="room-spinner" aria-hidden="true"></span><p class="font-semibold text-ui-ink">Preparing your private room…</p><p class="text-sm text-ui-ink-muted">This usually takes a few seconds.</p></div>
@@ -71,6 +76,8 @@ export class VideoConsultationComponent implements OnDestroy {
   readonly phone = input('');
   readonly staff = input(false);
   readonly dentist = input(false);
+  readonly roomOpen = output<boolean>();
+  readonly alertFailed = signal(false);
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
   readonly nativeSession = signal<VideoSession | null>(null);
@@ -96,6 +103,41 @@ export class VideoConsultationComponent implements OnDestroy {
   private readonly createFrame = inject(VIDEO_FRAME_FACTORY);
   private readonly dialog = viewChild<ElementRef<HTMLDialogElement>>('dialog');
   private readonly nativeRoom = viewChild(NativeVideoRoomComponent);
+  constructor() {
+    effect(onCleanup => {
+      if (this.staff() || this.dentist()) return;
+      const room = this.nativeRoom();
+      const waiting = room ? room.connected() && !room.reconnecting() && !room.remotePresent()
+        : this.dailyReady() && !this.dailyPeer();
+      this.alertFailed.set(false);
+      if (!waiting) return;
+      const id = this.appointmentId();
+      const connection = crypto.randomUUID();
+      let stopped = false;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const heartbeat = async () => {
+        timer = undefined;
+        try {
+          await this.video.reportWaiting(id, connection, true);
+          if (!stopped) this.alertFailed.set(false);
+        } catch {
+          if (!stopped) this.alertFailed.set(true);
+        }
+        if (!stopped) timer = setTimeout(() => void heartbeat(), 8000);
+        else clear();
+      };
+      const clear = () => {
+        void this.video.reportWaiting(id, connection, false).catch(() =>
+          console.warn('Video waiting alert could not be cleared; it will expire automatically.'));
+      };
+      void heartbeat();
+      onCleanup(() => {
+        stopped = true;
+        clearTimeout(timer);
+        if (timer !== undefined) clear();
+      });
+    });
+  }
   private readonly frame = viewChild<ElementRef<HTMLDivElement>>('frame');
   private call: DailyCall | null = null;
   private generation = 0;
@@ -112,6 +154,7 @@ export class VideoConsultationComponent implements OnDestroy {
     const attempt = ++this.generation;
     const dialog = this.dialog()?.nativeElement;
     if (!dialog?.open) dialog?.showModal();
+    this.roomOpen.emit(true);
     this.loading.set(true);
     this.error.set(null);
     try {
@@ -152,6 +195,7 @@ export class VideoConsultationComponent implements OnDestroy {
     this.generation++;
     this.loading.set(false);
     if (this.dialog()?.nativeElement.open) this.dialog()!.nativeElement.close();
+    this.roomOpen.emit(false);
     void this.destroyCall();
   }
 
@@ -162,7 +206,10 @@ export class VideoConsultationComponent implements OnDestroy {
     else this.close();
   }
 
-  ngOnDestroy(): void { this.close(); }
+  ngOnDestroy(): void {
+    this.generation++;
+    void this.destroyCall();
+  }
   trackJoined(): void { this.analytics.trackVideoRoomJoined({ appointment_id: this.appointmentId(), is_staff: this.staff() }); }
 
   private async destroyCall(): Promise<void> {

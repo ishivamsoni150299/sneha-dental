@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, HostListener, Injection
 import { NgTemplateOutlet } from '@angular/common';
 import type { LocalTrack, Room, RemoteTrack } from 'livekit-client';
 import { CHAT_TOPIC, ConsultationChatComponent, ConsultationMessage } from './consultation-chat.component';
+import { CallPresenceComponent } from './call-presence.component';
 import type { VideoSession } from '../../../core/services/video-consultation.service';
 
 export const LIVEKIT_SDK = new InjectionToken<() => Promise<typeof import('livekit-client')>>('Self-hosted video SDK', {
@@ -9,7 +10,7 @@ export const LIVEKIT_SDK = new InjectionToken<() => Promise<typeof import('livek
 });
 
 @Component({
-  selector: 'app-native-video-room', standalone: true, imports: [ConsultationChatComponent, NgTemplateOutlet], changeDetection: ChangeDetectionStrategy.OnPush,
+  selector: 'app-native-video-room', standalone: true, imports: [ConsultationChatComponent, NgTemplateOutlet, CallPresenceComponent], changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex min-h-0 flex-1 flex-col' },
   templateUrl: './native-video-room.component.html',
   styleUrl: './native-video-room.component.css',
@@ -157,7 +158,7 @@ export class NativeVideoRoomComponent implements OnDestroy {
       room.on(sdk.RoomEvent.TrackMuted, () => this.updateRemote());
       room.on(sdk.RoomEvent.TrackUnmuted, () => this.updateRemote());
       room.on(sdk.RoomEvent.Reconnecting, () => { this.reconnecting.set(true); this.status.set('Reconnecting… keep this room open'); });
-      room.on(sdk.RoomEvent.Reconnected, () => { this.reconnecting.set(false); this.status.set('Connected'); });
+      room.on(sdk.RoomEvent.Reconnected, () => { this.reconnecting.set(false); this.status.set('Connected'); this.updateRemote(); });
       room.on(sdk.RoomEvent.ConnectionQualityChanged, (quality, participant) => {
         if (participant !== room.localParticipant || this.reconnecting()) return;
         this.status.set(quality === sdk.ConnectionQuality.Poor ? 'Weak connection · try turning your camera off' : 'Connected');

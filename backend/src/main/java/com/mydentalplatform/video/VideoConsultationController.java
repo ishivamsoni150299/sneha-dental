@@ -38,6 +38,16 @@ public class VideoConsultationController {
     @GetMapping("/clinics/current/video-settings")
     Map<String, Object> settings(@AuthenticationPrincipal Jwt jwt) { return video.settings(clinicId(jwt)); }
 
+    @GetMapping("/providers/me/video/waiting")
+    ResponseEntity<java.util.List<VideoConsultationService.Waiting>> providerWaiting(@AuthenticationPrincipal Jwt jwt) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(video.waitingFor(null, dentistUserId(jwt)));
+    }
+
+    @GetMapping("/clinics/current/video/waiting")
+    ResponseEntity<java.util.List<VideoConsultationService.Waiting>> clinicWaiting(@AuthenticationPrincipal Jwt jwt) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(video.waitingFor(clinicId(jwt), null));
+    }
+
     @PostMapping("/public/appointments/{id}/video/access")
     ResponseEntity<Void> patientAccess(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @Valid @RequestBody PatientAccess access) {
         com.mydentalplatform.auth.PatientIdentity.requirePhone(jwt, access.phone());

@@ -10,6 +10,7 @@ import { clinicHasPlatformFeature } from '../../../core/config/clinic.config';
 import { ClinicConfigService } from '../../../core/services/clinic-config.service';
 import { ClinicApiService, ContactMessage } from '../../../core/services/clinic-api.service';
 import { VideoConsultationComponent } from '../../../shared/components/video-consultation/video-consultation.component';
+import { VideoAlertComponent } from '../../../shared/components/video-consultation/video-alert.component';
 import { DoctorService, Doctor, DEFAULT_BOOKING_SLOTS, filterBookableSlots, formatSlotDisplay } from '../../../core/services/doctor.service';
 import { ModalDirective } from '../../../shared/directives/modal.directive';
 import { phoneDigits, phoneHref } from '../../../core/utils/phone';
@@ -46,7 +47,7 @@ export const DECLINE_REASONS = [
 @Component({
   selector: 'app-admin-dashboard',
   standalone: true,
-  imports: [RouterLink, FormsModule, DecimalPipe, VideoConsultationComponent, ModalDirective],
+  imports: [RouterLink, FormsModule, DecimalPipe, VideoConsultationComponent, VideoAlertComponent, ModalDirective],
   templateUrl: './admin-dashboard.component.html',
   styleUrl: './admin-dashboard.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

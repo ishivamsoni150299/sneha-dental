@@ -88,6 +88,43 @@ public class VideoConsultationService {
             "This video appointment has ended. Please contact the clinic to arrange another time.");
     }
 
+    public void setWaiting(UUID id, String bookingRef, String phone, UUID connection, boolean waiting) {
+        if (!waiting) {
+            jdbc.update("delete from video_waiting where appointment_id = ? and connection_id = ?", id, connection);
+            return;
+        }
+        Visit visit = requireVisit(id, null, bookingRef, phone);
+        jdbc.update("delete from video_waiting where expires_at <= now()");
+        jdbc.update("""
+            insert into video_waiting(appointment_id, connection_id, scheduled_at, expires_at)
+            values (?, ?, ?, now() + interval '25 seconds')
+            on conflict (appointment_id) do update set connection_id = excluded.connection_id,
+                scheduled_at = excluded.scheduled_at, expires_at = excluded.expires_at
+            """, id, connection, visit.date().atTime(visit.time()));
+    }
+
+    public record Waiting(UUID appointmentId, UUID connectionId, String time) {}
+
+    public java.util.List<Waiting> waitingFor(UUID clinicId, UUID dentistUserId) {
+        if ((clinicId == null) == (dentistUserId == null)) throw notFound();
+        String scope = clinicId != null ? "a.clinic_id = ?" : """
+            exists (select 1 from providers p where p.active and p.user_id = ?
+                and (a.provider_id = p.id or (a.provider_id is null and a.doctor_id = p.legacy_doctor_id)))
+            """;
+        return jdbc.query("""
+            select w.appointment_id, w.connection_id, to_char(w.scheduled_at, 'HH24:MI') as slot
+            from video_waiting w join appointments a on a.id = w.appointment_id
+            where w.expires_at > now() and a.consultation_mode = 'video'
+              and a.status in ('confirmed', 'checked_in')
+              and w.scheduled_at = a.appointment_date + a.appointment_time
+              and now() at time zone 'Asia/Kolkata' >= w.scheduled_at - interval '10 minutes'
+              and now() at time zone 'Asia/Kolkata' < w.scheduled_at + interval '1 hour'
+              and
+            """ + scope + " order by w.scheduled_at, w.appointment_id",
+            (rs, row) -> new Waiting(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3)),
+            clinicId != null ? clinicId : dentistUserId);
+    }
+
     public Map<String, Object> settings(UUID clinicId) {
         var rows = jdbc.queryForList("""
             select coalesce(public_config->'marketplaceProfile'->>'videoConsultationEnabled', 'false') as enabled,

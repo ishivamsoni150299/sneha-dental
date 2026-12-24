@@ -2,6 +2,16 @@
 
 Video appointments use the existing working-hours schedule, slot reservation and confirmation workflow. Patients cannot book arbitrary times outside published availability. Rooms open 10 minutes before a confirmed appointment and close 60 minutes after its scheduled start (IST).
 
+## Waiting alerts
+
+Online and offline refer only to membership in this private video room, not account activity. A waiting timer starts when alone and resets on the next wait. The patient's chat sends a prescription ID acknowledgement without the text. Delivered means received by the device, not read, saved or clinically accepted.
+
+On supported browsers, **Enable desktop alerts** requests permission for this open workspace. A new waiting connection while the tab is hidden shows a generic notification without names or appointment details. This is not server Web Push and cannot wake a closed workspace.
+
+Apply Flyway V31 before serving the updated app. In the dentist workspace or clinic dashboard, click **Enable call sound** once per page load to hear a sample and enable repeated chimes. An open workspace checks every five seconds for waiting patients. **Dismiss** silences that connection locally. **Join video call** opens the normal room and device controls, not an automatic camera connection. Closed or suspended tabs cannot reliably ring.
+
+An authenticated patient's browser reports waiting only after connecting alone, not during preview. The server checks appointment ownership and the video window. The marker renews every eight seconds, clears on answer or exit, and expires after 25 seconds without renewal. Expired rows are removed on the next heartbeat. The scoped alert contains appointment and connection IDs and the scheduled IST time, no patient name or chat content. Test preview, answer, disconnect, dismissal and rejoin on two devices.
+
 ## Independent deployment
 
 LiveKit Cloud is also supported with the same four environment variables and the native consultation UI. Follow the [free Build plan setup](../deploy/video/LIVEKIT-CLOUD.md). Cloud mode revokes patient and dentist tokens before room deletion; self-hosted deployments instead require the server room policy below.

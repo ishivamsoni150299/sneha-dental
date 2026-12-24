@@ -69,6 +69,14 @@ public class PatientAccountController {
         var row = owned(jwt, id);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(video.join(id, null, (String)row.get("booking_ref"), (String)row.get("phone_e164")));
     }
+    @PostMapping("/appointments/{id}/video/waiting")
+    public ResponseEntity<Void> waiting(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
+                                        @RequestParam UUID connection, @RequestParam boolean waiting) {
+        var row = owned(jwt, id);
+        video.setWaiting(id, (String)row.get("booking_ref"), (String)row.get("phone_e164"), connection, waiting);
+        return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+    }
+
     @PostMapping("/appointments/{id}/video/access")
     public ResponseEntity<Void> access(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
         var row = owned(jwt, id);

@@ -6,6 +6,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthenticatedApiService } from '../../core/services/authenticated-api.service';
 import { AuthFacade } from '../../core/services/auth-facade.service';
 import { VideoConsultationComponent } from '../../shared/components/video-consultation/video-consultation.component';
+import { VideoAlertComponent } from '../../shared/components/video-consultation/video-alert.component';
 import { ProfessionalProfileComponent } from './professional-profile.component';
 import { AnalyticsService } from '../../core/services/analytics.service';
 
@@ -18,7 +19,7 @@ interface Day { enabled: boolean; start: string; end: string; breaks: { start: s
 interface Practice { id: string; name: string; city: string; status: string; schedule: string | Record<string, unknown> }
 
 @Component({
-  selector: 'app-professional-workspace', standalone: true, imports: [DatePipe, FormsModule, RouterLink, VideoConsultationComponent, ProfessionalProfileComponent],
+  selector: 'app-professional-workspace', standalone: true, imports: [DatePipe, FormsModule, RouterLink, VideoConsultationComponent, VideoAlertComponent, ProfessionalProfileComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="professional-workspace min-h-screen bg-ui-muted pb-10">
@@ -39,7 +40,10 @@ interface Practice { id: string; name: string; city: string; status: string; sch
       <main class="mx-auto max-w-6xl px-4 py-6 sm:py-8">
         @if (!tab()) { <p role="status" class="ui-body">Loading workspace…</p> }
         @else {
-        <h1 #heading tabindex="-1" class="ui-heading ui-heading-interface scroll-mt-24">{{ tab() === 'appointments' ? 'Appointments' : tab() === 'availability' ? 'Practice hours' : 'Your profile' }}</h1>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h1 #heading tabindex="-1" class="ui-heading ui-heading-interface scroll-mt-24">{{ tab() === 'appointments' ? 'Appointments' : tab() === 'availability' ? 'Practice hours' : 'Your profile' }}</h1>
+          <app-video-alert [dentist]="true" />
+        </div>
         @let needsHours = practices().length > 0 && !hasBookableHours();
         @if (tab() === 'appointments' && verificationStatus() && verificationStatus() !== 'verified') {
           <div class="ui-alert mt-4 flex flex-wrap items-center justify-between gap-2">
