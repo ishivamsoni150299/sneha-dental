@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, OnInit, computed, inject, signal, viewChild, viewChildren } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
 import { formatSlotDisplay } from '../../core/services/doctor.service';
@@ -151,7 +151,7 @@ interface Practice { id: string; name: string; city: string; status: string; sch
                   <legend class="ui-label">Select your working days</legend>
                   @for (day of days; track day.key; let i = $index) {
                     <div class="professional-schedule-day border-b border-ui-line py-2" role="group" [attr.aria-label]="day.label">
-                      <label class="flex min-h-11 items-center gap-3 font-semibold"><input type="checkbox" [(ngModel)]="hours[i].enabled" [name]="day.key + '-enabled'" class="h-5 w-5 accent-blue-600">{{ day.label }}</label>
+                      <label class="flex min-h-11 items-center gap-3 font-semibold"><input type="checkbox" #dayToggle [(ngModel)]="hours[i].enabled" (change)="editedDays.add(i)" [name]="day.key + '-enabled'" class="h-5 w-5 accent-blue-600">{{ day.label }}</label>
                       @if (hours[i].enabled) {
                         <div class="professional-opening-hours mt-2 grid grid-cols-2 gap-3">
                           <label class="text-sm text-ui-ink-muted">Opens<input type="time" required [(ngModel)]="hours[i].start" [name]="day.key + '-start'" class="ui-field mt-1 min-w-0 text-base"></label>
@@ -165,8 +165,9 @@ interface Practice { id: string; name: string; city: string; status: string; sch
                           </div>
                         }
                         <button type="button" (click)="hours[i].breaks.push({start:'13:00', end:'14:00'})" [disabled]="hours[i].breaks.length >= 10" class="ui-btn ui-btn-ghost mt-2">+ Add break</button>
-                        @if (i === 0 && canCopyMonday()) {
-                          <button type="button" class="ui-btn ui-btn-secondary mt-2 w-full" (click)="copyMonday()">Copy to Tue–Fri (with breaks)</button>
+                        @if (i === 0 && copyTargets().length) {
+                          <button type="button" class="ui-btn ui-btn-secondary mt-2 w-full whitespace-normal"
+                            (click)="copyMonday()">Copy to {{ copyTargetNames() }}{{ hours[0].breaks.length ? ' (with breaks)' : '' }}</button>
                         }
                       }
                     </div>
@@ -239,15 +240,31 @@ export class ProfessionalWorkspaceComponent implements OnInit {
   daysOff: string[] = [];
   readonly dateError = signal<string | null>(null);
   readonly dateInput = viewChild<ElementRef<HTMLInputElement>>('dateInput');
-  canCopyMonday(): boolean {
-    return this.hours[0]?.enabled && this.hours.slice(1, 5).every(day =>
-      !day.enabled && !day.breaks.length && day.start === '09:00' && day.end === '17:00');
+  private readonly dayToggles = viewChildren<ElementRef<HTMLInputElement>>('dayToggle');
+  readonly editedDays = new Set<number>();
+
+  copyTargets(): number[] {
+    if (!this.hours[0]?.enabled) return [];
+    return [1, 2, 3, 4].filter(i => {
+      const day = this.hours[i];
+      return day && !this.editedDays.has(i) && !day.enabled && !day.breaks.length
+        && day.start === '09:00' && day.end === '17:00';
+    });
   }
+
+  copyTargetNames(): string {
+    return this.copyTargets().map(i => this.days[i].label.slice(0, 3)).join(', ');
+  }
+
   copyMonday(): void {
-    if (!this.canCopyMonday()) return;
-    for (let i = 1; i <= 4; i++) this.hours[i] = structuredClone(this.hours[0]);
-    this.message.set('Monday copied to Tuesday–Friday. Review your hours before saving.');
+    const targets = this.copyTargets();
+    if (!targets.length || this.saving()) return;
+    const names = this.copyTargetNames();
+    for (const i of targets) this.hours[i] = structuredClone(this.hours[0]);
+    this.message.set(`Monday copied to ${names}. Review your hours before saving.`);
+    this.dayToggles()[targets[0]]?.nativeElement.focus();
   }
+
   addDayOff(input: HTMLInputElement): void {
     if (!input.value || !input.validity.valid || this.daysOff.includes(input.value)) {
       this.dateError.set(input.value && input.validity.valid ? 'That day is already on the list.' : 'Choose a valid date.');
@@ -347,6 +364,7 @@ export class ProfessionalWorkspaceComponent implements OnInit {
     finally { this.busy.set(false); }
   }
   selectLocation(id: string): void {
+    this.editedDays.clear();
     this.selectedId = id;
     const raw = this.practices().find(p => p.id === id)?.schedule ?? {};
     const schedule = typeof raw === 'string' ? JSON.parse(raw) as Record<string, unknown> : raw;

@@ -12,7 +12,9 @@ Baseline 9036088 includes the shorter professional onboarding. Merge b76d63b car
 
 **Improved · video results above the fold from 14deec3.** The generic introduction repeated the selected format, two stacked search fields and a full-width action pushed the card under the phone navigation, and sorting occupied another row for a single match. Keep both fields together, retain an accessible search action and show sorting for multiple matches or an active sort. Keep urgent guidance, route-specific context, verification count, confirmation and in-clinic caveats. No extra tap to reveal fields or results.
 
-**Next mobile pass.** Measure editing custom practice hours and breaks, including copying hours without losing exceptions. Check the directory with multiple long practice names and active filters on small devices. Retest interrupted clinic sign-in and outstanding plan handoff with intercepted payments only.
+**Improved · custom weekday hours.** On 33b6157, shortening Wednesday made the Monday copy action disappear for all weekdays. Show the exact eligible days and copy Monday’s hours and breaks only to those days. Skip enabled days, nondefault hours, existing breaks, weekdays explicitly toggled off in this edit and weekends. Each copy remains editable. Save is still separate. Review now distinguishes shifts with different break times.
+
+**Next mobile pass.** Check multi-break validation, including a second break overlapping the suggested lunch period, and leaving a practice with unsaved edits. Check the directory with multiple long practice names and active filters on small devices. Retest interrupted clinic sign-in and outstanding plan handoff with intercepted payments only.
 
 **Improved · clinic setup recovery.** On 45f2245, invalid hours left focus on the submit button and a lost response immediately offered clinic creation again. The form now links the error to the affected time and focuses it. After an uncertain save, Check workspace status refreshes the account without creating a clinic or initiating checkout. A confirmed owner goes to the dashboard. Only the same incomplete account can retry with the current entries. Free setup needs no card. Paid setup explains that payment and listing approval are separate.
 
@@ -89,6 +91,9 @@ Source reviewed against app.routes.ts and business.routes.ts. Braces enumerate s
 | Platform | /business (guarded default), /business/{clinics,clinics/new,clinics/:id/edit,dentists/verification,revenue,analytics,patient-requests,reviews,leads,leads/discover,leads/new,leads/:id/edit}, /workspace, /mili |
 
 ## Dialog and state ledger
+
+- **/professional/workspace?tab=availability → profile · custom hours.** Synthetic Monday 10:00–18:00 with a 12:00–12:30 break, Wednesday closing at noon. Repeating Monday on Tue, Thu and Fri used to require 3 toggles, 3 Add break actions and 12 time entries after that setup. Now one named copy action suffices. Count excludes the unchanged initial setup and save. Verified focus on Tuesday, the saved payload preserving Wednesday and weekends, and exact break times on review at 320, 390 and 1440 px and 200% zoom. Local lint, production build, smoke, isolated browser suite and 413 Angular tests passed.
+- **33b6157 deployed.** Read-only Chromium checks on main-WGJCOQ2H.js matched all three card and action positions below.
 
 - **/dentists?mode=video · tested and improved.** Chromium with one public result and Today available. At 320×640 the card top moved from 764 to 336 CSS px and Choose video time from 891 to 463. At 390×844 these moved from 737 to 319 and 864 to 446. At 1440×844 they moved from 604 to 319 and 671 to 386. Same 190 px mobile card with identity, qualification, fee, next time and one booking action. Zero clicks to see results on direct entry, one to switch from in-clinic and one link to booking as before. The entire button is above the fixed phone navigation without scrolling. Two synthetic providers at all three widths and 200% zoom (640 CSS px) covered keyboard mode switch, fee sort, area and name search, narrowing to one match, Escape and filter focus restoration, fee filter, clearing and returning to clinic mode.
 

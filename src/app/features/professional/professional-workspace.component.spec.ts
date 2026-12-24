@@ -27,14 +27,33 @@ describe('ProfessionalWorkspaceComponent', () => {
     component.selectLocation('practice');
     component.hours[0] = { enabled: true, start: '10:00', end: '18:00', breaks: [{ start: '12:00', end: '13:00' }] };
     component.hours[2].start = '08:00';
-    expect(component.canCopyMonday()).toBeFalse();
-    component.hours[2].start = '09:00';
+    expect(component.copyTargets()).toEqual([1, 3, 4]);
     component.copyMonday();
     component.hours[1].breaks[0].start = '12:30';
     expect(component.hours[4]).toEqual(component.hours[0]);
     expect(component.hours[0].breaks[0].start).toBe('12:00');
     expect(component.hours[5].enabled).toBeFalse();
-    expect(component.canCopyMonday()).toBeFalse();
+    expect(component.hours[2].start).toBe('08:00');
+    expect(component.hours[2].enabled).toBeFalse();
+    expect(component.copyTargets()).toEqual([]);
+  });
+  it('skips shorter shifts, explicitly closed days and saved breaks when copying Monday', () => {
+    const component = TestBed.createComponent(ProfessionalWorkspaceComponent).componentInstance;
+    component.selectLocation('first');
+    component.hours[0].enabled = true;
+    component.hours[2].enabled = true;
+    component.hours[2].end = '12:00';
+    component.editedDays.add(3);
+    component.hours[4].breaks.push({ start: '12:30', end: '13:30' });
+    expect(component.copyTargetNames()).toBe('Tue');
+    component.copyMonday();
+    expect(component.hours[1].enabled).toBeTrue();
+    expect(component.hours[2].end).toBe('12:00');
+    expect(component.hours[3].enabled).toBeFalse();
+    expect(component.hours[4].breaks.length).toBe(1);
+    component.selectLocation('second');
+    component.hours[0].enabled = true;
+    expect(component.copyTargets()).toEqual([1, 2, 3, 4]);
   });
   it('prevents duplicate dates and keeps days off separate by practice', () => {
     const component = TestBed.createComponent(ProfessionalWorkspaceComponent).componentInstance;

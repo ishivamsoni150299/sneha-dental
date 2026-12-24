@@ -60,6 +60,8 @@ describe('Professional profile feedback', () => {
     const slot = { enabled: true, start: '09:00', end: '14:00' };
     expect(component.hoursSummary(JSON.stringify({ mon: slot, tue: slot, wed: { enabled: false } })))
       .toEqual(['Mon, Tue · 09:00–14:00 IST']);
+    expect(component.hoursSummary({ mon: slot, tue: { ...slot, breaks: [{ start: '11:00', end: '11:30' }] } }))
+      .toEqual(['Mon · 09:00–14:00 IST', 'Tue · 09:00–14:00 (breaks 11:00–11:30) IST']);
     expect(component.hoursSummary('invalid')[0]).toContain('Hours unavailable');
   });
 

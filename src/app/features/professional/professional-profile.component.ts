@@ -338,7 +338,10 @@ export class ProfessionalProfileComponent implements OnInit {
     for (const day of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']) {
       const slot = hours?.[day.toLowerCase()];
       if (!slot?.enabled || !slot.start || !slot.end) continue;
-      const range = `${slot.start}–${slot.end}${slot.breaks?.length ? ' (with breaks)' : ''}`;
+      const pauses = Array.isArray(slot.breaks)
+        ? slot.breaks.map((pause: { start: string; end: string }) => `${pause.start}–${pause.end}`).join(', ')
+        : '';
+      const range = `${slot.start}–${slot.end}${pauses ? ` (breaks ${pauses})` : ''}`;
       groups.set(range, [...(groups.get(range) ?? []), day]);
     }
     return Array.from(groups, ([range, days]) => `${days.join(', ')} · ${range} IST`);
