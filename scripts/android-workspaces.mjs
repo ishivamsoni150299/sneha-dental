@@ -12,6 +12,13 @@ const records = ['confirmed','pending','confirmed','pending'].map((status,i)=>({
   patient_name:'Example '+i,phone_e164:'+910000000000',booking_ref:'TEST'+i,
   source:'marketplace',location_name:'Example Dental',consultation_mode:'in_person'
 }));
+const longQueue=Array.from({length:200},(_,i)=>{
+  const minutes=480+i*5;
+  const time=String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');
+  const name='Fixture '+String(i).padStart(3,'0');
+  return {...records[0],id:'q'+i,bookingRef:'Q'+i,booking_ref:'Q'+i,name,patient_name:name,
+    status:i%3===1?'pending':'confirmed',date:i<120?today:'2099-01-01',time};
+});
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});
 try {
   for(const width of [360,320,412]) for(const dentist of [true,false]){
@@ -40,7 +47,7 @@ try {
         if(dentist!==path.startsWith('/api/providers/'))errors.push('wrong role');
         if(mode==='error')return route.fulfill({status:503,json:{message:'Fixture error'}});
         const pending=url.searchParams.get('view')==='pending';
-        return route.fulfill({json:mode==='empty'?[]:records.filter(v=>!pending||v.status==='pending')});
+        return route.fulfill({json:mode==='empty'?[]:(mode==='long'?longQueue:records).filter(v=>!pending||v.status==='pending')});
       }
       if(path.startsWith('/api/'))return route.fulfill({json:[]});
       const file=resolve(root,req.isNavigationRequest()?'index.html':path.slice(1));
@@ -64,10 +71,11 @@ try {
     await back();
     assert.ok(await alerts.evaluate(el=>!el.parentElement.open && document.activeElement===el));
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-    if(dentist){
+    if(process.env.BASELINE) { // Compare with the previous APK before exercising new controls.
+    }else if(dentist){
       const cards=page.locator('.professional-visit-card');
-      assert.deepEqual(await cards.locator('h2').allTextContents(),['Example 1','Example 0','Example 2','Example 3']);
-      const card=cards.first();
+      assert.deepEqual(await cards.locator('h2').allTextContents(),['Example 0','Example 1','Example 2','Example 3']);
+      const card=cards.nth(1);
       await card.locator('summary').press('Enter');
       await card.getByText('TEST1').waitFor();
       await back();
@@ -120,6 +128,47 @@ try {
       await button('Refresh appointments').click();
       await target.waitFor();
     }
+    mode='long';
+    await page.reload();
+    const rows=page.locator(dentist?'.professional-visit-card':'.mobile-visit');
+    await rows.first().waitFor();
+    const names=rows.locator(dentist?'h2':'.visit-name');
+    console.log(width,role,'first on long list',await names.first().innerText());
+    if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'-long-'+role+'-'+width+'.png'});
+    if(process.env.BASELINE){await page.close();continue;}
+    assert.equal(await names.first().innerText(),'Fixture 000');
+    const daily=page.getByRole('group',{name:'Today in India'});
+    const confirmed=daily.getByRole('button',{name:'Confirmed 80'});
+    const pending=daily.getByRole('button',{name:'Pending 40'});
+    await confirmed.press('Enter');
+    const expectRows=async count=>page.waitForFunction(args=>document.querySelectorAll(args.selector).length===args.count,
+        {selector:dentist?'.professional-visit-card':'.mobile-visit',count});
+    await expectRows(80);
+    const search=page.locator(dentist?'.professional-visit-toolbar input':'.dashboard-queue input[type=search]');
+    await search.fill('Fixture 0');
+    await expectRows(67);
+    const opener=rows.nth(35).locator(dentist?'summary':'.mobile-visit-summary');
+    await opener.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+    const pos=await page.evaluate(()=>scrollY);
+    await opener.press('Enter');
+    if(dentist)await rows.nth(35).locator('details[open]').waitFor();
+    else await page.getByRole('dialog',{name:'Appointment details'}).waitFor();
+    await back();
+    await page.waitForFunction(()=>!document.querySelector('dialog[open], .professional-visit-card details[open]'));
+    await page.waitForFunction(()=>document.activeElement.matches('.mobile-visit-summary,.professional-visit-card summary'));
+    assert.ok(await opener.evaluate(el=>el===document.activeElement));
+    assert.ok(Math.abs(await page.evaluate(()=>scrollY)-pos)<5);
+    assert.equal(await search.inputValue(),'Fixture 0');
+    assert.equal(await confirmed.getAttribute('aria-pressed'),'true');
+    await search.fill('');
+    await pending.click();
+    await expectRows(40);
+    assert.equal(await names.first().innerText(),'Fixture 001');
+    await page.locator('.queue-reset').click();
+    await expectRows(dentist?200:120);
+    await (dentist?button('Pending'):page.locator('.dashboard-views button').nth(1)).click();
+    await expectRows(67);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     if(width===360){
       mode='waiting';
       await page.reload();

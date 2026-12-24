@@ -1,3 +1,5 @@
+import { DailyQueueComponent, DailyStatus } from '../../shared/components/daily-queue.component';
+import { formatDateInTimeZone } from '../../core/utils/date-input';
 import { ChangeDetectionStrategy, Component, DOCUMENT, ElementRef, Injector, afterNextRender, OnInit, computed, inject, signal, viewChild, viewChildren } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
@@ -19,7 +21,7 @@ interface Day { enabled: boolean; start: string; end: string; breaks: { start: s
 interface Practice { id: string; name: string; city: string; status: string; schedule: string | Record<string, unknown> }
 
 @Component({
-  selector: 'app-professional-workspace', standalone: true, imports: [DatePipe, FormsModule, RouterLink, VideoConsultationComponent, VideoAlertComponent, ProfessionalProfileComponent],
+  selector: 'app-professional-workspace', standalone: true, imports: [DailyQueueComponent, DatePipe, FormsModule, RouterLink, VideoConsultationComponent, VideoAlertComponent, ProfessionalProfileComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="professional-workspace min-h-screen bg-ui-muted pb-10">
@@ -76,6 +78,11 @@ interface Practice { id: string; name: string; city: string; status: string; sch
             </button>
             </div>
           </div>
+          @if (android && view() === 'upcoming' && !visitError() && !loading() && (visits().length >= 8 || dailyStatus())) {
+            @if (visits().length >= 200) { <p class="ui-caption">Counts and search cover the first 200 visits. Open Pending for requests across dates.</p> }
+            <app-daily-queue [counts]="dailyCounts()" [status]="dailyStatus()" [disabled]="busy() || !!declining()"
+              resetLabel="Show all upcoming visits" (changeStatus)="dailyStatus.set($event)" />
+          }
           @if (visitError()) { <p role="alert" class="ui-alert ui-alert-danger">{{ visitError() }}</p> }
           @if (loading()) { <p role="status" class="py-8 text-ui-ink-muted">Loading appointments…</p> }
           @else {
@@ -92,7 +99,7 @@ interface Practice { id: string; name: string; city: string; status: string; sch
                     <span class="ui-badge capitalize" [class.ui-badge-warning]="visit.status === 'pending'" [class.ui-badge-success]="visit.status === 'confirmed' || visit.status === 'checked_in'">{{ visit.status.replace('_', ' ') }}</span>
                   </div>
                   <p class="ui-caption">{{ video ? 'Video consultation' : 'In-clinic' }} · {{ visit.location_name }}</p>
-                <details>
+                <details [attr.name]="android ? 'dentist-visit' : null">
                   <summary class="ui-disclosure-summary">Visit details</summary>
                   <p class="ui-body">{{ visit.service }}</p>
                   <p class="ui-caption">Booking reference <span class="font-mono text-ui-ink">{{ visit.booking_ref }}</span></p>
@@ -124,7 +131,7 @@ interface Practice { id: string; name: string; city: string; status: string; sch
             } @empty {
               @if (!visitError()) {
                 <div class="ui-empty-state" role="status">
-                  <h2 class="ui-title">{{ search().trim() ? 'No matching patients' : view() === 'pending' ? 'No pending requests' : view() === 'history' ? 'No past visits' : 'No upcoming appointments' }}</h2>
+                  <h2 class="ui-title">{{ search().trim() ? 'No matching patients' : dailyStatus() ? 'No ' + dailyStatus() + ' visits today' : view() === 'pending' ? 'No pending requests' : view() === 'history' ? 'No past visits' : 'No upcoming appointments' }}</h2>
                   @if (search().trim()) { <button type="button" (click)="search.set('')" class="ui-btn ui-btn-secondary mt-3">Clear search</button> }
                 </div>
               }
@@ -244,15 +251,26 @@ export class ProfessionalWorkspaceComponent implements OnInit {
     afterNextRender(() => card.querySelector<HTMLElement>(target)?.focus(), { injector: this.visitInjector });
   }
   readonly appointmentViews = [{ id: 'upcoming', label: 'Upcoming' }, { id: 'pending', label: 'Pending' }, { id: 'history', label: 'Past visits' }];
+  readonly dailyStatus = signal<DailyStatus>('');
+  readonly today = signal(formatDateInTimeZone());
+  readonly dailyCounts = computed(() => {
+    const visits = this.visits().filter(visit => visit.date === this.today());
+    return {
+      pending: visits.filter(visit => visit.status === 'pending').length,
+      confirmed: visits.filter(visit => visit.status === 'confirmed').length,
+    };
+  });
   readonly visibleVisits = computed(() => {
     const query = this.search().trim().toLowerCase();
-    return this.visits().filter(visit => !query || [visit.patient_name, visit.phone_e164, visit.booking_ref].some(value => value.toLowerCase().includes(query)))
+    const status = this.dailyStatus();
+    return this.visits().filter(visit => !status || (visit.date === this.today() && visit.status === status))
+      .filter(visit => !query || [visit.patient_name, visit.phone_e164, visit.booking_ref].some(value => value.toLowerCase().includes(query)))
       .slice().sort((first, second) => {
-        if (this.view() !== 'upcoming') return 0;
+        if (this.view() !== 'upcoming' && !(this.android && this.view() === 'pending')) return 0;
         const priority = Number(second.status === 'pending') - Number(first.status === 'pending');
         if (!this.android) return priority;
         // ISO dates keep later requests behind the current day's active visits.
-        return first.date.localeCompare(second.date) || priority || first.time.localeCompare(second.time);
+        return first.date.localeCompare(second.date) || first.time.slice(0, 5).localeCompare(second.time.slice(0, 5)) || priority;
       });
   });
   readonly visits = signal<Visit[]>([]);
@@ -389,6 +407,7 @@ export class ProfessionalWorkspaceComponent implements OnInit {
     return data as T;
   }
   async loadVisits(): Promise<void> {
+    this.today.set(formatDateInTimeZone());
     this.loading.set(true); this.visitError.set(null);
     try { this.visits.set(await this.request<Visit[]>(`/api/providers/me/appointments?view=${this.view()}`)); }
     catch (e) { this.visits.set([]); this.visitError.set((e as Error).message); }
@@ -420,6 +439,7 @@ export class ProfessionalWorkspaceComponent implements OnInit {
   }
   changeView(view: string): void {
     if (view === this.view() || this.busy() || this.loading()) return;
+    this.dailyStatus.set('');
     this.view.set(view);
     this.search.set('');
     this.error.set(null);

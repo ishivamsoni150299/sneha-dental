@@ -1,5 +1,6 @@
+import { DailyQueueComponent, DailyStatus } from '../../../shared/components/daily-queue.component';
 import {
-  Component, signal, computed, ChangeDetectionStrategy,
+  Component, signal, computed, ChangeDetectionStrategy, DOCUMENT,
   inject, OnInit, OnDestroy, afterNextRender, ElementRef, Injector, viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -47,7 +48,7 @@ export const DECLINE_REASONS = [
 @Component({
   selector: 'app-admin-dashboard',
   standalone: true,
-  imports: [RouterLink, FormsModule, DecimalPipe, VideoConsultationComponent, VideoAlertComponent, ModalDirective],
+  imports: [DailyQueueComponent, RouterLink, FormsModule, DecimalPipe, VideoConsultationComponent, VideoAlertComponent, ModalDirective],
   templateUrl: './admin-dashboard.component.html',
   styleUrl: './admin-dashboard.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -168,6 +169,8 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   appointments    = signal<Appointment[]>([]);
   loading         = signal(true);
   readonly syncFailed = signal(false);
+  readonly android = !!inject(DOCUMENT).documentElement.dataset['mdpAndroid'];
+  readonly dailyStatus = signal<DailyStatus>('');
   activeTab       = signal<FilterTab>('today');
   readonly viewLabel = computed(() => ({ today: "Today's visits", pending: 'Needs confirmation', all: 'All visits', confirmed: 'Confirmed visits', checked_in: 'Arrived patients', completed: 'Completed visits' }[this.activeTab()]));
 
@@ -238,7 +241,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   private tabFiltered = computed(() => {
     const all = this.appointments();
     const tab = this.activeTab();
-    if (tab === 'today')      return all.filter(a => a.date === this.today);
+    if (tab === 'today') return all.filter(a => a.date === this.today && (!this.dailyStatus() || a.status === this.dailyStatus()));
     if (tab === 'pending')    return all.filter(a => a.status === 'pending');
     if (tab === 'confirmed')  return all.filter(a => a.status === 'confirmed');
     if (tab === 'checked_in') return all.filter(a => a.status === 'checked_in');
@@ -264,6 +267,10 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     if (dt) list = list.filter(a => a.date <= dt);
     const newestFirst = this.activeTab() === 'all' || this.activeTab() === 'completed';
     return [...list].sort((a, b) => {
+      if (this.android && !newestFirst) {
+        return a.date.localeCompare(b.date) || this.timeToMinutes(a.time) - this.timeToMinutes(b.time)
+          || Number(b.status === 'pending') - Number(a.status === 'pending');
+      }
       const order = `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`);
       return newestFirst ? -order : order;
     });
@@ -337,7 +344,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   });
 
   hasActiveFilters = computed(() =>
-    this.searchQuery().trim().length > 0 || this.dateFrom() !== '' || this.dateTo() !== '',
+    !!this.dailyStatus() || this.searchQuery().trim().length > 0 || this.dateFrom() !== '' || this.dateTo() !== '',
   );
 
   // ── Onboarding checklist ─────────────────────────────────────────────────
@@ -674,12 +681,14 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
 
   // ── Search & filter helpers ──────────────────────────────────────────────
   clearFilters() {
+    this.dailyStatus.set('');
     this.searchQuery.set('');
     this.dateFrom.set('');
     this.dateTo.set('');
   }
 
   setDateQuick(preset: 'today' | 'week' | 'month') {
+    this.dailyStatus.set('');
     if (this.activeTab() === 'today') this.activeTab.set('all');
     const d   = new Date();
     const pad = (n: number) => String(n).padStart(2, '0');
@@ -704,7 +713,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
 
   // ── Utilities ────────────────────────────────────────────────────────────
   private timeToMinutes(time: string): number {
-    const value = (time || '').trim();
+    const value = (time || '').trim().replace(/^(\d{2}:\d{2}):\d{2}$/, '$1');
     if (/^\d{2}:\d{2}$/.test(value)) {
       const [hours, minutes] = value.split(':').map(Number);
       return (hours * 60) + minutes;

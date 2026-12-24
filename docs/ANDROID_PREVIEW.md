@@ -1,12 +1,12 @@
 # MyDentalPlatform Android phone preview
 
-This is a private sideload build of the shared Angular 20 app, package `com.mydentalplatform.preview`, version 1.6-preview (7). It uses Capacitor 7 and the existing Spring endpoints. The Android project lives on `android/test-apk` and requires no web or API deployment. The website build still uses its own index.
+This is a private sideload build of the shared Angular 20 app, package `com.mydentalplatform.preview`, version 1.7-preview (8). It uses Capacitor 7 and the existing Spring endpoints. The Android project lives on `android/test-apk` and requires no web or API deployment. The website build still uses its own index.
 
 ## Install on a test phone
 
 1. Update Android System WebView and Chrome. The manifest allows API 23 or later. Use a recent Android version with a current WebView for Angular, secure cookies and WebRTC.
-2. Download the APK directly from your private saved files. Compare its SHA-256 with the supplied checksum, for example with `sha256sum MyDentalPlatform-1.6-preview.apk` on a computer.
-3. Open the file in Files. If prompted, temporarily allow that app to install unknown apps. Tap Update over any earlier preview, or Install on a new phone. If Android refuses the update, stop and keep the existing install. Turn that permission back off after installation or cancellation. Keep Play Protect enabled. On a development device, `adb install -r MyDentalPlatform-1.6-preview.apk` is an alternative.
+2. Download the APK directly from your private saved files. Compare its SHA-256 with the supplied checksum, for example with `sha256sum MyDentalPlatform-1.7-preview.apk` on a computer.
+3. Open the file in Files. If prompted, temporarily allow that app to install unknown apps. Tap Update over any earlier preview, or Install on a new phone. If Android refuses the update, stop and keep the existing install. Turn that permission back off after installation or cancellation. Keep Play Protect enabled. On a development device, `adb install -r MyDentalPlatform-1.7-preview.apk` is an alternative.
 4. Open MyDentalPlatform. Check the directory, profile, keyboard, Back and offline indicator. Location is optional. Decline camera and microphone unless testing a permitted call. Stop before submitting forms, requesting codes, starting calls or entering booking flows that can create holds.
 
 **The installed app uses live services.** Synthetic fixtures exist only in automated tests. Use no real patient information. Do not use this preview for clinical care. The non-debuggable build uses a local Android debug signing key for testing. It has no store listing or automatic updates. A later build signed with another key requires uninstalling the preview first, which clears local app data.
@@ -92,3 +92,14 @@ CHROME_BIN=/usr/bin/chromium node scripts/android-workspaces.mjs "$out/assets/pu
 - Fixture runs from extracted assets at 320, 360 and 412 × 740 covered both roles, pending lists, keyboard, simulated Back, load errors, empty state and recovery. At 360 px both showed a synthetic waiting alert and blocked a patient session from reading the staff list. All requests were intercepted. No status changes, calls, messages, payments or real records.
 - No attached device or KVM. Test WebView, keyboard, large text, physical Back and native notification support on isolated devices before wider use. Next assess long queues beyond the dentist list cap, restoring context after opening details, and making clinic filters easier to inspect on small screens.
 - Final build passed 430 Angular tests, lint, all five extracted app suites, asset smoke, ZIP integrity, alignment and APK v1/v2 signature verification. Native origin test task was up to date. Version code 7 retains the original certificate.
+
+## 1.7 staff appointment queues
+
+Includes the 1.6 dashboard changes. Compared the two APKs with the same synthetic data at 320, 360 and 412 CSS pixels in Chromium. On long lists (eight or more visits), tap Pending or Confirmed under Today to narrow the list, then tap again or reset to return. The separate Pending tab still covers all loaded dates. Search narrows the selected list. Counts describe loaded appointments only. This release does not extend the dentist API's 200-record window.
+
+- In the 200-visit fixture, 120 visits were today, with 40 pending and 80 confirmed. All-date Pending still showed 67. Both roles can now isolate either daily group in one tap. Previously the clinic used Filters, status and date, and the dentist had no combined daily status shortcut.
+- In the dentist list the 08:00 confirmed visit moved from position 41 to first, ahead of the 08:05 request. Pending wins a same-minute tie. On the four-visit fixture the later Confirm button moved from y=379 to 590 at 360px because the earlier visit comes first. Short queues have no extra filter row.
+- Keyboard-opened details at row 36 in searched confirmed results. Simulated Android Back returned focus to that row within 5px of the original scroll position with search and status intact. Synthetic checks cover empty, failed refresh, retry, waiting alerts, wrong-role redirects and no appointment writes.
+- No connected handset or accelerated emulator. Verify native Back, keyboard and large text on a phone. Next review clinic Enquiries on a small screen, including unread status and returning from a thread. Separately assess server pagination for practices above the current limit.
+
+Build checks passed for 1.7. Angular 430/430, ESLint, Gradle preview assembly and unit task, asset smoke, and extracted APK workspace, patient visits, video, discovery and booking simulations. APK signatures v1 and v2, alignment and ZIP integrity verified.

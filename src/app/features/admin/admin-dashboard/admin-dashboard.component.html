@@ -468,7 +468,7 @@
               <h2 #queueHeading tabindex="-1" class="queue-heading">{{ viewLabel() }}</h2>
               @if (activeTab() === 'pending' && !dateFrom() && !dateTo()) { <p class="ui-caption">All dates</p> }
               @if (activeTab() === 'today' && !hasActiveFilters() && !loading() && !syncFailed()) {
-                <p class="ui-caption">{{ todayQueue().pending }} pending · {{ todayQueue().confirmed }} confirmed</p>
+                @if (!android || counts().today < 8) { <p class="ui-caption">{{ todayQueue().pending }} pending · {{ todayQueue().confirmed }} confirmed</p> }
               }
             </div>
 
@@ -487,6 +487,10 @@
 
           </div>
 
+          @if (android && activeTab() === 'today' && !loading() && !syncFailed() && (counts().today >= 8 || dailyStatus())) {
+            <app-daily-queue [counts]="todayQueue()" [status]="dailyStatus()" resetLabel="Show all statuses today"
+              [disabled]="!!updatingId()" (changeStatus)="dailyStatus.set($event)" />
+          }
           @if (activeTab() === 'today' && !hasActiveFilters() && !loading() && !syncFailed()) {
             @if (todayQueue().first; as request) {
               <div class="review-request">
@@ -502,7 +506,7 @@
             <div id="appointment-filters" class="px-5 pb-4 space-y-3 border-t border-gray-50 pt-3">
               <button type="button" (click)="exportCsv()" [disabled]="!filteredAppointments().length" class="ui-btn ui-btn-secondary ui-btn-sm">Export CSV</button>
               <label class="block text-sm font-semibold text-ui-ink">Appointment status
-                <select class="ui-field mt-2" [ngModel]="activeTab()" (ngModelChange)="activeTab.set($event)">
+                <select class="ui-field mt-2" [ngModel]="activeTab()" (ngModelChange)="dailyStatus.set(''); activeTab.set($event); $event === 'today' && clearFilters()">
                   <option value="today">Today · all statuses</option><option value="pending">Needs confirmation</option><option value="all">All visits</option>
                   <option value="confirmed">Confirmed</option><option value="checked_in">Arrived</option><option value="completed">Completed</option>
                 </select>
@@ -511,12 +515,12 @@
               <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                 <div class="flex items-center gap-2 flex-1 min-w-0">
                   <span class="text-xs text-gray-500 font-medium flex-shrink-0 w-8">From</span>
-                  <input type="date" aria-label="From date" [ngModel]="dateFrom()" (ngModelChange)="dateFrom.set($event); activeTab() === 'today' && activeTab.set('all')"
+                  <input type="date" aria-label="From date" [ngModel]="dateFrom()" (ngModelChange)="dailyStatus.set(''); dateFrom.set($event); activeTab() === 'today' && activeTab.set('all')"
                          class="flex-1 min-w-0 text-xs border border-ui-line rounded-lg px-2.5 py-2.5 sm:py-2 outline-none focus:ring-2 focus:ring-blue-300 bg-white">
                 </div>
                 <div class="flex items-center gap-2 flex-1 min-w-0">
                   <span class="text-xs text-gray-500 font-medium flex-shrink-0 w-8">To</span>
-                  <input type="date" aria-label="To date" [ngModel]="dateTo()" (ngModelChange)="dateTo.set($event); activeTab() === 'today' && activeTab.set('all')"
+                  <input type="date" aria-label="To date" [ngModel]="dateTo()" (ngModelChange)="dailyStatus.set(''); dateTo.set($event); activeTab() === 'today' && activeTab.set('all')"
                          class="flex-1 min-w-0 text-xs border border-ui-line rounded-lg px-2.5 py-2.5 sm:py-2 outline-none focus:ring-2 focus:ring-blue-300 bg-white">
                 </div>
 
@@ -587,7 +591,7 @@
               }
             </div>
             @if (hasActiveFilters()) {
-              <p class="text-ui-ink-muted font-semibold text-sm">No results match your search</p>
+              <p class="text-ui-ink-muted font-semibold text-sm">{{ dailyStatus() && !searchQuery().trim() ? "No " + dailyStatus() + " visits today" : "No results match your search" }}</p>
               <button type="button" (click)="clearFilters()" class="ui-btn ui-btn-secondary mt-2">Clear filters</button>
             } @else {
               <p role="status" class="ui-body font-semibold">{{ activeTab() === 'pending' ? 'No requests need confirmation' : activeTab() === 'today' ? 'No appointments today' : 'No appointments yet' }}</p>
