@@ -161,7 +161,7 @@
               }
               <app-password-login #loginForm portal="patient" [signup]="signup()" [inlineRecovery]="true"
                 (signInRequested)="setSignup(false, true)" (authenticated)="resumeVideoBooking()" />
-              @if (!loginForm.accountCreated() && !reauthenticating()) {
+              @if (!loginForm.accountCreated() && !loginForm.resetting() && !reauthenticating()) {
                 <div class="mt-3 text-center">
                   <button type="button" class="ui-link min-h-11 px-2" [disabled]="loginForm.busy()" (click)="setSignup(!signup())">
                     {{ signup() ? 'Already have an account? Sign in' : 'Create a patient account' }}

@@ -26,7 +26,11 @@ For a returning patient after slot selection with OTP required, count one tap pe
 
 **Improved · practice hours drafts from 006d448.** Two Add break actions produced identical 13:00–14:00 rows without a warning. The second row now identifies the conflicting break and interval immediately. Save focuses the first invalid time before any schedule request. Adjacent breaks are allowed and the server still enforces existing bookings. Switching practices retains unsaved shifts, breaks, edited weekdays and chosen dates in this workspace only. Save or discard affects the selected practice. Reloading or leaving the workspace ends the drafts.
 
-**Next major simplification · password recovery.** Trace Forgot password from a selected time through return and availability recheck. Avoid re-entry without storing credentials or clinical data. Check the directory with long practice names and active filters on small devices. Retest interrupted clinic sign-in and outstanding plan handoff with intercepted payments only.
+**Video password recovery · improved from b1087c4.** At 390 and 1440 px, Forgot your password left checkout for /account/recovery with a blank email. Reset success sent the patient to /account with no selected appointment. Checkout now shows the existing reset fields in place with the editable email already typed, the fee and time visible, and a way back without resetting. Success returns directly to a blank password field. This only lasts within the mounted checkout. No URL parameters or storage added.
+
+After entering email, count field focuses and button activations through return to sign-in, excluding typing, scrolling and retries. Forgot, email, code, two password fields, Reset and the sign-in link were 7 actions. Now 5, with no repeated email or intermediate link. Four reset values are still required. The patient must sign in again. The mobile reset form needs scrolling because the appointment context stays visible.
+
+**Next major simplification · clinic mobile navigation.** Count actions from dashboard to today's patient requests and back. Check menu focus, keyboard dismissal, active destination, narrow screens and clinic role boundaries. Also revisit long practice names with filters and interrupted clinic sign-in and plan handoff using intercepted payments only.
 
 **Improved · clinic setup recovery.** On 45f2245, invalid hours left focus on the submit button and a lost response immediately offered clinic creation again. The form now links the error to the affected time and focuses it. After an uncertain save, Check workspace status refreshes the account without creating a clinic or initiating checkout. A confirmed owner goes to the dashboard. Only the same incomplete account can retry with the current entries. Free setup needs no card. Paid setup explains that payment and listing approval are separate.
 
@@ -103,6 +107,10 @@ Source reviewed against app.routes.ts and business.routes.ts. Braces enumerate s
 | Platform | /business (guarded default), /business/{clinics,clinics/new,clinics/:id/edit,dentists/verification,revenue,analytics,patient-requests,reviews,leads,leads/discover,leads/new,leads/:id/edit}, /workspace, /mili |
 
 ## Dialog and state ledger
+
+* Expired checkout session followed by password reset tested with isolated fixtures. Same account restored name and phone only, another account received empty fields, and both required fresh consent and a fresh hold. Wrong role and withdrawn slot blocked a second hold. Angular 426/426, six disposable database browser groups, build, smoke and lint passed.
+
+* Video password reset tested with intercepted responses at 320, 390 and 1440 px plus Chromium 200% zoom. Keyboard cancel, retry after HTTP 429 and fresh sign-in verified. Available time obtained one hold with consent unchecked. Wrong role and unavailable time obtained none. Choosing another time returned focus to the picker. No real recovery codes, messages or bookings.
 
 * Video sign-in and details tested with synthetic patients at 320, 390 and 1440 px and 200% zoom. Checked keyboard verification without submission, unchecked consent, confirmed and unconfirmed contacts, expired session with same and changed accounts, wrong role and unavailable slot. Local Angular 425/425 and all six isolated browser groups passed. Real SMS delivery, mobile soft keyboard and physical assistive technology remain untested.
 

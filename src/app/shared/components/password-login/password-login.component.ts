@@ -2,15 +2,19 @@ import { ChangeDetectionStrategy, Component, ElementRef, Injector, OnChanges, af
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AuthFacade, AuthRole } from '../../../core/services/auth-facade.service';
 import { RouterLink } from '@angular/router';
+import { AccountRecoveryComponent } from '../../../features/professional/account-recovery.component';
 
 @Component({
   selector: 'app-password-login',
   standalone: true,
   host: { class: 'block' },
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, AccountRecoveryComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @if (accountCreated()) {
+    @if (resetting()) {
+      <h3 #resetTitle tabindex="-1" class="ui-heading scroll-mt-20 mb-2">Reset your password</h3>
+      <app-account-recovery [bookingEmail]="form.controls.email.value" (returnToLogin)="finishReset($event)" />
+    } @else if (accountCreated()) {
       <section class="space-y-4">
         <p class="ui-eyebrow">Account created</p>
         <h2 #recoveryTitle tabindex="-1" class="ui-heading ui-heading-interface scroll-mt-20">
@@ -48,6 +52,9 @@ import { RouterLink } from '@angular/router';
       </section>
     } @else {
     <form [formGroup]="form" (ngSubmit)="submit()">
+      @if (passwordUpdated()) {
+        <p role="status" class="ui-body mb-3">Password updated. Sign in with your new password, then save a new recovery code.</p>
+      }
       <fieldset [disabled]="busy()" class="min-w-0 space-y-5">
       @if (signup() && portal() === 'dentist') {
         <label class="ui-label">Full name
@@ -55,12 +62,12 @@ import { RouterLink } from '@angular/router';
         </label>
       }
       <label class="ui-label">Email address
-        <input formControlName="email" type="email" autocomplete="username" maxlength="254" required class="ui-field mt-2 text-base">
+        <input #loginEmail formControlName="email" type="email" autocomplete="username" maxlength="254" required class="ui-field mt-2 text-base">
       </label>
       <div>
         <label for="auth-password" class="ui-label">Password</label>
         <div class="relative">
-          <input id="auth-password" formControlName="password" [type]="showPassword() ? 'text' : 'password'" [autocomplete]="signup() ? 'new-password' : 'current-password'" maxlength="72" required class="ui-field ui-field-with-action mt-2 text-base">
+          <input #loginPassword id="auth-password" formControlName="password" [type]="showPassword() ? 'text' : 'password'" [autocomplete]="signup() ? 'new-password' : 'current-password'" maxlength="72" required class="ui-field ui-field-with-action mt-2 text-base">
           <button type="button" (click)="showPassword.set(!showPassword())" [attr.aria-pressed]="showPassword()" [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'" class="ui-btn ui-btn-ghost absolute bottom-0 right-0">{{ showPassword() ? 'Hide' : 'Show' }}</button>
         </div>
       </div>
@@ -72,7 +79,15 @@ import { RouterLink } from '@angular/router';
       }
       @if (error()) { <p #formError role="alert" tabindex="-1" class="ui-alert ui-alert-danger text-sm">{{ error() }}</p> }
       <button type="submit" [disabled]="busy()" [attr.aria-busy]="busy()" class="ui-btn ui-btn-primary ui-btn-block">@if (busy()) { <i class="ph ph-spinner animate-spin motion-reduce:animate-none" aria-hidden="true"></i> }{{ busy() ? 'Please wait…' : signup() ? 'Create account' : 'Sign in' }}@if (!busy()) { <i class="ph ph-arrow-right" aria-hidden="true"></i> }</button>
-      @if (!signup()) { <div class="text-center"><a routerLink="/account/recovery" class="ui-btn ui-btn-ghost">Forgot your password?</a></div> }
+      @if (!signup()) {
+        <div class="text-center">
+          @if (inlineRecovery() && portal() === 'patient') {
+            <button type="button" (click)="startReset()" class="ui-btn ui-btn-ghost">Forgot your password?</button>
+          } @else {
+            <a routerLink="/account/recovery" class="ui-btn ui-btn-ghost">Forgot your password?</a>
+          }
+        </div>
+      }
       </fieldset>
     </form>
     }
@@ -82,6 +97,31 @@ export class PasswordLoginComponent implements OnChanges {
   readonly portal = input<'clinic' | 'dentist' | 'platform' | 'patient'>('clinic');
   readonly signup = input(false);
   readonly inlineRecovery = input(false);
+  readonly resetting = signal(false);
+  readonly passwordUpdated = signal(false);
+  private readonly resetTitle = viewChild<ElementRef<HTMLElement>>('resetTitle');
+  private readonly loginEmail = viewChild<ElementRef<HTMLInputElement>>('loginEmail');
+  private readonly loginPassword = viewChild<ElementRef<HTMLInputElement>>('loginPassword');
+
+  startReset(): void {
+    if (this.busy()) return;
+    this.form.reset({email: this.form.controls.email.value});
+    this.error.set('');
+    this.showPassword.set(false);
+    this.passwordUpdated.set(false);
+    this.resetting.set(true);
+    afterNextRender(() => this.resetTitle()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  finishReset(result: {email: string; updated: boolean}): void {
+    this.form.reset({email: result.email});
+    this.passwordUpdated.set(result.updated);
+    this.resetting.set(false);
+    afterNextRender(() => {
+      const field = this.form.controls.email.valid ? this.loginPassword() : this.loginEmail();
+      field?.nativeElement.focus();
+    }, { injector: this.injector });
+  }
   readonly signInRequested = output<void>();
   readonly authenticated = output<AuthRole>();
   readonly busy = signal(false);
@@ -92,6 +132,7 @@ export class PasswordLoginComponent implements OnChanges {
   readonly showPassword = signal(false);
   readonly copyMessage = signal('');
   ngOnChanges(): void {
+    this.passwordUpdated.set(false);
     this.error.set('');
     this.showPassword.set(false);
   }

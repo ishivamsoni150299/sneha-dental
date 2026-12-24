@@ -1,8 +1,40 @@
 import { TestBed } from '@angular/core/testing';
 import { AuthFacade } from '../../../core/services/auth-facade.service';
 import { PasswordLoginComponent } from './password-login.component';
+import { provideRouter } from '@angular/router';
+import { By } from '@angular/platform-browser';
+import { AccountRecoveryComponent } from '../../../features/professional/account-recovery.component';
 
 describe('PasswordLoginComponent', () => {
+  it('keeps only the editable booking email through a failed reset and retry, requiring fresh sign-in', async () => {
+    const auth = jasmine.createSpyObj<AuthFacade>('auth', ['confirmPasswordReset', 'signInWithEmail']);
+    TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: AuthFacade, useValue: auth }] });
+    const fixture = TestBed.createComponent(PasswordLoginComponent);
+    fixture.componentRef.setInput('portal', 'patient');
+    fixture.componentRef.setInput('inlineRecovery', true);
+    fixture.detectChanges();
+    const login = fixture.componentInstance;
+    login.form.patchValue({ email: 'patient@example.test', password: 'previous' });
+    fixture.nativeElement.querySelector('button[type=button].ui-btn-ghost:not([aria-pressed])').click();
+    fixture.detectChanges();
+    expect(login.form.controls.password.value).toBe('');
+    const reset: AccountRecoveryComponent = fixture.debugElement.query(By.directive(AccountRecoveryComponent)).componentInstance;
+    expect(reset.form.controls.email.value).toBe('patient@example.test');
+    reset.form.patchValue({ email: 'other@example.test', code: 'saved', password: 'replacement', confirm: 'replacement' });
+    auth.confirmPasswordReset.and.rejectWith(new Error('Try again later'));
+    await reset.reset();
+    expect(login.resetting()).toBeTrue();
+    expect(reset.error()).toBe('Try again later');
+    auth.confirmPasswordReset.and.resolveTo();
+    await Promise.all([reset.reset(), reset.reset()]);
+    expect(auth.confirmPasswordReset).toHaveBeenCalledTimes(2);
+    expect(reset.form.controls.code.value).toBe('');
+    expect(login.resetting()).toBeFalse();
+    expect(login.passwordUpdated()).toBeTrue();
+    expect(login.form.controls.email.value).toBe('other@example.test');
+    expect(login.form.controls.password.value).toBe('');
+    expect(auth.signInWithEmail).not.toHaveBeenCalled();
+  });
   const setup = (signup = false, portal = 'clinic') => {
     const auth = jasmine.createSpyObj('AuthFacade', ['signInWithEmail', 'signInProfessional', 'createAccountWithEmail', 'createProfessionalAccount', 'generateRecoveryCode', 'role', 'logout'], { authReady: Promise.resolve() });
     auth.generateRecoveryCode.and.resolveTo('private-recovery-code');

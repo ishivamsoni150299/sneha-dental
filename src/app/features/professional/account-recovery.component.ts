@@ -1,12 +1,20 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, inject, input, output, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthFacade } from '../../core/services/auth-facade.service';
 
 @Component({
-  selector: 'app-account-recovery', standalone: true, imports: [ReactiveFormsModule, RouterLink],
+  selector: 'app-account-recovery', standalone: true, imports: [ReactiveFormsModule, RouterLink, NgTemplateOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    @if (bookingEmail() !== null) {
+      <div class="space-y-4">
+        <p class="ui-body">Use your saved recovery code. We’ll check the time again after you sign in.</p>
+        <ng-container *ngTemplateOutlet="resetFields" />
+        <button type="button" class="ui-btn ui-btn-ghost ui-btn-block" [disabled]="busy()" (click)="returnToLogin.emit({email: form.controls.email.value, updated: false})">Back to sign in</button>
+      </div>
+    } @else {
     <div class="account-page ui-container ui-auth-layout">
       <section class="ui-card ui-auth-card">
         <a routerLink="/account" class="ui-btn ui-btn-ghost justify-self-start">Back to sign in</a>
@@ -32,6 +40,13 @@ import { AuthFacade } from '../../core/services/auth-facade.service';
         } @else if (message()) {
           <div role="status" class="space-y-4"><h2 class="ui-heading">Password updated</h2><p class="ui-body">{{ message() }}</p><a routerLink="/account" class="ui-btn ui-btn-primary ui-btn-block">Sign in with your new password</a></div>
         } @else {
+          <ng-container *ngTemplateOutlet="resetFields" />
+        }
+        @if (error() && (auth.currentUser() || !auth.ready())) { <p role="alert" class="ui-alert ui-alert-danger text-sm">{{ error() }}</p> }
+      </section>
+    </div>
+    }
+    <ng-template #resetFields>
           <form [formGroup]="form" (ngSubmit)="reset()" class="space-y-4">
             <label class="ui-label">Email address<input type="email" autocomplete="username" formControlName="email" [readOnly]="busy()" [attr.aria-invalid]="form.controls.email.touched && form.controls.email.invalid" [attr.aria-describedby]="form.controls.email.touched && form.controls.email.invalid ? 'recovery-email-error' : null" class="ui-field mt-2 text-base"></label>
             @if (form.controls.email.touched && form.controls.email.invalid) { <p id="recovery-email-error" class="ui-error">Enter a valid email address.</p> }
@@ -47,13 +62,14 @@ import { AuthFacade } from '../../core/services/auth-facade.service';
             <p class="ui-body mt-2">Account support can guide you through identity verification. Do not send your password or recovery code.</p>
             <a class="ui-btn ui-btn-secondary mt-3" href="mailto:support@mydentalplatform.com">Contact account support</a>
           </details>
-        }
         @if (error()) { <p role="alert" class="ui-alert ui-alert-danger text-sm">{{ error() }}</p> }
-      </section>
-    </div>
+    </ng-template>
   `,
 })
-export class AccountRecoveryComponent {
+export class AccountRecoveryComponent implements OnInit {
+  readonly bookingEmail = input<string | null>(null);
+  readonly returnToLogin = output<{email: string; updated: boolean}>();
+  ngOnInit(): void { this.form.controls.email.setValue(this.bookingEmail() ?? ''); }
   readonly auth = inject(AuthFacade);
   private readonly router = inject(Router);
   readonly workspaceUnavailable = inject(ActivatedRoute).snapshot.queryParamMap.get('workspace') === 'unavailable';
@@ -87,7 +103,12 @@ export class AccountRecoveryComponent {
     const v = this.form.getRawValue();
     if (this.form.invalid || v.password !== v.confirm) { this.error.set('Enter your email, saved code and matching passwords of 8–72 characters.'); return; }
     this.busy.set(true); this.error.set('');
-    try { await this.auth.confirmPasswordReset(v.email.trim(), v.code.trim(), v.password); this.form.reset(); this.message.set('Password reset. Sign in with your new password, then save a new recovery code.'); }
+    try {
+      await this.auth.confirmPasswordReset(v.email.trim(), v.code.trim(), v.password);
+      this.form.reset();
+      if (this.bookingEmail() !== null) this.returnToLogin.emit({email: v.email.trim(), updated: true});
+      else this.message.set('Password reset. Sign in with your new password, then save a new recovery code.');
+    }
     catch (e) { this.error.set((e as Error).message); }
     finally { this.busy.set(false); }
   }
