@@ -58,7 +58,7 @@ app?.addListener('backButton', ({ canGoBack }) => {
     return;
   }
   if (dismissVisitPanel()) return;
-  const visit = document.querySelector('.patient-visit-card details[open] > summary, .professional-visit-card details[open] > summary');
+  const visit = document.querySelector('.patient-visit-card details[open] > summary, .professional-visit-card details[open] > summary, .clinic-inbox details[open] > summary');
   if (visit) {
     visit.parentElement.open = false;
     visit.focus();

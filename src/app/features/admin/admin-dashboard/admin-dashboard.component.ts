@@ -161,6 +161,17 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
       heading?.scrollIntoView({ block: 'center' });
     }, { injector: this.injector });
   }
+  readonly unreadOnly = signal(false);
+  readonly enquiryQuery = signal('');
+  readonly contactsFailed = signal(false);
+  readonly savingContact = signal('');
+  readonly contactError = signal('');
+  readonly shownContacts = computed(() => {
+    const query = this.enquiryQuery().trim().toLowerCase();
+    return this.contacts().filter(c => (!this.unreadOnly() || c.status === 'unread') &&
+      (!query || c.name.toLowerCase().includes(query) || c.phone.includes(query)));
+  });
+
   contacts        = signal<ContactMessage[]>([]);
   loadingContacts = signal(false);
   unreadContactsCount = computed(() => this.contacts().filter(c => c.status === 'unread').length);
@@ -450,30 +461,43 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   }
 
   async loadContacts(): Promise<void> {
+    if (this.android && (this.loadingContacts() || this.savingContact())) return;
+    this.contactsFailed.set(false);
     this.loadingContacts.set(true);
     try {
       const list = await this.clinicApi.getClinicContacts();
       this.contacts.set(list);
+      this.contactError.set('');
     } catch {
-      this.setError('Could not load patient enquiries.');
+      if (this.android) this.contactsFailed.set(true);
+      else this.setError('Could not load patient enquiries.');
     } finally {
       this.loadingContacts.set(false);
     }
   }
 
   async markContactStatus(contact: ContactMessage, status: 'unread' | 'read' | 'responded' | 'archived'): Promise<void> {
+    if (this.android) {
+      if (this.savingContact() || this.loadingContacts() || this.contactsFailed()) return;
+      this.savingContact.set(contact.id);
+      this.contactError.set('');
+    }
     try {
       await this.clinicApi.updateContactStatus(contact.id, status);
       this.contacts.update(list => list.map(c => c.id === contact.id ? { ...c, status } : c));
       this.setSuccess(`Enquiry marked as ${status}.`);
     } catch {
-      this.setError('Could not update enquiry status.');
+      if (this.android) this.contactError.set(contact.id);
+      else this.setError('Could not update enquiry status.');
+    } finally {
+      this.savingContact.set('');
     }
   }
 
   contactWhatsappUrl(contact: ContactMessage): string {
     const phone = contact.phone.replace(/[^0-9]/g, '');
     const cleanPhone = phone.startsWith('91') ? phone : `91${phone}`;
+    if (this.android) return `https://wa.me/${cleanPhone}`;
     const msg = encodeURIComponent(`Hi ${contact.name}, this is from ${this.clinicConfig.name || 'our clinic'}. Regarding your enquiry: "${contact.message.slice(0, 60)}..."`);
     return `https://wa.me/${cleanPhone}?text=${msg}`;
   }

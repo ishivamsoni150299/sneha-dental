@@ -1,12 +1,12 @@
 # MyDentalPlatform Android phone preview
 
-This is a private sideload build of the shared Angular 20 app, package `com.mydentalplatform.preview`, version 1.7-preview (8). It uses Capacitor 7 and the existing Spring endpoints. The Android project lives on `android/test-apk` and requires no web or API deployment. The website build still uses its own index.
+This is a private sideload build of the shared Angular 20 app, package `com.mydentalplatform.preview`, version 1.8-preview (9). It uses Capacitor 7 and the existing Spring endpoints. The Android project lives on `android/test-apk` and requires no web or API deployment. The website build still uses its own index.
 
 ## Install on a test phone
 
 1. Update Android System WebView and Chrome. The manifest allows API 23 or later. Use a recent Android version with a current WebView for Angular, secure cookies and WebRTC.
-2. Download the APK directly from your private saved files. Compare its SHA-256 with the supplied checksum, for example with `sha256sum MyDentalPlatform-1.7-preview.apk` on a computer.
-3. Open the file in Files. If prompted, temporarily allow that app to install unknown apps. Tap Update over any earlier preview, or Install on a new phone. If Android refuses the update, stop and keep the existing install. Turn that permission back off after installation or cancellation. Keep Play Protect enabled. On a development device, `adb install -r MyDentalPlatform-1.7-preview.apk` is an alternative.
+2. Download the APK directly from your private saved files. Compare its SHA-256 with the supplied checksum, for example with `sha256sum MyDentalPlatform-1.8-preview.apk` on a computer.
+3. Open the file in Files. If prompted, temporarily allow that app to install unknown apps. Tap Update over any earlier preview, or Install on a new phone. If Android refuses the update, stop and keep the existing install. Turn that permission back off after installation or cancellation. Keep Play Protect enabled. On a development device, `adb install -r MyDentalPlatform-1.8-preview.apk` is an alternative.
 4. Open MyDentalPlatform. Check the directory, profile, keyboard, Back and offline indicator. Location is optional. Decline camera and microphone unless testing a permitted call. Stop before submitting forms, requesting codes, starting calls or entering booking flows that can create holds.
 
 **The installed app uses live services.** Synthetic fixtures exist only in automated tests. Use no real patient information. Do not use this preview for clinical care. The non-debuggable build uses a local Android debug signing key for testing. It has no store listing or automatic updates. A later build signed with another key requires uninstalling the preview first, which clears local app data.
@@ -103,3 +103,17 @@ Includes the 1.6 dashboard changes. Compared the two APKs with the same syntheti
 - No connected handset or accelerated emulator. Verify native Back, keyboard and large text on a phone. Next review clinic Enquiries on a small screen, including unread status and returning from a thread. Separately assess server pagination for practices above the current limit.
 
 Build checks passed for 1.7. Angular 430/430, ESLint, Gradle preview assembly and unit task, asset smoke, and extracted APK workspace, patient visits, video, discovery and booking simulations. APK signatures v1 and v2, alignment and ZIP integrity verified.
+
+## 1.8 clinic enquiries and coverage
+
+Android clinic dashboard → Enquiries opens a compact newest-first inbox. One tap filters unread messages. Name or phone search runs locally. Expand a summary to see message and contact actions. Opening details or WhatsApp does not mark a reply. The Android WhatsApp link omits the message and name. Staff explicitly mark read or responded, archive or restore. Refresh targets the active section. A failed refresh is distinguished from an empty list and disables status changes until retry.
+
+ProviderWorkspaceController.inbox supports upcoming, pending and history, each limited to 200 in server date/time order. ContactController returns the latest 200 clinic contacts. Neither endpoint accepts a cursor or page. At the limit the app labels the scope of counts and searches, including empty searches. Older enquiries and visits outside a loaded view remain inaccessible through these endpoints. No backend changes. The dashboard unread badge counts loaded items.
+
+Synthetic coverage uses 200 enquiries across four statuses and the existing 200-visit queue. Search narrows 50 unread messages to 25. Keyboard-opened item 14 retains query, focus and scroll within 5px after simulated Back. The first mock status PATCH fails, retry succeeds and unread count drops to 49. Refresh failure keeps prior results, then retry receives an empty fixture. Patient role redirect checks include forbidden contact requests. No contact actions were sent externally.
+
+With the first unread message fourth in the fixture, the old list required scrolling. After tapping Unread the first result was visible without scrolling. At widths 320, 360 and 412 the first unread row moved from y=1414, 1224 and 1135 to y=371, 353 and 339 CSS pixels respectively. Opening a full message now takes one deliberate tap and the collapsed list keeps message text and phone numbers out of view.
+
+Next audit clinic patient-list navigation and returning from a record using synthetic data. Native WebView rendering, hardware Back, external app handoff, keyboard and accessibility services still need a phone. ADB showed no device and this environment has no KVM acceleration.
+
+1.8 validation passed Angular 430/430, ESLint, preview assembly and Gradle unit task, v1/v2 signatures, alignment, ZIP integrity, asset smoke and extracted Chromium fixtures for workspaces, visits, discovery, video and booking.

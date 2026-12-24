@@ -26,6 +26,12 @@ try {
     const page=await browser.newPage({viewport:{width,height:740},isMobile:true,serviceWorkers:'block',reducedMotion:'reduce'});
     page.setDefaultTimeout(10000);
     const errors=[];
+    let contactMode='ok', writes=0;
+    const contacts=Array.from({length:200},(_,i)=>({
+      id:String(i),name:'Sample '+String(i).padStart(3,'0'),phone:'0000000000',
+      email:'example@example.test',message:'Private fixture message '.repeat(5),
+      createdAt:'2026-01-15T08:00:00Z',status:['read','responded','archived','unread'][i%4]
+    }));
     let mode='normal', currentRole=role, reads=0;
     page.on('pageerror',e=>errors.push(e.message));
     await page.addInitScript(()=>{
@@ -38,6 +44,16 @@ try {
       const path=url.pathname;
       if(url.origin!==origin)return route.abort();
       if(path==='/api/auth/refresh')return route.fulfill({json:{user:{email:'staff@example.test',id:'fixture',role:currentRole,clinicId:currentRole==='clinic-admin'?'clinic':null},accessToken:'fixture',expiresIn:3600}});
+      if(path.startsWith('/api/clinics/current/contacts')){
+        if(currentRole!=='clinic-admin')errors.push('unauthorized contacts request');
+        if(req.method()==='GET')return route.fulfill({status:contactMode==='error'?503:200,json:contactMode==='ok'?contacts:[]});
+        if(path==='/api/clinics/current/contacts/3/status'&&req.method()==='PATCH'&&req.postDataJSON().status==='read'){
+          writes++;
+          if(writes===1)return route.fulfill({status:503,json:{}});
+          contacts[3].status='read';
+          return route.fulfill({status:204});
+        }
+      }
       if(req.method()!=='GET'){errors.push(path);return route.abort();}
       if(path.endsWith('/video/waiting'))return route.fulfill({json:mode==='waiting'?[{appointmentId:'visit0',connectionId:'fixture',time:'10:00'}]:[]});
       if(path==='/api/providers/me')return route.fulfill({json:{verificationStatus:'verified',locations:[]}});
@@ -65,6 +81,16 @@ try {
     if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'-'+role+'-'+width+'.png'});
     const back=()=>page.evaluate(()=>window.backPress({canGoBack:true}));
     const button=name=>page.getByRole('button',{name,exact:true});
+    if(process.env.ENQUIRY_BASELINE){
+      if(!dentist){
+        await page.locator('.dashboard-sections button').last().click();
+        await page.getByText('Sample 003',{exact:true}).waitFor();
+        console.log(width,'old first unread y',(await page.getByText('Sample 003',{exact:true}).boundingBox()).y);
+        await page.screenshot({path:process.env.SHOTS+'-inbox-'+width+'.png'});
+      }
+      await page.close();
+      continue;
+    }
     const alerts=page.locator('.app-alert-options summary');
     await alerts.press('Enter');
     await page.locator('.app-alert-options button').first().waitFor();
@@ -137,6 +163,7 @@ try {
     if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'-long-'+role+'-'+width+'.png'});
     if(process.env.BASELINE){await page.close();continue;}
     assert.equal(await names.first().innerText(),'Fixture 000');
+    if(dentist)await page.getByText(/earliest 200/).waitFor();
     const daily=page.getByRole('group',{name:'Today in India'});
     const confirmed=daily.getByRole('button',{name:'Confirmed 80'});
     const pending=daily.getByRole('button',{name:'Pending 40'});
@@ -169,6 +196,48 @@ try {
     await (dentist?button('Pending'):page.locator('.dashboard-views button').nth(1)).click();
     await expectRows(67);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    if(!dentist){
+      await page.locator('.dashboard-sections button').last().press('Enter');
+      const inbox=page.locator('.clinic-inbox');
+      await inbox.getByText(/latest 200/).waitFor();
+      await button('Unread 50').press('Enter');
+      const summaries=inbox.locator('summary');
+      await page.waitForFunction(()=>document.querySelectorAll(".clinic-inbox summary").length===50);
+      assert.equal(await summaries.count(),50);
+      console.log(width,'new first unread y',(await summaries.first().boundingBox()).y);
+      assert.equal(await button('Unread 50').getAttribute('aria-pressed'),'true');
+      if(process.env.SHOTS)await page.screenshot({animations:'disabled',path:process.env.SHOTS+'-inbox-'+width+'.png'});
+      const query=inbox.getByRole('searchbox');
+      await query.fill('Sample 0');
+      await page.waitForFunction(()=>document.querySelectorAll(".clinic-inbox summary").length===25);
+      assert.equal(await summaries.count(),25);
+      const row=summaries.nth(13);
+      await row.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+      const position=await page.evaluate(()=>scrollY);
+      await row.press('Enter');
+      await inbox.locator('details[open]').waitFor();
+      assert.ok(!(await inbox.locator('details[open] a[target]').getAttribute('href')).includes('?'));
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+      await back();
+      assert.equal(await inbox.locator('details[open]').count(),0);
+      assert.ok(await row.evaluate(el=>el===document.activeElement));
+      assert.ok(Math.abs(await page.evaluate(()=>scrollY)-position)<5);
+      assert.equal(await query.inputValue(),'Sample 0');
+      assert.equal(writes,0);
+      await summaries.first().press('Enter');
+      await button('Mark read').press('Enter');
+      await inbox.getByText(/confirm the change/).waitFor();
+      await button('Mark read').press('Enter');
+      await button('Unread 49').waitFor();
+      assert.equal(writes,2);
+      contactMode='error';
+      await button('Refresh enquiries').click();
+      await inbox.getByText(/previous results/).waitFor();
+      contactMode='empty';
+      await button('Retry').click();
+      await inbox.getByText('No enquiries yet').waitFor();
+      console.log('PASS inbox',width);
+    }
     if(width===360){
       mode='waiting';
       await page.reload();
@@ -184,7 +253,7 @@ try {
     }
     assert.deepEqual(errors,[]);
     assert.ok(!await page.evaluate(()=>window.minimized));
-    console.log('PASS',role,width,'keyboard, Back, pending, error, empty, retry, no mutations');
+    console.log('PASS',role,width,'keyboard, Back, pending, error, empty, retry, synthetic only');
     await page.close();
   }
 }finally{await browser.close();}

@@ -413,7 +413,13 @@
       <app-video-alert [compact]="true" />
       <div class="clinic-appointments-heading flex flex-wrap items-center justify-between gap-3">
         <div><h1 class="admin-page-title">Clinic dashboard</h1><p class="admin-page-subtitle">{{ todayFormatted }} · IST</p></div>
+        @if (android && activeSection() === 'enquiries') {
+          <button type="button" class="ui-btn ui-btn-secondary" (click)="loadContacts()" [disabled]="loadingContacts() || savingContact()">
+            {{ loadingContacts() ? 'Refreshing…' : contactsFailed() ? 'Retry' : 'Refresh enquiries' }}
+          </button>
+        } @else {
         <button type="button" (click)="loadAppointments()" [disabled]="loading()" aria-label="Refresh appointments" class="ui-btn ui-btn-secondary ui-btn-sm">Refresh</button>
+        }
       </div>
       <nav class="dashboard-sections" aria-label="Appointment sections">
         <button type="button" class="ui-tab" [class.ui-tab-active]="activeSection() === 'appointments'" [attr.aria-pressed]="activeSection() === 'appointments'" (click)="activeSection.set('appointments')">Appointments</button>
@@ -847,6 +853,54 @@
         <a routerLink="/business/clinic/settings" class="ui-btn ui-btn-ghost">Clinic settings</a>
         <a routerLink="/business/clinic/settings" [queryParams]="{tab:'subscription'}" class="ui-btn ui-btn-ghost">Manage plan</a>
       </nav>
+      } @else if (android && activeSection() === 'enquiries') {
+        <section class="clinic-inbox" aria-label="Website enquiries">
+          @if (contactsFailed()) {
+            <p role="alert">Couldn’t refresh enquiries. {{ contacts().length ? 'Showing previous results.' : '' }} Tap Retry above.</p>
+          } @else if (loadingContacts()) {
+            <p role="status">Loading enquiries…</p>
+          }
+          @if (contacts().length) {
+            <input type="search" placeholder="Search name or phone" aria-label="Search name or phone" autocomplete="off"
+                   [ngModel]="enquiryQuery()" (ngModelChange)="enquiryQuery.set($event)" />
+            <div class="inbox-actions">
+              <button type="button" [attr.aria-pressed]="!unreadOnly()" (click)="unreadOnly.set(false)">All {{ contacts().length }}</button>
+              <button type="button" [attr.aria-pressed]="unreadOnly()" (click)="unreadOnly.set(true)">Unread {{ unreadContactsCount() }}</button>
+            </div>
+            @if (contacts().length >= 200) {
+              <p class="ui-caption">Counts and search cover only the latest 200 enquiries.</p>
+            }
+            @for (c of shownContacts(); track c.id) {
+              <details name="clinic-enquiry">
+                <summary><strong>{{ c.name }}</strong> <span [class.new-enquiry]="c.status === 'unread'">{{ c.status }}</span>
+                  <small>{{ formatDate(c.createdAt) }}</small>
+                </summary>
+                <p class="whitespace-pre-wrap">{{ c.message }}</p>
+                <a [href]="'tel:' + c.phone">Call {{ c.phone }}</a>
+                @if (c.email) { <a [href]="'mailto:' + c.email">{{ c.email }}</a> }
+                <a [href]="contactWhatsappUrl(c)" target="_blank" rel="noopener noreferrer">Open WhatsApp</a>
+                @if (contactError() === c.id) { <p role="alert">Couldn’t confirm the change. Refresh to check the status.</p> }
+                <fieldset class="inbox-actions" [disabled]="!!savingContact() || loadingContacts() || contactsFailed()">
+                  @if (c.status === 'unread') {
+                    <button type="button" (click)="markContactStatus(c, 'read')">Mark read</button>
+                  }
+                  @if (c.status !== 'responded' && c.status !== 'archived') {
+                    <button type="button" (click)="markContactStatus(c, 'responded')">Mark responded</button>
+                  }
+                  @if (c.status !== 'archived') {
+                    <button type="button" (click)="markContactStatus(c, 'archived')">Archive</button>
+                  } @else {
+                    <button type="button" (click)="markContactStatus(c, 'read')">Restore as read</button>
+                  }
+                </fieldset>
+              </details>
+            } @empty {
+              <p role="status">{{ enquiryQuery().trim() ? 'No matches in this view.' : 'No unread enquiries in this list.' }}</p>
+            }
+          } @else if (!contactsFailed() && !loadingContacts()) {
+            <p role="status">No enquiries yet</p>
+          }
+        </section>
       } @else if (activeSection() === 'enquiries') {
         <!-- ── Enquiries View ────────────────────────────────────────────── -->
         <div class="bg-white rounded-2xl border border-ui-line shadow-sm p-5 sm:p-6">

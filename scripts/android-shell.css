@@ -184,3 +184,23 @@ html[data-mdp-android] .daily-queue [aria-pressed=true] {
   border-color: var(--ui-primary);
 }
 html[data-mdp-android] .queue-reset { min-height: 44px; color: var(--ui-primary); font-weight: 600; }
+
+.clinic-inbox { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; overflow-wrap:anywhere; }
+.clinic-inbox input, .clinic-inbox details, .inbox-actions button {
+  min-width:0; border:1px solid var(--ui-line); border-radius:14px; background:white;
+}
+.clinic-inbox input { padding:10px 14px; min-height:46px; font-size:16px; }
+.inbox-actions { display:flex; flex-wrap:wrap; gap:6px; min-width:0; }
+.inbox-actions button { flex:1 1 auto; padding:6px 10px; font-weight:700; font-size:14px; min-height:44px; }
+.inbox-actions button[aria-pressed=true] { background:var(--ui-primary); color:white; }
+.clinic-inbox details { padding:0 14px; }
+.clinic-inbox summary { cursor:pointer; padding:12px 0; }
+.clinic-inbox summary span { float:right; text-transform:capitalize; font-size:14px; }
+.clinic-inbox .new-enquiry { color:var(--ui-primary); font-weight:700; }
+.clinic-inbox small { display:block; color:var(--ui-ink-soft); }
+.clinic-inbox a { display:block; min-height:44px; padding:10px 0; color:var(--ui-primary); text-decoration:underline; }
+.clinic-inbox fieldset { margin-bottom:12px; }
+@media (max-width: 30rem) {
+  .clinic-dashboard:has(.clinic-inbox) .clinic-appointments-heading { justify-content:end; }
+  .clinic-dashboard:has(.clinic-inbox) .admin-page-subtitle { display:none; }
+}

@@ -78,8 +78,10 @@ interface Practice { id: string; name: string; city: string; status: string; sch
             </button>
             </div>
           </div>
+          @if (android && visits().length >= 200 && !visitError() && !loading()) {
+            <p class="ui-caption" role="status">Only the {{ view() === 'history' ? 'latest' : 'earliest' }} 200 visits in this view are loaded. Counts and search may miss other visits.</p>
+          }
           @if (android && view() === 'upcoming' && !visitError() && !loading() && (visits().length >= 8 || dailyStatus())) {
-            @if (visits().length >= 200) { <p class="ui-caption">Counts and search cover the first 200 visits. Open Pending for requests across dates.</p> }
             <app-daily-queue [counts]="dailyCounts()" [status]="dailyStatus()" [disabled]="busy() || !!declining()"
               resetLabel="Show all upcoming visits" (changeStatus)="dailyStatus.set($event)" />
           }
@@ -136,7 +138,7 @@ interface Practice { id: string; name: string; city: string; status: string; sch
                 </div>
               }
             }
-            @if (visits().length === 200) { <p class="text-sm text-ui-ink-muted">Showing the first 200 appointments in this view.</p> }
+            @if (!android && visits().length === 200) { <p class="text-sm text-ui-ink-muted">Showing the first 200 appointments in this view.</p> }
           }
         } @else {
           <section class="mt-5 ui-card p-4 sm:p-6">
