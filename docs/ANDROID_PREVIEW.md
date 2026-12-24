@@ -1,12 +1,12 @@
 # MyDentalPlatform Android phone preview
 
-This is a private sideload build of the shared Angular 20 app, package `com.mydentalplatform.preview`, version 1.1-preview (2). It uses Capacitor 7 and the existing Spring endpoints. The Android project lives on `android/test-apk` and requires no web or API deployment. The website build still uses its own index.
+This is a private sideload build of the shared Angular 20 app, package `com.mydentalplatform.preview`, version 1.2-preview (3). It uses Capacitor 7 and the existing Spring endpoints. The Android project lives on `android/test-apk` and requires no web or API deployment. The website build still uses its own index.
 
 ## Install on a test phone
 
 1. Update Android System WebView and Chrome. The manifest allows API 23 or later. Use a recent Android version with a current WebView for Angular, secure cookies and WebRTC.
-2. Download the APK directly from your private saved files. Compare its SHA-256 with the supplied checksum, for example with `sha256sum MyDentalPlatform-1.1-preview.apk` on a computer.
-3. Open the file in Files. If prompted, temporarily allow that app to install unknown apps. Tap Update over 1.0 or Install on a new phone. If Android refuses the update, stop and keep the existing install, then turn that permission back off. Keep Play Protect enabled. On a development device, `adb install -r MyDentalPlatform-1.1-preview.apk` is an alternative.
+2. Download the APK directly from your private saved files. Compare its SHA-256 with the supplied checksum, for example with `sha256sum MyDentalPlatform-1.2-preview.apk` on a computer.
+3. Open the file in Files. If prompted, temporarily allow that app to install unknown apps. Tap Update over 1.0 or 1.1, or Install on a new phone. If Android refuses the update, stop and keep the existing install. Turn that permission back off after installation or cancellation. Keep Play Protect enabled. On a development device, `adb install -r MyDentalPlatform-1.2-preview.apk` is an alternative.
 4. Open MyDentalPlatform. Check the directory, profile, keyboard, Back and offline indicator. Location is optional. Decline camera and microphone unless testing a permitted call. Stop before submitting forms, requesting codes, starting calls or entering booking flows that can create holds.
 
 **The installed app uses live services.** Synthetic fixtures exist only in automated tests. Use no real patient information. Do not use this preview for clinical care. The non-debuggable build uses a local Android debug signing key for testing. It has no store listing or automatic updates. A later build signed with another key requires uninstalling the preview first, which clears local app data.
@@ -44,3 +44,11 @@ CHROME_BIN=/usr/bin/chromium node scripts/android-smoke.mjs "$out/assets/public"
 - Android 14 x86_64 software emulator in airplane mode accepted 1.0 then 1.1 via adb install -r with identical firstInstallTime. Both APKs share signer SHA-256 2039e038972d16d911aee2e2887a993a1698b75f6dcab4dd94d26e425ba2fbd7.
 - Native rendering remains unverified. Without KVM, Android System UI timed out and WebView 113.0.5672.136 failed on two launches of 1.1 and a clean control launch of 1.0. All three crashed at libwebviewchromium.so pc 0x191356a before directory display. This reproduces on the baseline. Root cause is unresolved.
 - First check launch in airplane mode on a modern phone with up-to-date WebView. Verify the offline message, city entry above the keyboard, Back hiding keyboard and menu separately, and visibility around cutouts. When online check directory recovery and denied location. Test private sessions and media only against isolated staging before wider use.
+
+## 1.2 Android filter review
+
+- On the video directory in 1.1, selecting ₹500 then using Back left that filter applied. Reset all cleared both example search inputs. In 1.2 Back, Escape and Close restore the last applied filters, while View results shows the preview count and commits the selection. Reset affects only sheet fields. City, typed query and video mode remain. Pending edits are excluded from the existing directory reload preferences.
+- The seven options needed 681 px inside a 543 px scroll area at both 360×820 and 412×820 in 1.1. All seven now fit in 454 px. Smaller windows retain scrolling. The action fit at 320×568 and 640×320. Measurements used Chromium, identical synthetic fixtures and default text size.
+- The signed APK passed ZIP, alignment and v1/v2 signature checks with the same certificate as 1.1. Extracted assets passed scripts/android-smoke.mjs including synthetic sign-in and reload, wrong role, expiry, location denial, offline recovery and filter actions. Angular passed 428 tests. Lint, native origin unit test and asset smoke passed.
+- A separate Chromium check fed only the public providers GET from live HTTPS into extracted assets, with all other requests local, intercepted or blocked. Video showed one match. No private service, booking, payment or media session was exercised.
+- No connected device, KVM or newer system image was available. The repeated 1.0 and 1.1 native renderer crash above remains unresolved. This 1.2 build has not run on Android. Next check installation and offline launch on an updated physical WebView, system Back with a native picker open, keyboard resizing, cutouts and enlarged text. Check sign-in and media permissions against isolated staging before any clinical use.

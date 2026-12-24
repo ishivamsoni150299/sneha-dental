@@ -102,8 +102,8 @@
     @if (videoOnly() && resultCount() > 0 && !loading() && !error()) {
       <p class="ui-caption mb-2">Join from My appointments once the practice confirms. Some treatments need an in-clinic visit.</p>
     }
-    <dialog #filtersDialog id="advanced-filters" class="filter-dialog" aria-labelledby="filter-heading" (close)="isMobileFilterOpen.set(false)">
-      <div class="filter-header"><div><h2 id="filter-heading">Filter results</h2><p>Choose only what matters to you. Everything is optional.</p></div><button type="button" (click)="closeFilters()" class="ui-btn ui-btn-ghost ui-btn-icon" aria-label="Close filters"><i class="ph ph-x" aria-hidden="true"></i></button></div>
+    <dialog #filtersDialog id="advanced-filters" class="filter-dialog" aria-labelledby="filter-heading" (cancel)="cancelSheet()" (close)="isMobileFilterOpen.set(false)">
+      <div class="filter-header"><div><h2 id="filter-heading">Filter results</h2><p>{{ androidApp ? 'Back cancels changes.' : 'Choose only what matters to you. Everything is optional.' }}</p></div><button type="button" (click)="closeFilters()" class="ui-btn ui-btn-ghost ui-btn-icon" aria-label="Close filters"><i class="ph ph-x" aria-hidden="true"></i></button></div>
       <div class="advanced-filters">
         <div><label for="filter-provider-type">Show</label><select id="filter-provider-type" [ngModel]="discoveryType()" (ngModelChange)="discoveryType.set($event)"><option value="dentists">Dentists</option><option value="clinics">Dental clinics</option></select></div>
         <div><label for="filter-treatment">Treatment</label><select id="filter-treatment" [value]="serviceId()" (change)="updateService($event)"><option value="">Any treatment</option>@for (service of services; track service.id) {<option [value]="service.id">{{ service.label }}</option>}</select></div>
@@ -113,7 +113,7 @@
         <div><label for="filter-rating">Patient rating</label><select id="filter-rating" [value]="minRating()" (change)="updateRating($event)"><option value="0">Any rating</option><option value="4">4+ stars</option><option value="4.5">4.5+ stars</option></select></div>
         <div><label for="filter-fee">Consultation fee</label><select id="filter-fee" [value]="maxFee() ?? 0" (change)="updateFee($event)"><option value="0">Any fee</option><option value="500">Up to ₹500</option><option value="1000">Up to ₹1,000</option></select></div>
       </div>
-      <div class="filter-footer"><button type="button" (click)="clearFilters()" class="ui-btn ui-btn-ghost">Reset all</button><button type="button" class="ui-btn ui-btn-primary primary" (click)="closeFilters(); findDentists()">View results<i class="ph ph-arrow-right" aria-hidden="true"></i></button></div>
+      <div class="filter-footer"><button type="button" (click)="resetSheet()" class="ui-btn ui-btn-ghost">{{ androidApp ? 'Reset' : 'Reset all' }}</button><button type="button" class="ui-btn ui-btn-primary primary" (click)="closeFilters(true); findDentists()">View results @if (androidApp && !loading() && !error()) { <span aria-live="polite">({{ resultCount() }})</span> }<i class="ph ph-arrow-right" aria-hidden="true"></i></button></div>
     </dialog>
     @if (displayedFilterChips().length) {
       <div class="active-filters">

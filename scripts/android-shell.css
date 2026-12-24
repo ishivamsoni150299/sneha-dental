@@ -26,3 +26,27 @@ html[data-mdp-android] :is(input, textarea, select) { scroll-margin-block: 76px;
   html[data-mdp-android] .results-section .results-controls .ui-btn { min-height: 44px; }
   html[data-mdp-android] .results-section .empty-state[role="alert"] { padding: 14px; }
 }
+
+/* Keep the sheet actions reachable, including in short landscape windows. */
+@media (max-width: 767px) {
+  html[data-mdp-android] #advanced-filters[open] {
+    inset: auto 0 0;
+    margin: 0;
+    box-sizing: border-box;
+    height: auto;
+    max-height: 95dvh;
+  }
+  html[data-mdp-android] #advanced-filters .advanced-filters { flex: 0 1 auto; gap: 12px; }
+  html[data-mdp-android] #advanced-filters .filter-footer { gap: 8px; padding: 12px; }
+  html[data-mdp-android] #advanced-filters .filter-footer button { min-height: 48px; white-space: normal; }
+  html[data-mdp-android] #advanced-filters .filter-footer i { display: none; }
+}
+@media (min-width: 360px) and (max-width: 767px) {
+  html[data-mdp-android] #advanced-filters .advanced-filters > div {
+    display: grid;
+    grid-template-columns: 35% minmax(0, 1fr);
+    gap: 8px;
+    align-items: center;
+    overflow-wrap: anywhere;
+  }
+}

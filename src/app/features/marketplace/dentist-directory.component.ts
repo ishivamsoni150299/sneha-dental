@@ -86,12 +86,7 @@ export class DentistDirectoryComponent implements OnInit {
 
   constructor() {
     if (!this.isBrowser) return;
-    const preferences = (): DirectoryPreferences => ({
-      search: this.searchTerm(), locality: this.locality(), treatment: this.serviceId(), video: this.videoOnly(),
-      type: this.discoveryType(), today: this.availableTodayOnly(), fee: this.maxFee(), experience: this.minExperience(),
-      gender: this.gender(), rating: this.minRating(), language: this.language(),
-      sort: this.sortBy() === 'distance' ? 'recommended' : this.sortBy(),
-    });
+    const preferences = (): DirectoryPreferences => this.appliedFilters ?? this.currentPreferences();
     const destroy = inject(DestroyRef);
     if (this.androidApp) {
       const syncConnection = () => {
@@ -889,16 +884,55 @@ export class DentistDirectoryComponent implements OnInit {
     this.sortBy.set((event.target as HTMLSelectElement).value);
   }
 
+  private currentPreferences(): DirectoryPreferences {
+    return ({
+      search: this.searchTerm(), locality: this.locality(), treatment: this.serviceId(), video: this.videoOnly(),
+      type: this.discoveryType(), today: this.availableTodayOnly(), fee: this.maxFee(), experience: this.minExperience(),
+      gender: this.gender(), rating: this.minRating(), language: this.language(),
+      sort: this.sortBy() === 'distance' ? 'recommended' : this.sortBy(),
+    });
+  }
+
+  // Only the Android sheet previews changes. Save the applied values on pagehide or navigation.
+  private appliedFilters?: DirectoryPreferences;
+
+  resetSheet(): void {
+    if (!this.androidApp) return this.clearFilters();
+    this.discoveryType.set('dentists');
+    this.serviceId.set('');
+    this.minExperience.set(0);
+    this.gender.set('');
+    this.language.set('');
+    this.minRating.set(0);
+    this.maxFee.set(null);
+  }
+
+  cancelSheet(): void {
+    const saved = this.appliedFilters;
+    if (!saved) return;
+    this.discoveryType.set(saved.type);
+    this.serviceId.set(saved.treatment);
+    this.minExperience.set(saved.experience);
+    this.gender.set(saved.gender);
+    this.language.set(saved.language);
+    this.minRating.set(saved.rating);
+    this.maxFee.set(saved.fee);
+    this.appliedFilters = undefined;
+  }
+
   toggleMobileFilter(): void {
     if (this.isMobileFilterOpen()) {
       this.closeFilters();
     } else {
+      if (this.androidApp) this.appliedFilters = this.currentPreferences();
       this.filtersDialog()?.nativeElement.showModal();
       this.isMobileFilterOpen.set(true);
     }
   }
 
-  closeFilters(): void {
+  closeFilters(apply = false): void {
+    if (apply) this.appliedFilters = undefined;
+    else this.cancelSheet();
     this.analytics.trackEvent('filter', { results_count: this.resultCount() });
     this.filtersDialog()?.nativeElement.close();
     this.isMobileFilterOpen.set(false);
