@@ -18,7 +18,7 @@ interface ProviderProfile {
   languages: string[];
   verificationStatus: string;
   verificationReason?: string | null;
-  locations: Array<{ id: string; name: string; city: string; status: string }>;
+  locations: Array<{ id: string; name: string; city: string; address_line1?: string; consultation_fee?: number | null; schedule?: string | Record<string, unknown>; status: string }>;
 }
 
 @Component({
@@ -32,7 +32,7 @@ interface ProviderProfile {
         @if (profile(); as dentist) {
           <div class="flex flex-wrap items-center justify-between gap-2">
             @if (firstPractice()) {
-              <p class="ui-caption font-semibold">Details → Practice → Hours → Review</p>
+              <p class="ui-caption font-semibold">1 of 3 · Profile and practice</p>
             } @else { <p class="ui-title">{{ dentist.fullName }}</p> }
             @if (!statusUnknown()) {
               <span class="ui-badge" [class.ui-badge-success]="dentist.verificationStatus === 'verified'"
@@ -72,13 +72,42 @@ interface ProviderProfile {
             <button type="button" (click)="load()" class="ui-btn ui-btn-primary mt-4">Retry profile</button>
           </div>
         }
+        @else if (reviewReady() && !editingReview()) {
+          @let saved = profile()!;
+          <section class="ui-card mt-4 max-w-2xl space-y-4 p-4 sm:p-6 [overflow-wrap:anywhere]">
+            <h2 class="ui-title">Review your profile</h2>
+            <div>
+              <p class="font-semibold">{{ saved.qualification }} · {{ saved.speciality }}</p>
+              <p class="ui-body">{{ saved.registrationCouncil }} · {{ saved.registrationNumber }}</p>
+            </div>
+            @for (place of saved.locations; track place.id) {
+              <div class="border-t border-ui-line pt-3">
+                <p class="font-semibold">{{ place.name }}</p>
+                <p class="ui-body">{{ place.address_line1 }} {{ place.city }}@if (place.consultation_fee != null) { · ₹{{ place.consultation_fee }} }</p>
+                @for (line of hoursSummary(place.schedule); track line) { <p class="ui-body">{{ line }}</p> }
+              </div>
+            }
+            <button type="button" class="ui-btn ui-btn-ghost" [disabled]="saving()" (click)="editReview()">Edit profile or add a practice</button>
+            <p class="ui-body">Your listing stays private until approved and published.</p>
+            <button type="button" class="ui-btn ui-btn-primary w-full" [disabled]="!canSubmitVerification()" (click)="submitVerification()">
+              {{ checking() ? 'Checking status…' : saving() ? 'Submitting…' : 'Submit for verification' }}
+            </button>
+          </section>
+        }
         @else {
           <fieldset [disabled]="saving() || savingLocation()" class="mt-3 grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,0.9fr)]">
             <form #credentials [formGroup]="profileForm" (ngSubmit)="saveProfile()" class="ui-card min-w-0 p-4 sm:p-6">
-              <h2 class="text-lg font-bold text-ui-ink">1. Professional details</h2>
-              <p class="ui-caption mt-1">Use the details on your dental registration.</p>
+              <h2 class="text-lg font-bold text-ui-ink">Dental registration</h2>
+              @if (firstPractice() && profile()?.fullName) {
+                <details class="mt-1">
+                  <summary class="ui-disclosure-summary min-h-11 break-words">{{ profileForm.controls.fullName.value || 'Full name' }} · Edit name</summary>
+                  <label class="ui-label">Full name<input formControlName="fullName" autocomplete="name" required class="ui-field mt-1 text-base"></label>
+                </details>
+              }
               <div class="mt-3 grid gap-3 sm:grid-cols-2">
-                <label class="text-sm font-semibold">Full name<input formControlName="fullName" autocomplete="name" required class="ui-field mt-1.5 text-base"></label>
+                @if (!firstPractice() || !profile()?.fullName) {
+                  <label class="text-sm font-semibold">Full name<input formControlName="fullName" autocomplete="name" required class="ui-field mt-1.5 text-base"></label>
+                }
                 <label class="text-sm font-semibold">Qualification<input formControlName="qualification" list="dentist-degrees" required class="ui-field mt-1.5 text-base" placeholder="BDS, MDS or another degree"></label>
                 <datalist id="dentist-degrees"><option value="BDS"></option><option value="MDS"></option></datalist>
                 <label class="text-sm font-semibold">Speciality<input formControlName="speciality" list="dentist-specialities" required class="ui-field mt-1.5 text-base" placeholder="General dentistry"></label>
@@ -86,12 +115,8 @@ interface ProviderProfile {
                 <label class="text-sm font-semibold sm:col-span-2">Registration council<input formControlName="registrationCouncil" required class="ui-field mt-1.5 text-base" placeholder="Your state dental council"></label>
               </div>
               <datalist id="dentist-specialities"><option value="General dentistry"></option><option value="Orthodontics"></option><option value="Endodontics"></option><option value="Periodontics"></option><option value="Prosthodontics"></option><option value="Pediatric dentistry"></option><option value="Oral and maxillofacial surgery"></option></datalist>
-              @if (firstPractice()) {
-                <button type="button" class="ui-btn ui-btn-primary mt-4 w-full" (click)="continueToPractice()">Continue to practice <i class="ph ph-arrow-right" aria-hidden="true"></i></button>
-                <p class="ui-caption mt-2">You’ll save both sections together before setting hours.</p>
-              }
-              <details class="mt-4 rounded-xl border border-ui-line px-4">
-                <summary class="flex min-h-12 cursor-pointer items-center justify-between gap-2 text-sm font-semibold">Profile photo <span class="ui-caption flex items-center gap-2">{{ profile()?.photoUrl ? 'Edit' : 'Optional' }}<i class="ph ph-caret-down" aria-hidden="true"></i></span></summary>
+              <details class="mt-3 border-t border-ui-line">
+                <summary class="ui-disclosure-summary min-h-12">Photo and extra details (optional)</summary>
                 <div class="pb-4">
                 <p id="dentist-photo-help" class="mt-1 text-sm text-ui-ink-muted">Add a clear photo of yourself. JPG or PNG, up to 5 MB and 20 megapixels. It appears on your public dentist profile after verification.</p>
                 @if (photoPreview()) { <img [src]="photoPreview()" alt="Your dentist profile photo" class="mt-3 h-28 w-28 rounded-xl object-cover" width="112" height="112"> }
@@ -101,9 +126,7 @@ interface ProviderProfile {
                 @if (profile()?.photoUrl) { <button type="button" (click)="removePhoto()" [disabled]="saving() || savingLocation()" class="ui-btn ui-btn-ghost mt-3">Remove photo</button> }
                 <p class="mt-2 text-xs text-ui-ink-muted">Photo changes save immediately. Save other details below.</p>
                 </div>
-              </details>
-              <details class="mt-5 rounded-xl border border-ui-line p-4">
-                <summary class="ui-disclosure-summary">Optional profile details</summary>
+
                 <div class="mt-4 grid gap-4 sm:grid-cols-2">
                   <label class="text-sm font-semibold">Experience in years<input formControlName="experienceYears" type="number" min="0" max="80" class="ui-field mt-1.5 text-base"
                     [attr.aria-invalid]="profileForm.controls.experienceYears.touched && profileForm.controls.experienceYears.invalid">
@@ -119,27 +142,27 @@ interface ProviderProfile {
               @if (profileForm.dirty && !firstPractice()) {
                 <p class="ui-helper mt-4" role="status">Save your changes before adding a practice or submitting for verification.</p>
               }
-              <button class="ui-btn mt-5" [class.ui-btn-secondary]="firstPractice()" [class.ui-btn-primary]="!firstPractice()" [disabled]="saving() || savingLocation()">{{ saving() ? 'Saving…' : firstPractice() ? 'Save details only' : 'Save professional details' }}</button>
+              <button class="ui-btn mt-2" [class.ui-btn-ghost]="firstPractice()" [class.ui-btn-secondary]="!firstPractice() && !profileForm.dirty" [class.ui-btn-primary]="!firstPractice() && profileForm.dirty" [disabled]="saving() || savingLocation()">{{ saving() ? 'Saving…' : firstPractice() ? 'Save details only' : 'Save professional details' }}</button>
             </form>
             <div class="space-y-5">
               <section class="ui-card p-5 sm:p-6">
-                <h2 class="text-lg font-bold text-ui-ink">2. Practice location</h2>
+                <h2 class="text-lg font-bold text-ui-ink">Practice location</h2>
                 @if (profile()?.locations?.length) { <ul class="mt-4 space-y-2">@for (location of profile()!.locations; track location.id) { <li class="rounded-xl border border-ui-line p-3"><p class="font-bold text-ui-ink">{{ location.name }}</p><p class="text-sm text-ui-ink-muted">{{ location.city }} · {{ location.status }}</p></li> }</ul> }
-                @else { <p class="mt-2 text-sm text-ui-ink-muted">Add where patients can book you.</p> }
-                <details #practice [open]="!profile()?.locations?.length" class="mt-3"><summary class="min-h-11 cursor-pointer py-3 text-sm font-semibold" [hidden]="!profile()?.locations?.length">Add another practice (optional)</summary>
+                <details [open]="!profile()?.locations?.length" class="mt-3"><summary class="min-h-11 cursor-pointer py-3 text-sm font-semibold" [hidden]="!profile()?.locations?.length">Add another practice (optional)</summary>
                 <form #practiceForm [formGroup]="locationForm" (ngSubmit)="addLocation()" class="space-y-3">
                   <label class="block text-sm font-semibold">Practice or clinic name<input formControlName="name" required class="ui-field mt-1 text-base"></label>
                   <label class="block text-sm font-semibold">Street address<input formControlName="addressLine1" autocomplete="address-line1" required class="ui-field mt-1 text-base"></label>
-                  <div class="grid gap-3 sm:grid-cols-2"><label class="text-sm font-semibold">Locality (optional)<input formControlName="locality" class="ui-field mt-1 text-base"></label><label class="text-sm font-semibold">City<input formControlName="city" autocomplete="address-level2" required class="ui-field mt-1 text-base"></label></div>
+                  <label class="block text-sm font-semibold">City<input formControlName="city" autocomplete="address-level2" required class="ui-field mt-1 text-base"></label>
+                  <details><summary class="ui-disclosure-summary min-h-11">Add locality (optional)</summary><label class="ui-label">Locality<input formControlName="locality" class="ui-field mt-1 text-base"></label></details>
                   <label class="block text-sm font-semibold">Consultation fee (₹)<input formControlName="consultationFee" type="number" inputmode="numeric" min="0" required class="ui-field mt-1 text-base"></label>
                   <p class="ui-helper">Enter 0 only for a free consultation.</p>
                   @if (locationError()) { <p role="alert" tabindex="-1" class="ui-alert ui-alert-danger scroll-mt-24">{{ locationError() }}</p> }
                   @if (profileForm.dirty && !firstPractice()) { <p class="ui-helper">Save your professional details first. Your practice entries will stay here.</p> }
-                  <button class="ui-btn w-full" [class.ui-btn-primary]="firstPractice()" [class.ui-btn-secondary]="!firstPractice()" [disabled]="savingLocation() || saving() || (profileForm.dirty && !firstPractice())">{{ savingLocation() ? 'Saving practice…' : saving() ? 'Saving…' : firstPractice() && profileForm.dirty ? 'Save both and set hours' : 'Add practice and set hours' }}</button>
+                  <button class="ui-btn w-full" [class.ui-btn-primary]="firstPractice()" [class.ui-btn-secondary]="!firstPractice()" [disabled]="savingLocation() || saving() || (profileForm.dirty && !firstPractice())">{{ savingLocation() ? 'Saving practice…' : saving() ? 'Saving…' : firstPractice() ? 'Save and set hours' : 'Add practice and set hours' }}</button>
                 </form>
                 </details>
               </section>
-              @if (!statusUnknown() && (profile()?.verificationStatus === 'draft' || profile()?.verificationStatus === 'rejected')) {
+              @if (!firstPractice() && !statusUnknown() && (profile()?.verificationStatus === 'draft' || profile()?.verificationStatus === 'rejected')) {
                 <section class="ui-card p-5 sm:p-6">
                   <h2 class="text-lg font-bold">Verification checklist</h2>
                   <p class="ui-body mt-2">Complete these steps, then submit your profile for review.</p>
@@ -151,7 +174,7 @@ interface ProviderProfile {
                       </li>
                     }
                   </ol>
-                  <button (click)="submitVerification()" class="ui-btn ui-btn-primary mt-4 w-full" [disabled]="!canSubmitVerification()">{{ checking() ? 'Checking status…' : saving() ? 'Saving…' : profile()?.verificationStatus === 'rejected' ? 'Resubmit for verification' : 'Submit for verification' }}</button>
+                  <button (click)="submitVerification()" class="ui-btn mt-4 w-full" [class.ui-btn-primary]="!profileForm.dirty" [class.ui-btn-secondary]="profileForm.dirty" [disabled]="!canSubmitVerification()">{{ checking() ? 'Checking status…' : saving() ? 'Saving…' : profile()?.verificationStatus === 'rejected' ? 'Resubmit for verification' : 'Submit for verification' }}</button>
                 </section>
               }
             </div>
@@ -185,8 +208,8 @@ export class ProfessionalProfileComponent implements OnInit {
   readonly locationError = signal<string | null>(null);
   readonly photoPreview = signal('');
   private photoObjectUrl = '';
-  readonly profileForm = this.fb.nonNullable.group({ fullName: ['', Validators.required], qualification: ['', Validators.required], speciality: ['', Validators.required], biography: [''], experienceYears: [0, [Validators.min(0), Validators.max(80)]], registrationNumber: ['', Validators.required], registrationCouncil: ['', Validators.required], phoneE164: [''], languages: [''] });
-  readonly locationForm = this.fb.nonNullable.group({ name: ['', Validators.required], addressLine1: ['', Validators.required], locality: [''], city: ['', Validators.required], consultationFee: [0, [Validators.required, Validators.min(0)]] });
+  readonly profileForm = this.fb.nonNullable.group({ fullName: ['', Validators.required], qualification: ['', Validators.required], speciality: ['', Validators.required], biography: [''], experienceYears: this.fb.control<number | null>(null, [Validators.min(0), Validators.max(80)]), registrationNumber: ['', Validators.required], registrationCouncil: ['', Validators.required], phoneE164: [''], languages: [''] });
+  readonly locationForm = this.fb.nonNullable.group({ name: ['', Validators.required], addressLine1: ['', Validators.required], locality: [''], city: ['', Validators.required], consultationFee: this.fb.control<number | null>(null, [Validators.required, Validators.min(0)]) });
 
   constructor() {
     this.destroyRef.onDestroy(() => { this.destroyed = true; if (this.photoObjectUrl) URL.revokeObjectURL(this.photoObjectUrl); });
@@ -218,7 +241,7 @@ export class ProfessionalProfileComponent implements OnInit {
       this.profile.set(p);
       this.statusUnknown.set(false);
       this.checkedStatus.set(false);
-      this.profileForm.patchValue({ fullName: p.fullName, qualification: p.qualification ?? '', speciality: p.speciality ?? '', biography: p.biography ?? '', experienceYears: p.experienceYears ?? 0, registrationNumber: p.registrationNumber ?? '', registrationCouncil: p.registrationCouncil ?? '', phoneE164: p.phoneE164 ?? '', languages: (p.languages ?? []).join(', ') });
+      this.profileForm.patchValue({ fullName: p.fullName, qualification: p.qualification ?? '', speciality: p.speciality ?? '', biography: p.biography ?? '', experienceYears: p.experienceYears ?? null, registrationNumber: p.registrationNumber ?? '', registrationCouncil: p.registrationCouncil ?? '', phoneE164: p.phoneE164 ?? '', languages: (p.languages ?? []).join(', ') });
       this.profileForm.markAsPristine();
       await this.loadPhoto(p.photoUrl);
       if (!this.destroyed) this.profileChanged.emit();
@@ -282,34 +305,55 @@ export class ProfessionalProfileComponent implements OnInit {
       const r = await this.api.fetch('/api/providers/me', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...v, languages: v.languages.split(',').map(x => x.trim()).filter(Boolean), photoUrl: this.profile()?.photoUrl ?? '' }) });
       if (!r.ok) throw new Error('Could not save profile.');
       await this.load();
-      if (!this.error()) this.message.set('Professional details saved.');
+      if (!this.error()) {
+        this.editingReview.set(false);
+        this.message.set('Professional details saved.');
+      }
     } catch (error) { this.error.set((error as Error).message); }
     finally { this.saving.set(false); }
   }
   readonly credentials = viewChild<ElementRef<HTMLFormElement>>('credentials');
-  readonly practice = viewChild<ElementRef<HTMLDetailsElement>>('practice');
+  readonly editingReview = signal(false);
   readonly practiceForm = viewChild<ElementRef<HTMLFormElement>>('practiceForm');
 
   private validateCredentials(): boolean {
     this.profileForm.markAllAsTouched();
     if (this.profileForm.valid) return true;
     this.error.set(this.profileForm.controls.experienceYears.invalid
-      ? 'Enter 0 to 80 years of experience under Optional profile details.'
+      ? 'Enter 0 to 80 years of experience under Photo and extra details.'
       : 'Complete all required professional details before continuing.');
     const form = this.credentials()?.nativeElement;
     if (form) focusFirstInvalidControl(form);
     return false;
   }
 
-  continueToPractice(): void {
-    if (!this.validateCredentials()) return;
-    this.error.set(null);
-    const practice = this.practice()?.nativeElement;
-    if (!practice) return;
-    practice.open = true;
-    practice.querySelector('input')?.focus({ preventScroll: true });
-    practice.closest('section')?.scrollIntoView({ block: 'center' });
+  hoursSummary(schedule: string | Record<string, unknown> | undefined): string[] {
+    let hours;
+    try {
+      hours = typeof schedule === 'string' ? JSON.parse(schedule) : schedule;
+    } catch {
+      return ['Hours unavailable. Check your hours before submitting.'];
+    }
+    const groups = new Map<string, string[]>();
+    for (const day of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']) {
+      const slot = hours?.[day.toLowerCase()];
+      if (!slot?.enabled || !slot.start || !slot.end) continue;
+      const range = `${slot.start}–${slot.end}${slot.breaks?.length ? ' (with breaks)' : ''}`;
+      groups.set(range, [...(groups.get(range) ?? []), day]);
+    }
+    return Array.from(groups, ([range, days]) => `${days.join(', ')} · ${range} IST`);
   }
+
+  reviewReady(): boolean {
+    return this.profile()?.verificationStatus === 'draft' && !this.statusUnknown()
+      && this.verificationSteps().every(step => step.done);
+  }
+
+  editReview(): void {
+    this.editingReview.set(true);
+    afterNextRender(() => this.credentials()?.nativeElement.querySelector('input')?.focus(), { injector: this.injector });
+  }
+
   firstPractice(): boolean {
     const p = this.profile();
     return p?.verificationStatus === 'draft' && !p.locations.length;
@@ -322,6 +366,7 @@ export class ProfessionalProfileComponent implements OnInit {
     }
     this.message.set(null);
     this.locationError.set(null);
+    if (this.firstPractice() && !this.validateCredentials()) return;
     this.locationForm.markAllAsTouched();
     if (this.locationForm.invalid) {
       this.locationError.set('Enter a practice name, street address and city, with a consultation fee of zero or more.');
@@ -330,13 +375,6 @@ export class ProfessionalProfileComponent implements OnInit {
       return;
     }
     if (this.firstPractice()) {
-      if (this.profileForm.invalid) {
-        this.profileForm.markAllAsTouched();
-        this.locationError.set('Complete your professional details in section 1 first. Your practice entries are still here.');
-        const form = this.credentials()?.nativeElement;
-        if (form) focusFirstInvalidControl(form);
-        return;
-      }
       if (this.profileForm.dirty) {
         await this.saveProfile();
         if (this.destroyed) return;

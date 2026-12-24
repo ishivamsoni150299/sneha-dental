@@ -14,7 +14,7 @@ describe('Professional profile feedback', () => {
     ] });
   });
 
-  it('guides a draft dentist to the practice without submitting either form', async () => {
+  it('shows one combined setup action and uses the saved name without re-entry', async () => {
     api.fetch.and.resolveTo({ ok: true, json: async () => ({ fullName: 'Test Dentist', verificationStatus: 'draft', locations: [] }) } as Response);
     const fixture = TestBed.createComponent(ProfessionalProfileComponent);
     fixture.componentRef.setInput('embedded', true);
@@ -26,12 +26,11 @@ describe('Professional profile feedback', () => {
     next.click();
     fixture.detectChanges();
     expect(document.activeElement).toBe(root.querySelector('[formControlName="qualification"]'));
-    fixture.componentInstance.profileForm.patchValue({ qualification: 'BDS', speciality: 'General dentistry', registrationNumber: 'TEST', registrationCouncil: 'Test council' });
-    fixture.detectChanges();
-    next.click();
-    fixture.detectChanges();
-    expect(document.activeElement).toBe(root.querySelector('[formControlName="name"]'));
-    expect(fixture.componentInstance.error()).toBeNull();
+    expect(root.querySelectorAll('.ui-btn-primary').length).toBe(1);
+    expect(next.textContent).toContain('Save and set hours');
+    expect(fixture.componentInstance.profileForm.controls.fullName.value).toBe('Test Dentist');
+    expect(fixture.componentInstance.locationForm.controls.consultationFee.value).toBeNull();
+    expect(root.textContent).not.toContain('Submit for verification');
     expect(api.fetch).toHaveBeenCalledTimes(1);
   });
 
@@ -55,6 +54,14 @@ describe('Professional profile feedback', () => {
     component.profile.set({ id: 'fixture', fullName: 'Dr Test', qualification: 'BDS', speciality: 'General dentistry', biography: '', experienceYears: 5, registrationNumber: 'TEST123', registrationCouncil: 'Test council', phoneE164: null, photoUrl: null, languages: [], verificationStatus: 'draft', locations: [{ id: 'practice', name: 'Practice', city: 'Noida', status: 'active' }] });
     return component;
   }
+
+  it('groups matching hours for review without inventing missing times', () => {
+    const component = readyForReview();
+    const slot = { enabled: true, start: '09:00', end: '14:00' };
+    expect(component.hoursSummary(JSON.stringify({ mon: slot, tue: slot, wed: { enabled: false } })))
+      .toEqual(['Mon, Tue · 09:00–14:00 IST']);
+    expect(component.hoursSummary('invalid')[0]).toContain('Hours unavailable');
+  });
 
   it('submits once and restores the action only after confirming the draft', async () => {
     const component = readyForReview();
@@ -157,7 +164,7 @@ describe('Professional profile feedback', () => {
     component.profile.set(profile);
     component.profileForm.patchValue({ ...profile, languages: '' });
     component.profileForm.markAsDirty();
-    component.locationForm.patchValue({ name: 'Practice', addressLine1: 'Address', city: 'Noida' });
+    component.locationForm.patchValue({ name: 'Practice', addressLine1: 'Address', city: 'Noida', consultationFee: 500 });
     const added = spyOn(component.locationAdded, 'emit');
     api.fetch.and.returnValues(Promise.resolve(new Response(null, { status: 400 })),
       Promise.resolve(new Response()), Promise.resolve(Response.json(profile)),
