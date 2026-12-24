@@ -77,6 +77,11 @@ app?.addListener('backButton', ({ canGoBack }) => {
     optional.focus();
     return;
   }
+  const reviewClose = document.querySelector('[data-review-close]');
+  if (reviewClose) {
+    if (!reviewClose.disabled) reviewClose.click();
+    return;
+  }
   const setupBack = document.querySelector('app-signup [data-setup-back]');
   if (setupBack) {
     // A disabled fieldset still owns Back during submission and recovery.

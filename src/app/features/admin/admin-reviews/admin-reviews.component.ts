@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { DOCUMENT, Injector, afterNextRender, computed, ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
   AppointmentReviewManagementService,
@@ -17,6 +17,12 @@ export class AdminReviewsComponent implements OnInit {
   private readonly reviewsApi = inject(AppointmentReviewManagementService);
   readonly clinic = inject(ClinicConfigService);
   readonly reviews = signal<ManagedAppointmentReview[]>([]);
+  private readonly document = inject(DOCUMENT);
+  readonly android = !!this.document.documentElement.dataset['mdpAndroid'];
+  private readonly injector = inject(Injector);
+  readonly unanswered = computed(() => this.reviews().filter(review => !review.clinicResponse?.trim()));
+  readonly needsReply = signal(false);
+  readonly drafts = new Map<string, string>();
   readonly loading = signal(true);
   readonly editingId = signal<string | null>(null);
   readonly updatingId = signal<string | null>(null);
@@ -43,10 +49,24 @@ export class AdminReviewsComponent implements OnInit {
     }
   }
 
+  closeEditor(review: ManagedAppointmentReview, keep: boolean): void {
+    if (this.updatingId()) return;
+    if (keep && this.response() !== (review.clinicResponse ?? '')) this.drafts.set(review.id, this.response());
+    else this.drafts.delete(review.id);
+    this.editingId.set(null);
+    this.response.set('');
+    this.error.set(null);
+    if (this.android) afterNextRender(() => {
+      const buttons = this.document.querySelectorAll<HTMLButtonElement>('.review-response-start');
+      Array.from(buttons).find(button => button.dataset['review'] === review.id)?.focus({ preventScroll: true });
+    }, { injector: this.injector });
+  }
+
   edit(review: ManagedAppointmentReview): void {
     if (this.updatingId()) return;
     this.editingId.set(review.id);
-    this.response.set(review.clinicResponse);
+    this.response.set(this.drafts.get(review.id) ?? review.clinicResponse ?? '');
+    if (this.android) afterNextRender(() => this.document.querySelector<HTMLTextAreaElement>('.clinic-reviews-page textarea')?.focus(), { injector: this.injector });
     this.message.set(null);
   }
 
@@ -67,6 +87,8 @@ export class AdminReviewsComponent implements OnInit {
         ? { ...review, clinicResponse: response }
         : review));
       this.editingId.set(null);
+      this.drafts.delete(reviewId);
+      this.response.set('');
       this.message.set('Response published.');
     } catch (error) {
       this.error.set(error instanceof Error ? error.message : 'Response could not be published.');

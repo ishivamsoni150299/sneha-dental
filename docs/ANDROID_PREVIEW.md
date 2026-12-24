@@ -1,12 +1,12 @@
 # MyDentalPlatform Android phone preview
 
-This is a private sideload build of the shared Angular 20 app, package `com.mydentalplatform.preview`, version 1.11-preview (12). It uses Capacitor 7 and the existing Spring endpoints. The Android project lives on `android/test-apk` and requires no web or API deployment. The website build still uses its own index.
+This is a private sideload build of the shared Angular 20 app, package `com.mydentalplatform.preview`, version 1.12-preview (13). It uses Capacitor 7 and the existing Spring endpoints. The Android project lives on `android/test-apk` and requires no web or API deployment. The website build still uses its own index.
 
 ## Install on a test phone
 
 1. Update Android System WebView and Chrome. The manifest allows API 23 or later. Use a recent Android version with a current WebView for Angular, secure cookies and WebRTC.
-2. Download the APK directly from your private saved files. Compare its SHA-256 with the supplied checksum, for example with `sha256sum MyDentalPlatform-1.11-preview.apk` on a computer.
-3. Open the file in Files. If prompted, temporarily allow that app to install unknown apps. Tap Update over any earlier preview, or Install on a new phone. If Android refuses the update, stop and keep the existing install. Turn that permission back off after installation or cancellation. Keep Play Protect enabled. On a development device, `adb install -r MyDentalPlatform-1.11-preview.apk` is an alternative.
+2. Download the APK directly from your private saved files. Compare its SHA-256 with the supplied checksum, for example with `sha256sum MyDentalPlatform-1.12-preview.apk` on a computer.
+3. Open the file in Files. If prompted, temporarily allow that app to install unknown apps. Tap Update over any earlier preview, or Install on a new phone. If Android refuses the update, stop and keep the existing install. Turn that permission back off after installation or cancellation. Keep Play Protect enabled. On a development device, `adb install -r MyDentalPlatform-1.12-preview.apk` is an alternative.
 4. Open MyDentalPlatform. Check the directory, profile, keyboard, Back and offline indicator. Location is optional. Decline camera and microphone unless testing a permitted call. Stop before submitting forms, requesting codes, starting calls or entering booking flows that can create holds.
 
 **The installed app uses live services.** Synthetic fixtures exist only in automated tests. Use no real patient information. Do not use this preview for clinical care. The non-debuggable build uses a local Android debug signing key for testing. It has no store listing or automatic updates. A later build signed with another key requires uninstalling the preview first, which clears local app data.
@@ -35,6 +35,7 @@ CHROME_BIN=/usr/bin/chromium node scripts/android-workspaces.mjs "$out/assets/pu
 CHROME_BIN=/usr/bin/chromium node scripts/android-records.mjs "$out/assets/public"
 CHROME_BIN=/usr/bin/chromium node scripts/android-discovery.mjs "$out/assets/public"
 CHROME_BIN=/usr/bin/chromium node scripts/android-onboarding.mjs "$out/assets/public"
+CHROME_BIN=/usr/bin/chromium node scripts/android-practice.mjs "$out/assets/public"
 ```
 
 ## Integration and test boundaries
@@ -166,3 +167,21 @@ The first dentist draft offers explicit BDS, MDS and General dentistry shortcuts
 Tested selected-service visibility, field focus on invalid hours and missing registration, keyboard and simulated Back, undo and individual exceptions, blocked re-submission after a mock 503, preserved entries after mock 422 and account check, and patient role redirects. Native 12/24-hour pickers, hardware Back, accessibility services, physical upgrades and Google Places handoff still need a phone. Next inspect clinician practice-specific hours and breaks on small screens plus clinic settings and review navigation.
 
 1.11 validation passed Angular 430/430, ESLint, Gradle preview assembly and unit task, asset smoke, v1/v2 signature verification, ZIP and alignment checks. Eight Android scripts reported 32 passing fixture cases against extracted assets. The signer SHA-256 matched 1.10. No ADB device or KVM was available.
+
+## 1.12 practice hours, clinic settings and reviews
+
+Each comparison pairs 1.11 (196e0f3, left) with 1.12 (right). Rows show hours, the new break, settings and reviews. Chromium used each APK's assets at 740 CSS pixels high with reduced motion, intercepted requests and synthetic accounts. Positions measure the top of the control from the document start, in CSS pixels.
+
+| Width | Add break | Save hours after adding a break | First Write response, all → filtered |
+| --- | --- | --- | --- |
+| 320 | 633 → 531 | 1700 → 1423 | 1461 → 343 |
+| 360 | 575 → 473 | 1600 → 1347 | 1341 → 319 |
+| 412 | 489 → 473 | 1349 → 1347 | 1261 → 319 |
+
+- A 15:00–20:00 shift previously inserted an invalid 13:00–14:00 break. Getting to 17:00–18:00 now takes Add alone instead of Add plus two field edits. Save remains explicit. The suggestion considers working hours and other breaks, leaves a 30-minute slot and falls back to blank inputs if no suitable suggestion exists. It cannot check existing bookings, so server safeguards still apply.
+- Profile, Contact and Hours each take one tap instead of opening the picker and selecting an option. The shortcuts cost 68 pixels of vertical space. All ten sections remain available.
+- The 40-review fixture starts with four answered reviews. One tap shows the eight unanswered reviews with Write response in view. All remains the default. Back keeps changed text in memory for the current page, returns focus and allows Resume or Discard. Leaving the page can lose drafts. Only explicit Publish sends a valid response.
+- The new fixture checks keyboard entry, no horizontal overflow, overlapping and out-of-hours breaks, practice draft isolation, copy without overwriting weekends, failed save and identical retry, settings Back with unsaved edits, review focus, blank submission rejection and draft recovery. At 360 it also checks review retry to empty and patient-role redirects without extra protected reads. No review was published.
+- No connected device or KVM. Browser callbacks simulate Back. Physical install and update, WebView layout, time picker, system keyboard and TalkBack still need device checks. Next check larger system text and landscape, then audit clinic service and dentist roster editing.
+
+Validation passed 430 Angular tests, ESLint, asset smoke, Gradle preview assembly and unit task, 35 browser scenario groups across nine extracted-asset scripts, ZIP integrity, alignment and v1/v2 signatures with the original certificate. APK SHA-256 b85aa232c1258e49839dc8219f249bd5c9678d9076f6aecdb1fb26ff1a942999.

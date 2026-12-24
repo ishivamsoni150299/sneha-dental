@@ -186,7 +186,7 @@ interface Practice { id: string; name: string; city: string; status: string; sch
                           </div>
                           @if (problem) { <p class="ui-error" [id]="day.key + '-break-error-' + j" role="alert">{{ problem }}</p> }
                         }
-                        <button type="button" (click)="hours[i].breaks.push({start:'13:00', end:'14:00'})" [disabled]="hours[i].breaks.length >= 10" class="ui-btn ui-btn-ghost mt-2">+ Add break</button>
+                        <button type="button" (click)="addBreak(i)" [disabled]="hours[i].breaks.length >= 10" class="ui-btn ui-btn-ghost mt-2">+ Add break</button>
                         @if (i === 0 && copyTargets().length) {
                           <button type="button" class="ui-btn ui-btn-secondary mt-2 w-full whitespace-normal"
                             (click)="copyMonday()">Copy to {{ copyTargetNames() }}{{ hours[0].breaks.length ? ' (with breaks)' : '' }}</button>
@@ -317,6 +317,49 @@ export class ProfessionalWorkspaceComponent implements OnInit {
     if (!day.start || !day.end) return 'Enter opening and closing times.';
     const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
     return minutes(day.end) - minutes(day.start) < 30 ? 'Allow at least 30 minutes between opening and closing.' : '';
+  }
+
+  addBreak(index: number): void {
+    const day = this.hours[index];
+    if (!day.enabled || this.saving() || day.breaks.length >= 10) return;
+    if (!this.android) {
+      day.breaks.push({ start: '13:00', end: '14:00' });
+      return;
+    }
+    const name = `${this.days[index].key}-break-start-${day.breaks.length}`;
+    const practice = this.selectedId;
+    day.breaks.push(this.suggestBreak(day));
+    afterNextRender(() => {
+      if (practice !== this.selectedId) return;
+      const field = this.timeFields().find(item => item.nativeElement.name === name)?.nativeElement;
+      field?.focus({ preventScroll: true });
+      field?.closest('.professional-schedule-break')?.scrollIntoView({ block: 'center' });
+    }, { injector: this.visitInjector });
+  }
+
+  private suggestBreak(day: Day): Day['breaks'][number] {
+    const blank = { start: '', end: '' };
+    if (this.invalidDay(day)) return blank;
+    const minutes = (value: string) => Number(value.slice(0, 2)) * 60 + Number(value.slice(3, 5));
+    const time = (n: number) => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
+    const open = minutes(day.start);
+    const close = minutes(day.end);
+    const free = (start: number, end: number) =>
+      day.breaks.every(pause => start >= minutes(pause.end) || end <= minutes(pause.start));
+    // Preserve lunch where possible. Otherwise prefer the middle of the shift.
+    // Keep an uninterrupted appointment available, even on short shifts.
+    const starts: number[] = [];
+    for (let t = open; t + 30 <= close; t += 30) {
+      if (free(t, t + 30)) starts.push(t);
+    }
+    for (const length of [60, 30]) {
+      const candidates = starts.filter(t => t + length <= close && free(t, t + length)
+        && starts.some(slot => slot + 30 <= t || slot >= t + length));
+      const distance = (t: number) => Math.abs(t * 2 + length - open - close);
+      const start = candidates.includes(780) ? 780 : candidates.sort((a, b) => distance(a) - distance(b))[0];
+      if (start !== undefined) return { start: time(start), end: time(start + length) };
+    }
+    return blank;
   }
 
   breakError(day: Day, index: number): string {

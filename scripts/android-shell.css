@@ -327,3 +327,24 @@ html[data-mdp-android] .credential-heading { display:flex; gap:6px; align-items:
   .phone-setup .setup-day input { padding-inline:2px; font-size:14px; }
   .phone-setup .setup-day > div { gap:2px; }
 }
+
+/* Keep the shift, break and its remove action together on narrow phones. */
+@media (max-width:767px) {
+  .professional-workspace section.ui-card:has(form[data-practice]) { padding:12px; margin-top:8px; }
+  .professional-workspace form[data-practice] .professional-opening-hours,
+  .professional-workspace form[data-practice] .professional-schedule-break {
+    grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px;
+  }
+  .professional-workspace form[data-practice] .professional-schedule-break {
+    padding:8px; margin-inline:-6px; background:var(--ui-primary-soft);
+  }
+  .professional-workspace form[data-practice] input[type=time] { padding-inline:3px; font-size:15px; }
+  .professional-schedule-day button { min-height:44px; }
+  .clinic-settings-shell .settings-progress-card { padding-block:10px; }
+  .clinic-settings-shell nav.settings-tab-bar { display:flex; flex-wrap:wrap; gap:4px; }
+  .clinic-settings-shell nav.settings-tab-bar button { min-height:44px; padding:6px; }
+  .clinic-settings-shell nav.settings-tab-bar button:nth-child(n+4) { display:none; }
+  .clinic-reviews-page .ui-card { padding:14px; overflow-wrap:anywhere; }
+  .clinic-reviews-page .review-response-actions button { min-height:44px; }
+  .clinic-reviews-page textarea { font-size:16px; }
+}
