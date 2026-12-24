@@ -1,0 +1,12 @@
+{
+  "appId": "com.mydentalplatform.preview",
+  "appName": "MyDentalPlatform",
+  "webDir": "dist/android",
+  "server": { "hostname": "mydentalplatform.com", "androidScheme": "https", "cleartext": false },
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false,
+    "adjustMarginsForEdgeToEdge": "auto",
+    "loggingBehavior": "none"
+  }
+}

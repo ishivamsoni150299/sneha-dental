@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">MyDentalPlatform</string>
+    <string name="title_activity_main">MyDentalPlatform</string>
+    <string name="package_name">com.mydentalplatform.preview</string>
+    <string name="custom_url_scheme">com.mydentalplatform.preview</string>
+</resources>
