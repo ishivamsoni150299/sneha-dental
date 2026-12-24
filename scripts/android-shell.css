@@ -218,3 +218,74 @@ html[data-mdp-android] .queue-reset { min-height: 44px; color: var(--ui-primary)
 .record-rows button:focus-visible { outline:3px solid var(--ui-primary); outline-offset:-3px; }
 .clinic-patients-page button, app-admin-patients dialog button { min-height:44px; }
 app-admin-patients dialog { overflow-wrap:anywhere; }
+
+/* Patient discovery, profile and appointment selection share the same visual hierarchy. */
+@media (max-width: 767px) {
+  html[data-mdp-android] .discovery-hero.android-home:not(.video-search) {
+    background:linear-gradient(155deg,var(--ui-primary-soft),var(--ui-surface-muted) 65%,var(--ui-surface));
+  }
+  html[data-mdp-android] .android-home h1:has(.care-mark) {
+    display:flex; align-items:center; justify-content:space-between;
+    font-size:clamp(1.55rem,7vw,2rem); line-height:1.15; letter-spacing:-.04em;
+  }
+  .care-mark { width:22%; max-width:84px; flex:none; }
+  html[data-mdp-android] .android-home .directory-search {
+    margin-top:6px; border-radius:var(--ui-radius-lg); padding-inline:16px;
+    border:1px solid var(--ui-line); box-shadow:0 6px 20px color-mix(in srgb,var(--ui-ink) 5%,transparent);
+  }
+  html[data-mdp-android] .android-home.video-search .directory-search { margin-top:0; padding-inline:12px; }
+  html[data-mdp-android] .android-home .ui-field { background:var(--ui-surface-muted); color:var(--ui-ink); }
+  html[data-mdp-android] .android-home input::placeholder { color:var(--ui-ink-muted); opacity:1; }
+  html[data-mdp-android] :is(.android-home,.video-options,app-dentist-profile,.booking-checkout) .ui-btn-primary {
+    min-height:48px; border-radius:var(--ui-radius-sm); font-weight:700; font-size:var(--ui-text-md);
+  }
+  html[data-mdp-android] .video-results .video-row {
+    border-radius:var(--ui-radius-lg); padding:14px; gap:6px; background:var(--ui-surface);
+    box-shadow:0 4px 15px color-mix(in srgb,var(--ui-ink) 5%,transparent);
+  }
+  html[data-mdp-android] .video-row .video-identity { gap:10px; }
+  html[data-mdp-android] .video-row .video-price { color:var(--ui-ink); font-size:19px; }
+  html[data-mdp-android] .video-options .listing-details summary { min-height:44px; font-weight:600; }
+  html[data-mdp-android] .video-options .slot-options { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin:0 0 4px; }
+  html[data-mdp-android] .video-options .slot-options a {
+    display:grid; place-items:center; min-height:46px; padding:4px 1px; font:700 14px/1.3 var(--ui-font-sans);
+    background:var(--ui-primary-soft); color:var(--ui-primary-hover); border:0; border-radius:var(--ui-radius-xs);
+  }
+  html[data-mdp-android] .video-options .slot-options a:focus-visible { outline:3px solid var(--ui-primary); }
+  html[data-mdp-android] app-dentist-profile section[aria-labelledby="dentist-name"] {
+    padding-block:12px 18px; gap:18px; border:0;
+  }
+  app-dentist-profile #dentist-name { letter-spacing:-.03em; }
+  html[data-mdp-android] [aria-labelledby="dentist-name"] > div:last-child {
+    background:var(--ui-primary-soft); border-radius:var(--ui-radius-lg); padding:16px;
+  }
+  html[data-mdp-android] [aria-label="Dentist details"] {
+    padding:16px; border:1px solid var(--ui-line); border-radius:var(--ui-radius-md); background:var(--ui-surface-muted);
+  }
+  html[data-mdp-android] [aria-label="Dentist details"] dl { font-size:15px; row-gap:10px; }
+  html[data-mdp-android] .booking-checkout .booking-title { letter-spacing:-.03em; font-weight:700; }
+  html[data-mdp-android] .booking-checkout .booking-provider { font-size:var(--ui-text-md); color:var(--ui-ink-soft); font-weight:600; }
+  html[data-mdp-android] .booking-checkout .booking-intro > p.text-ui-ink-muted {
+    background:var(--ui-primary-soft); color:var(--ui-ink); padding:8px 10px;
+    border-radius:var(--ui-radius-sm); font-weight:600; margin-top:8px;
+  }
+  html[data-mdp-android] .booking-checkout [aria-label="Appointment dates"] button { border-radius:var(--ui-radius-sm); }
+}
+@media (min-width:768px) { .care-mark { display:none; } }
+@media (max-width:767px) {
+  html[data-mdp-android] .video-row .video-price { flex-shrink:0; overflow-wrap:anywhere; }
+  html[data-mdp-android] .video-row .video-identity > div { min-width:0; overflow-wrap:anywhere; }
+  html[data-mdp-android] .video-row .video-options .more-times { min-height:48px; }
+  html[data-mdp-android] .android-home + .results-section:has(.empty-state-helpful):not(:has(.result-sort,.today-filter)) .results-heading {
+    display:grid; grid-template-columns:minmax(0,1fr) auto; margin-bottom:10px;
+  }
+  html[data-mdp-android] .android-home + .results-section:has(.empty-state-helpful):not(:has(.result-sort,.today-filter)) .results-title {
+    display:grid; gap:2px; overflow-wrap:anywhere;
+  }
+  html[data-mdp-android] .android-home + .results-section:has(.empty-state-helpful):not(:has(.result-sort,.today-filter)) .results-title h2 { font-size:18px; }
+  html[data-mdp-android] .android-home + .results-section .empty-state-helpful { padding:14px; gap:12px; }
+  html[data-mdp-android] .android-home + .results-section .empty-copy h2 { margin:0; font-size:18px; }
+  html[data-mdp-android] .android-home + .results-section .empty-copy p { line-height:1.4; margin-top:6px; }
+  html[data-mdp-android] .android-home + .results-section .empty-actions { margin-top:10px; }
+  html[data-mdp-android] .android-home + .results-section .empty-actions .ui-btn { min-height:46px; white-space:normal; }
+}

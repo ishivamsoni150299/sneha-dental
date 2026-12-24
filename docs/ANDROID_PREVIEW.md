@@ -1,12 +1,12 @@
 # MyDentalPlatform Android phone preview
 
-This is a private sideload build of the shared Angular 20 app, package `com.mydentalplatform.preview`, version 1.9-preview (10). It uses Capacitor 7 and the existing Spring endpoints. The Android project lives on `android/test-apk` and requires no web or API deployment. The website build still uses its own index.
+This is a private sideload build of the shared Angular 20 app, package `com.mydentalplatform.preview`, version 1.10-preview (11). It uses Capacitor 7 and the existing Spring endpoints. The Android project lives on `android/test-apk` and requires no web or API deployment. The website build still uses its own index.
 
 ## Install on a test phone
 
 1. Update Android System WebView and Chrome. The manifest allows API 23 or later. Use a recent Android version with a current WebView for Angular, secure cookies and WebRTC.
-2. Download the APK directly from your private saved files. Compare its SHA-256 with the supplied checksum, for example with `sha256sum MyDentalPlatform-1.9-preview.apk` on a computer.
-3. Open the file in Files. If prompted, temporarily allow that app to install unknown apps. Tap Update over any earlier preview, or Install on a new phone. If Android refuses the update, stop and keep the existing install. Turn that permission back off after installation or cancellation. Keep Play Protect enabled. On a development device, `adb install -r MyDentalPlatform-1.9-preview.apk` is an alternative.
+2. Download the APK directly from your private saved files. Compare its SHA-256 with the supplied checksum, for example with `sha256sum MyDentalPlatform-1.10-preview.apk` on a computer.
+3. Open the file in Files. If prompted, temporarily allow that app to install unknown apps. Tap Update over any earlier preview, or Install on a new phone. If Android refuses the update, stop and keep the existing install. Turn that permission back off after installation or cancellation. Keep Play Protect enabled. On a development device, `adb install -r MyDentalPlatform-1.10-preview.apk` is an alternative.
 4. Open MyDentalPlatform. Check the directory, profile, keyboard, Back and offline indicator. Location is optional. Decline camera and microphone unless testing a permitted call. Stop before submitting forms, requesting codes, starting calls or entering booking flows that can create holds.
 
 **The installed app uses live services.** Synthetic fixtures exist only in automated tests. Use no real patient information. Do not use this preview for clinical care. The non-debuggable build uses a local Android debug signing key for testing. It has no store listing or automatic updates. A later build signed with another key requires uninstalling the preview first, which clears local app data.
@@ -32,6 +32,8 @@ CHROME_BIN=/usr/bin/chromium node scripts/android-booking.mjs "$out/assets/publi
 CHROME_BIN=/usr/bin/chromium node scripts/android-video.mjs "$out/assets/public"
 CHROME_BIN=/usr/bin/chromium node scripts/android-visits.mjs "$out/assets/public"
 CHROME_BIN=/usr/bin/chromium node scripts/android-workspaces.mjs "$out/assets/public"
+CHROME_BIN=/usr/bin/chromium node scripts/android-records.mjs "$out/assets/public"
+CHROME_BIN=/usr/bin/chromium node scripts/android-discovery.mjs "$out/assets/public"
 ```
 
 ## Integration and test boundaries
@@ -127,3 +129,19 @@ On 150 synthetic records, search moved from y=198 to 117 at 320, 360 and 412 CSS
 No ADB device or KVM available. Extracted Chromium testing cannot confirm native keyboard, TalkBack, physical Back, or Android task-switcher privacy. Next inspect clinic review moderation and settings navigation with fixtures, plus physical device checks for long lists and soft keyboard resizing. No real record access, calls or writes.
 
 Verified Angular 430/430, lint, Gradle preview and unit tasks, APK v1/v2 signatures, alignment, ZIP and asset smoke. Extracted Chromium checks passed for records, staff workspaces, enquiries, visits, video, discovery and booking. The visits fixture twice sampled Save before rendering settled. It now waits up to two seconds for the same enabled button after selecting a slot and retains both disabled and enabled assertions.
+
+## 1.10 patient discovery and video booking
+
+Includes the 1.9 patient directory. Compare 1.9 (87eff5a) with this build using scripts/android-discovery.mjs, SHOTS set to an output prefix and BASELINE=1 only for the earlier APK. Each comparison shows 1.9 on the left and 1.10 on the right, in order from home through video listings, profile and booking. Both use intercepted synthetic records, no in-clinic matches, two video dentists, an initials fallback, ₹0 and ₹400 fees and tomorrow's slots. No network services or location permission needed. The original tooth illustration is decorative and static. The phone styles use the shared colour, typography and radius tokens.
+
+| Width × 740 CSS px | Empty-state video action y | Profile action y | First booking time y |
+| --- | --- | --- | --- |
+| 320 | 704 → 600 | 335 → 320 | 481 → 493 |
+| 360 | 704 → 607 | 335 → 320 | 433 → 465 |
+| 412 | 610 → 596 | 315 → 300 | 433 → 445 |
+
+The profile button grew from 44 to 48px. Up to three available times now appear directly, with All video times for the full picker. Choosing a displayed slot from the card takes one activation instead of expanding then choosing. The same booking route checks availability and requires sign-in. The selected 10:00 time survived navigation at all three widths. No additional typing changes. The expanded times make each card taller, showing less of the following card. The highlighted fee adds up to 32px above the booking times but all three sample times fit. Sampled text contrast was 8.86:1 on slot links and 6.14:1 for the primary card action. The script checks 44px targets on slots, reduced-motion rendering and no page overflow.
+
+Package and certificate match both 1.8 and 1.9 with a higher version code. ADB listed no device and KVM was unavailable. Installation over an existing preview, native WebView, TalkBack, IME, camera, microphone and real external handoffs remain unverified. Next review long names, real photo crops using licensed fixtures, larger text, multilingual labels and multi-practice video choices. Clinic reviews and settings still need their own mobile passes.
+
+1.10 checks passed Angular 430/430, ESLint, Gradle assembly and unit task, asset smoke, APK v1 and v2 signature, ZIP and alignment. All seven Android fixture scripts passed against extracted APK assets. The visits fixture initially used UTC yesterday during the first hours of the India clinic day. Switching the fixture to Asia/Kolkata restored its same-day and cancellation assertions without changing application rules.

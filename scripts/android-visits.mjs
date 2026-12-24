@@ -6,7 +6,8 @@ import {resolve,sep} from 'node:path';
 
 const root=resolve(process.argv[2] || 'dist/android');
 const origin='https://mydentalplatform.com';
-const date=offset=>new Date(Date.now()+offset*86400000).toISOString().slice(0,10);
+const clinicDay=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata'});
+const date=offset=>clinicDay.format(new Date(Date.now()+offset*86400000));
 const visit={id:'v1',bookingRef:'FIXTURE-01',clinicName:'Example Dental',doctorName:'Dr. Example',
   doctorId:'d1',clinicId:'c1',clinicPhone:'+910000000000',clinicAddress:'Test Avenue',
   consultationMode:'video',date:date(3),time:'10:00',status:'confirmed',service:'Checkup'};

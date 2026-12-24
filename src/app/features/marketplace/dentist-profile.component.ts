@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { DOCUMENT, ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -22,6 +22,7 @@ import { SeoService } from '../../core/services/seo.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DentistProfileComponent implements OnInit {
+  private readonly android = !!inject(DOCUMENT).documentElement.dataset['mdpAndroid'];
   private readonly route = inject(ActivatedRoute);
   private readonly fb = inject(FormBuilder);
   private readonly marketplace = inject(MarketplaceService);
@@ -170,6 +171,7 @@ export class DentistProfileComponent implements OnInit {
   }
 
   doctorInitials(name: string): string {
+    if (this.android) name = name.replace(/^dr\.?\s+/i, '');
     return name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase();
   }
 
