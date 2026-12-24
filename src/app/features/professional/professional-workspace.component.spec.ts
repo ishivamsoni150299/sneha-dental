@@ -1,13 +1,22 @@
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { AuthenticatedApiService } from '../../core/services/authenticated-api.service';
+import { AuthFacade } from '../../core/services/auth-facade.service';
 import { ProfessionalWorkspaceComponent } from './professional-workspace.component';
 
 describe('ProfessionalWorkspaceComponent', () => {
   let api: jasmine.SpyObj<AuthenticatedApiService>;
   beforeEach(() => {
     api = jasmine.createSpyObj('AuthenticatedApiService', ['fetch']);
-    TestBed.configureTestingModule({ imports: [ProfessionalWorkspaceComponent], providers: [provideRouter([]), { provide: AuthenticatedApiService, useValue: api }] });
+    TestBed.configureTestingModule({
+      imports: [ProfessionalWorkspaceComponent],
+      providers: [
+        provideRouter([]),
+        { provide: AuthenticatedApiService, useValue: api },
+        // The real facade schedules a session restore that can outlive this fixture.
+        { provide: AuthFacade, useValue: jasmine.createSpyObj<AuthFacade>('AuthFacade', ['logout']) },
+      ],
+    });
   });
   it('loads existing breaks and days off and preserves them on save', async () => {
     const component = TestBed.createComponent(ProfessionalWorkspaceComponent).componentInstance;
