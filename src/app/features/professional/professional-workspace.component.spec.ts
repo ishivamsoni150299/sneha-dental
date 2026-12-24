@@ -69,6 +69,60 @@ describe('ProfessionalWorkspaceComponent', () => {
     expect(component.daysOff).toEqual([]);
     expect(component.dateError()).toBeNull();
   });
+  it('blocks overlapping or out-of-shift breaks before saving and accepts adjacent intervals in either order', async () => {
+    const component = TestBed.createComponent(ProfessionalWorkspaceComponent).componentInstance;
+    component.practices.set([{ id: 'a', name: 'A', city: 'Delhi', status: 'active', schedule: {} }]);
+    component.selectLocation('a');
+    const mon = component.hours[0];
+    mon.enabled = true;
+    mon.breaks = [{ start: '13:00', end: '14:00' }, { start: '12:00', end: '13:01' }];
+    expect(component.breakError(mon, 1)).toContain('overlaps break 1');
+    expect(component.copyTargets()).toEqual([]);
+    await component.saveSchedule();
+    expect(api.fetch).not.toHaveBeenCalled();
+    mon.breaks[1].start = '08:00';
+    expect(component.breakError(mon, 1)).toContain('working hours');
+    mon.breaks[1] = { start: '12:00', end: '13:00' };
+    expect(component.breakError(mon, 1)).toBe('');
+    api.fetch.and.resolveTo(new Response(null, { status: 204 }));
+    await component.saveSchedule();
+    expect(api.fetch).toHaveBeenCalledTimes(1);
+    expect(component.hasChanges()).toBeFalse();
+  });
+
+  it('retains independent location drafts and never redirects a pending save to another practice', async () => {
+    const component = TestBed.createComponent(ProfessionalWorkspaceComponent).componentInstance;
+    component.practices.set(['a', 'b'].map(id => ({ id, name: id, city: 'Delhi', status: 'active', schedule: {} })));
+    component.selectLocation('a');
+    component.hours[0].enabled = true;
+    component.daysOff = ['2030-03-14'];
+    component.editedDays.add(3);
+    component.selectLocation('b');
+    expect(component.hasChanges()).toBeFalse();
+    component.pendingDate = '2030-05-01';
+    component.selectLocation('a');
+    expect(component.daysOff).toEqual(['2030-03-14']);
+    expect(component.copyTargets()).toEqual([1, 2, 4]);
+    let finish!: (value: Response) => void;
+    api.fetch.and.returnValue(new Promise(resolve => { finish = resolve; }));
+    const saving = component.saveSchedule();
+    component.selectLocation('b');
+    await component.saveSchedule();
+    expect(component.selectedId).toBe('a');
+    expect(api.fetch).toHaveBeenCalledTimes(1);
+    expect(api.fetch.calls.first().args[0]).toBe('/api/providers/me/locations/a/schedule');
+    finish(new Response(null, { status: 204 }));
+    await saving;
+    component.selectLocation('b');
+    expect(component.pendingDate).toBe('2030-05-01');
+    component.discardHours();
+    expect(component.pendingDate).toBe('');
+    expect(component.hasChanges()).toBeFalse();
+    component.selectLocation('a');
+    expect(component.hours[0].enabled).toBeTrue();
+    expect(api.fetch).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps schedule edits after a conflict and shows the error', async () => {
     const component = TestBed.createComponent(ProfessionalWorkspaceComponent).componentInstance;
     component.practices.set([{ id: 'location-1', name: 'Practice', city: 'Noida', status: 'active', schedule: {} }]);
@@ -80,6 +134,28 @@ describe('ProfessionalWorkspaceComponent', () => {
     expect(component.hours[0].enabled).toBeTrue();
     expect(component.saving()).toBeFalse();
   });
+  it('keeps the weekday controls aligned when switching immediately after a toggle', async () => {
+    spyOn(ProfessionalWorkspaceComponent.prototype, 'ngOnInit').and.resolveTo();
+    const fixture = TestBed.createComponent(ProfessionalWorkspaceComponent);
+    const component = fixture.componentInstance;
+    component.practices.set(['a', 'b'].map(id => ({ id, name: id, city: 'Delhi', status: 'active', schedule: {} })));
+    component.selectLocation('a');
+    component.tab.set('availability');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const tuesday = () => fixture.nativeElement.querySelector('[aria-label="Tuesday"] input') as HTMLInputElement;
+    tuesday().click();
+    component.selectLocation('b');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(tuesday().checked).toBeFalse();
+    expect(component.hours[1].enabled).toBeFalse();
+    component.selectLocation('a');
+    fixture.detectChanges();
+    expect(tuesday().checked).toBeTrue();
+    expect(component.hours[1].enabled).toBeTrue();
+  });
+
   it('only asks for a practice choice when more than one practice exists', () => {
     const practice = { id: 'location-1', name: 'Practice One', city: 'Noida', status: 'active', schedule: {} };
     spyOn(ProfessionalWorkspaceComponent.prototype, 'ngOnInit').and.resolveTo();

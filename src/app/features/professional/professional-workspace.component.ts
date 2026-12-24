@@ -142,27 +142,36 @@ interface Practice { id: string; name: string; city: string; status: string; sch
               } @else {
                 <label class="mt-5 block text-sm font-semibold">Practice location
                   <select [ngModel]="selectedId" (ngModelChange)="selectLocation($event)" [disabled]="saving()" class="ui-field mt-2 text-base">
-                    @for (practice of practices(); track practice.id) { <option [value]="practice.id">{{ practice.name }} · {{ practice.city }}</option> }
+                    @for (practice of practices(); track practice.id) { <option [value]="practice.id">{{ practice.name }} · {{ practice.city }}{{ drafts.has(practice.id) ? ' · Unsaved' : '' }}</option> }
                   </select>
                 </label>
               }
-              <form (ngSubmit)="saveSchedule()">
+              @if (drafts.size) {
+                <p class="ui-helper mt-2" role="status">Other unsaved hours: {{ draftNames() }}. Switch back to save before leaving this workspace.</p>
+              }
+              <!-- Recreate native controls when switching practices, even before a pending form render. -->
+              @for (locationId of [selectedId]; track locationId) {
+              <form (ngSubmit)="saveSchedule()" [attr.data-practice]="locationId">
                 <fieldset [disabled]="saving()" class="mt-4 min-w-0">
                   <legend class="ui-label">Select your working days</legend>
                   @for (day of days; track day.key; let i = $index) {
                     <div class="professional-schedule-day border-b border-ui-line py-2" role="group" [attr.aria-label]="day.label">
-                      <label class="flex min-h-11 items-center gap-3 font-semibold"><input type="checkbox" #dayToggle [(ngModel)]="hours[i].enabled" (change)="editedDays.add(i)" [name]="day.key + '-enabled'" class="h-5 w-5 accent-blue-600">{{ day.label }}</label>
+                      <label class="flex min-h-11 items-center gap-3 font-semibold"><input type="checkbox" #dayToggle [checked]="hours[i].enabled" (change)="hours[i].enabled = dayToggle.checked; editedDays.add(i)" [name]="day.key + '-enabled'" class="h-5 w-5 accent-blue-600">{{ day.label }}</label>
                       @if (hours[i].enabled) {
+                        @let shiftError = hoursError(hours[i]);
                         <div class="professional-opening-hours mt-2 grid grid-cols-2 gap-3">
-                          <label class="text-sm text-ui-ink-muted">Opens<input type="time" required [(ngModel)]="hours[i].start" [name]="day.key + '-start'" class="ui-field mt-1 min-w-0 text-base"></label>
-                          <label class="text-sm text-ui-ink-muted">Closes<input type="time" required [(ngModel)]="hours[i].end" [name]="day.key + '-end'" class="ui-field mt-1 min-w-0 text-base"></label>
+                          <label class="text-sm text-ui-ink-muted">Opens<input type="time" required #timeField [attr.aria-invalid]="!!shiftError" [attr.aria-describedby]="shiftError ? day.key + '-hours-error' : null" [(ngModel)]="hours[i].start" [name]="day.key + '-start'" class="ui-field mt-1 min-w-0 text-base"></label>
+                          <label class="text-sm text-ui-ink-muted">Closes<input type="time" required #timeField [attr.aria-invalid]="!!shiftError" [attr.aria-describedby]="shiftError ? day.key + '-hours-error' : null" [(ngModel)]="hours[i].end" [name]="day.key + '-end'" class="ui-field mt-1 min-w-0 text-base"></label>
                         </div>
+                        @if (shiftError) { <p class="ui-error" [id]="day.key + '-hours-error'" role="alert">{{ shiftError }}</p> }
                         @for (pause of hours[i].breaks; track $index; let j = $index) {
+                          @let problem = breakError(hours[i], j);
                           <div class="professional-schedule-break mt-3 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-2">
-                            <label class="text-xs text-ui-ink-muted">Break starts<input type="time" required [(ngModel)]="pause.start" [name]="day.key + '-break-start-' + j" class="ui-field mt-1 min-w-0 text-base"></label>
-                            <label class="text-xs text-ui-ink-muted">Break ends<input type="time" required [(ngModel)]="pause.end" [name]="day.key + '-break-end-' + j" class="ui-field mt-1 min-w-0 text-base"></label>
+                            <label class="text-xs text-ui-ink-muted">Break starts<input type="time" required #timeField [attr.aria-invalid]="!!problem" [attr.aria-describedby]="problem ? day.key + '-break-error-' + j : null" [(ngModel)]="pause.start" [name]="day.key + '-break-start-' + j" class="ui-field mt-1 min-w-0 text-base"></label>
+                            <label class="text-xs text-ui-ink-muted">Break ends<input type="time" required #timeField [attr.aria-invalid]="!!problem" [attr.aria-describedby]="problem ? day.key + '-break-error-' + j : null" [(ngModel)]="pause.end" [name]="day.key + '-break-end-' + j" class="ui-field mt-1 min-w-0 text-base"></label>
                             <button type="button" (click)="hours[i].breaks.splice(j, 1)" class="ui-btn ui-btn-ghost" [attr.aria-label]="'Remove ' + day.label + ' break ' + (j + 1)">Remove break</button>
                           </div>
+                          @if (problem) { <p class="ui-error" [id]="day.key + '-break-error-' + j" role="alert">{{ problem }}</p> }
                         }
                         <button type="button" (click)="hours[i].breaks.push({start:'13:00', end:'14:00'})" [disabled]="hours[i].breaks.length >= 10" class="ui-btn ui-btn-ghost mt-2">+ Add break</button>
                         @if (i === 0 && copyTargets().length) {
@@ -172,11 +181,11 @@ interface Practice { id: string; name: string; city: string; status: string; sch
                       }
                     </div>
                   }
-                  <details class="mt-3" [open]="daysOff.length > 0">
+                  <details class="mt-3" [open]="daysOff.length > 0 || !!pendingDate">
                     <summary class="ui-disclosure-summary">Days off ({{ daysOff.length }})</summary>
                     <label class="ui-label" for="day-off">Choose a date to block</label>
                     <div class="mt-2 flex flex-wrap gap-2">
-                      <input id="day-off" #dateInput type="date" class="ui-field min-w-0 flex-auto text-base" (input)="dateError.set(null)">
+                      <input id="day-off" #dateInput type="date" class="ui-field min-w-0 flex-auto text-base" [value]="pendingDate" (input)="pendingDate = dateInput.value; dateError.set(null)">
                       <button type="button" class="ui-btn ui-btn-secondary" (click)="addDayOff(dateInput)">Add date</button>
                     </div>
                     @if (dateError()) { <p class="ui-error" role="alert">{{ dateError() }}</p> }
@@ -187,9 +196,16 @@ interface Practice { id: string; name: string; city: string; status: string; sch
                       </div>
                     }
                   </details>
+                  @if (hasChanges()) {
+                    <p class="ui-helper mt-3">Unsaved hours for {{ selectedName() }}. Changes stay here until you leave this workspace.</p>
+                  }
                   <button class="ui-btn ui-btn-primary mt-4 w-full" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Save hours' }}</button>
+                  @if (hasChanges() && !saving()) {
+                    <button type="button" class="ui-btn ui-btn-ghost w-full" (click)="discardHours()">Discard changes for {{ selectedName() }}</button>
+                  }
                 </fieldset>
               </form>
+              }
             }
           </section>
         }
@@ -241,10 +257,50 @@ export class ProfessionalWorkspaceComponent implements OnInit {
   readonly dateError = signal<string | null>(null);
   readonly dateInput = viewChild<ElementRef<HTMLInputElement>>('dateInput');
   private readonly dayToggles = viewChildren<ElementRef<HTMLInputElement>>('dayToggle');
+  private readonly timeFields = viewChildren<ElementRef<HTMLInputElement>>('timeField');
+  readonly drafts = new Map<string, { hours: Day[]; daysOff: string[]; pendingDate: string; edited: number[] }>();
+  private baseline = '';
+  pendingDate = '';
+
+  selectedName(): string {
+    return this.practices().find(p => p.id === this.selectedId)?.name ?? 'this practice';
+  }
+
+  draftNames(): string {
+    return this.practices().filter(p => this.drafts.has(p.id)).map(p => p.name).join(', ');
+  }
+
+  private snapshot(): string {
+    return JSON.stringify([this.hours, this.daysOff, this.pendingDate]);
+  }
+
+  hasChanges(): boolean {
+    return !!this.baseline && this.snapshot() !== this.baseline;
+  }
+
+  hoursError(day: Day): string {
+    if (!day.start || !day.end) return 'Enter opening and closing times.';
+    const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+    return minutes(day.end) - minutes(day.start) < 30 ? 'Allow at least 30 minutes between opening and closing.' : '';
+  }
+
+  breakError(day: Day, index: number): string {
+    const pause = day.breaks[index];
+    if (!pause.start || !pause.end) return 'Enter both break times.';
+    if (pause.end <= pause.start) return 'End the break after it starts.';
+    if (pause.start < day.start || pause.end > day.end) return 'Keep this break within working hours.';
+    const match = day.breaks.findIndex((other, i) => i < index && other.start < pause.end && other.end > pause.start);
+    return match < 0 ? '' : `Break ${index + 1} overlaps break ${match + 1} (${day.breaks[match].start}–${day.breaks[match].end}). Change a time or remove this break.`;
+  }
+
+  private invalidDay(day: Day): boolean {
+    return day.enabled && (!!this.hoursError(day) || day.breaks.some((_, j) => !!this.breakError(day, j)));
+  }
+
   readonly editedDays = new Set<number>();
 
   copyTargets(): number[] {
-    if (!this.hours[0]?.enabled) return [];
+    if (!this.hours[0]?.enabled || this.invalidDay(this.hours[0])) return [];
     return [1, 2, 3, 4].filter(i => {
       const day = this.hours[i];
       return day && !this.editedDays.has(i) && !day.enabled && !day.breaks.length
@@ -273,6 +329,7 @@ export class ProfessionalWorkspaceComponent implements OnInit {
     }
     this.daysOff = [...this.daysOff, input.value].sort();
     this.dateError.set(null);
+    this.pendingDate = '';
     input.value = '';
   }
   reason = '';
@@ -331,6 +388,9 @@ export class ProfessionalWorkspaceComponent implements OnInit {
       if (request !== this.practiceRequest) return;
       this.verificationStatus.set(profile.verificationStatus);
       this.practices.set(profile.locations.filter(p => p.status === 'active'));
+      for (const id of this.drafts.keys()) {
+        if (!this.practices().some(p => p.id === id)) this.drafts.delete(id);
+      }
       if (this.pendingPracticeId && !this.practices().some(p => p.id === this.pendingPracticeId)) {
         this.practicesError.set('The saved practice is not available yet. Retry loading locations before setting hours.');
         return;
@@ -364,6 +424,21 @@ export class ProfessionalWorkspaceComponent implements OnInit {
     finally { this.busy.set(false); }
   }
   selectLocation(id: string): void {
+    if (this.saving()) return;
+    if (this.selectedId && this.hasChanges() && this.practices().some(p => p.id === this.selectedId)) {
+      this.drafts.set(this.selectedId, { hours: this.hours, daysOff: this.daysOff, pendingDate: this.pendingDate, edited: [...this.editedDays] });
+    }
+    this.restoreHours(id);
+  }
+
+  discardHours(): void {
+    if (this.saving()) return;
+    this.restoreHours(this.selectedId);
+    this.message.set(`Discarded changes for ${this.selectedName()}.`);
+    this.dayToggles()[0]?.nativeElement.focus();
+  }
+
+  private restoreHours(id: string): void {
     this.editedDays.clear();
     this.selectedId = id;
     const raw = this.practices().find(p => p.id === id)?.schedule ?? {};
@@ -373,13 +448,29 @@ export class ProfessionalWorkspaceComponent implements OnInit {
       return { enabled: saved?.enabled ?? false, start: saved?.start ?? '09:00', end: saved?.end ?? '17:00', breaks: structuredClone(saved?.breaks ?? []) };
     });
     this.daysOff = [...new Set((schedule['daysOff'] ?? []) as string[])].sort();
-    const date = this.dateInput()?.nativeElement;
-    if (date) date.value = '';
+    this.pendingDate = '';
+    this.baseline = this.snapshot();
+    const draft = this.drafts.get(id);
+    if (draft) {
+      this.hours = draft.hours;
+      this.daysOff = draft.daysOff;
+      this.pendingDate = draft.pendingDate;
+      draft.edited.forEach(i => this.editedDays.add(i));
+      this.drafts.delete(id);
+    }
+    this.error.set(null);
     this.dateError.set(null);
     this.message.set(null);
   }
   async saveSchedule(): Promise<void> {
-    if (this.saving() || !this.selectedId) return;
+    const id = this.selectedId;
+    if (this.saving() || !this.practices().some(p => p.id === id && p.status === 'active')) return;
+    if (this.hours.some(day => this.invalidDay(day))) {
+      const field = this.timeFields().find(item => item.nativeElement.getAttribute('aria-invalid') === 'true');
+      field?.nativeElement.focus();
+      field?.nativeElement.scrollIntoView({ block: 'center' });
+      return;
+    }
     const date = this.dateInput()?.nativeElement;
     if (date && (date.value || !date.validity.valid)) {
       this.addDayOff(date);
@@ -394,10 +485,11 @@ export class ProfessionalWorkspaceComponent implements OnInit {
     schedule['daysOff'] = [...this.daysOff];
     this.saving.set(true); this.error.set(null); this.message.set(null);
     try {
-      await this.request(`/api/providers/me/locations/${this.selectedId}/schedule`, { schedule });
-      this.practices.update(items => items.map(p => p.id === this.selectedId ? { ...p, schedule } : p));
-      this.message.set('Availability saved. Existing appointments are unchanged.');
-      if (this.verificationStatus() !== 'verified') {
+      await this.request(`/api/providers/me/locations/${id}/schedule`, { schedule });
+      this.practices.update(items => items.map(p => p.id === id ? { ...p, schedule } : p));
+      this.baseline = this.snapshot();
+      this.message.set(`Hours saved for ${this.selectedName()}. Existing appointments are unchanged.`);
+      if (!this.drafts.size && this.verificationStatus() !== 'verified') {
         this.saving.set(false);
         this.selectTab('profile');
         this.message.set('Hours saved. Review your profile and submit for verification when ready.');
