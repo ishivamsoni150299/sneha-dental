@@ -44,11 +44,11 @@
             } @else if (devicesChecked()) {
               <span class="stage-avatar"><i class="ph ph-video-camera-slash text-2xl" aria-hidden="true"></i></span>
               <h3>Camera not available</h3>
-              <p>You can still join with your microphone, or choose Listen only.</p>
+              <p>{{ android ? (micAvailable() ? 'Microphone preview only.' : 'Try the microphone alone or listen without sharing.') : 'You can still join with your microphone, or choose Listen only.' }}</p>
             } @else {
               <span class="stage-avatar"><i class="ph ph-user-focus text-2xl" aria-hidden="true"></i></span>
               <h3>See yourself before you join</h3>
-              <p>Your browser asks for camera and microphone permission when you test or join.</p>
+              <p>{{ android ? 'Preview uses your camera and microphone on this phone. Nothing is shared until you join.' : 'Your browser asks for camera and microphone permission when you test or join.' }}</p>
             }
           </div>
         }
@@ -76,8 +76,12 @@
               <div><p class="ui-caption">Your appointment with</p><p class="ui-title">{{ doctorName() }}</p></div>
             </div>
           }
-          <h3 id="prejoin-title">Ready to join?</h3>
-          <p class="prejoin-lede">Only you can see this preview. Check your devices before joining.</p>
+          <h3 id="prejoin-title">{{ android && !devicesReady() ? 'Choose how to join' : 'Ready to join?' }}</h3>
+          @if (android && !devicesReady()) {
+            <p class="prejoin-lede">Android may ask for permission. Preview does not start the call.</p>
+          } @else {
+            <p class="prejoin-lede">Only you can see this preview. Check your devices before joining.</p>
+          }
           <ul class="device-list" aria-label="Device status">
             <li>
               <i class="ph ph-video-camera" aria-hidden="true"></i><span class="device-name">Camera</span>
@@ -89,11 +93,23 @@
               @if (micOn()) { <meter min="0" max="100" [value]="micLevel()" aria-label="Microphone input level" class="mic-meter"></meter><span class="device-hint">Say something — the bar should move.</span> }
             </li>
           </ul>
+          @if (android && !devicesReady()) {
+            <button type="button" (click)="prepare()" [disabled]="busy()" class="ui-btn ui-btn-primary ui-btn-lg ui-btn-block">{{ busy() ? status() : devicesChecked() ? 'Retry camera and mic' : 'Preview camera and mic' }}</button>
+          } @else {
           <button type="button" (click)="join()" [disabled]="busy()" class="ui-btn ui-btn-primary ui-btn-lg ui-btn-block">
             @if (busy()) { <span class="call-spinner call-spinner-sm" aria-hidden="true"></span>{{ status() }} } @else { <i class="ph ph-video-camera text-lg" aria-hidden="true"></i>Join call }
           </button>
+          }
           <div class="prejoin-secondary">
+            @if (android) {
+              @if (devicesReady()) {
+                <button type="button" (click)="stopCheck()" [disabled]="busy()" class="ui-btn ui-btn-secondary">Stop preview</button>
+              } @else {
+                <button type="button" (click)="prepare(true)" [disabled]="busy()" class="ui-btn ui-btn-secondary">Test mic only</button>
+              }
+            } @else {
             <button type="button" (click)="prepare()" [disabled]="busy()" class="ui-btn ui-btn-secondary">{{ devicesChecked() ? 'Check again' : 'Test camera & mic' }}</button>
+            }
             <button type="button" (click)="join(true)" [disabled]="busy()" aria-describedby="listen-only-hint" class="ui-btn ui-btn-secondary">Listen only</button>
           </div>
           <p id="listen-only-hint" class="prejoin-hint">Listen only joins with camera and mic off. You can turn them on during the call.</p>

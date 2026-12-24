@@ -17,6 +17,11 @@ document.addEventListener('visibilitychange', updateConnection);
 
 const app = window.Capacitor?.Plugins?.App;
 app?.addListener('backButton', ({ canGoBack }) => {
+  const video = document.querySelector('app-native-video-room');
+  if (video) {
+    video.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', cancelable: true}));
+    return;
+  }
   const dialog = Array.from(document.querySelectorAll('dialog[open]')).pop();
   if (dialog) {
     if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close();

@@ -1,12 +1,12 @@
 # MyDentalPlatform Android phone preview
 
-This is a private sideload build of the shared Angular 20 app, package `com.mydentalplatform.preview`, version 1.3-preview (4). It uses Capacitor 7 and the existing Spring endpoints. The Android project lives on `android/test-apk` and requires no web or API deployment. The website build still uses its own index.
+This is a private sideload build of the shared Angular 20 app, package `com.mydentalplatform.preview`, version 1.4-preview (5). It uses Capacitor 7 and the existing Spring endpoints. The Android project lives on `android/test-apk` and requires no web or API deployment. The website build still uses its own index.
 
 ## Install on a test phone
 
 1. Update Android System WebView and Chrome. The manifest allows API 23 or later. Use a recent Android version with a current WebView for Angular, secure cookies and WebRTC.
-2. Download the APK directly from your private saved files. Compare its SHA-256 with the supplied checksum, for example with `sha256sum MyDentalPlatform-1.3-preview.apk` on a computer.
-3. Open the file in Files. If prompted, temporarily allow that app to install unknown apps. Tap Update over any earlier preview, or Install on a new phone. If Android refuses the update, stop and keep the existing install. Turn that permission back off after installation or cancellation. Keep Play Protect enabled. On a development device, `adb install -r MyDentalPlatform-1.3-preview.apk` is an alternative.
+2. Download the APK directly from your private saved files. Compare its SHA-256 with the supplied checksum, for example with `sha256sum MyDentalPlatform-1.4-preview.apk` on a computer.
+3. Open the file in Files. If prompted, temporarily allow that app to install unknown apps. Tap Update over any earlier preview, or Install on a new phone. If Android refuses the update, stop and keep the existing install. Turn that permission back off after installation or cancellation. Keep Play Protect enabled. On a development device, `adb install -r MyDentalPlatform-1.4-preview.apk` is an alternative.
 4. Open MyDentalPlatform. Check the directory, profile, keyboard, Back and offline indicator. Location is optional. Decline camera and microphone unless testing a permitted call. Stop before submitting forms, requesting codes, starting calls or entering booking flows that can create holds.
 
 **The installed app uses live services.** Synthetic fixtures exist only in automated tests. Use no real patient information. Do not use this preview for clinical care. The non-debuggable build uses a local Android debug signing key for testing. It has no store listing or automatic updates. A later build signed with another key requires uninstalling the preview first, which clears local app data.
@@ -29,6 +29,7 @@ out=$(mktemp -d)
 unzip -q "$apk" 'assets/*' -d "$out"
 CHROME_BIN=/usr/bin/chromium node scripts/android-smoke.mjs "$out/assets/public"
 CHROME_BIN=/usr/bin/chromium node scripts/android-booking.mjs "$out/assets/public"
+CHROME_BIN=/usr/bin/chromium node scripts/android-video.mjs "$out/assets/public"
 ```
 
 ## Integration and test boundaries
@@ -61,3 +62,12 @@ CHROME_BIN=/usr/bin/chromium node scripts/android-booking.mjs "$out/assets/publi
 - Reproduced a 1.2 picker race at 412 px. Selecting ₹1,000 and cancelling before the next paint could leave ₹1,000 displayed instead of ₹500. The Android sheet flushes pending changes before restoring applied values. Added a same-frame Back test.
 - Extracted APK Chromium checks at 320, 360 and 412 px covered visible loading, two dates, time selection, sign-in, change and keep time, optional details, keyboard focus, synthetic holds, unavailable deep link, work account isolation and required unchecked consent. Requests were intercepted. No real booking, call, message, login or payment. The filter and account suite includes offline recovery, synthetic refresh, role guard and session expiry. Angular 428 passed, lint passed, native origin test task up to date, ZIP, alignment and v1/v2 signing verified.
 - No attached device or KVM. Actual WebView rendering, gesture navigation, keyboard, cutouts and the upgrade to versionCode 4 need physical verification. Browser checks simulate reduced viewport space and the keyboard flag. See the 1.1 WebView 113 crash evidence above. Next investigate video permission denial and interrupted sessions with synthetic media, then simplify the patient, dentist and clinic dashboards.
+
+## 1.4 video preparation and interruptions
+
+- In 1.3 Join call could start device capture and connect in the same action. In 1.4 sharing requires Preview camera and mic or Test mic only, followed by Join call. Listen only still joins directly with capture off. This adds a deliberate step before sharing. Stop preview releases both devices.
+- Capacitor's BridgeWebChromeClient keeps one pending permission listener. Android now requests camera and microphone in one media operation to avoid two concurrent callbacks. The OS may show two prompts. No origin, native grant, role, consent, room policy or backend changes.
+- Going offline or hiding the document during setup stops the preview and invalidates pending device results. Returning does not start capture. Android Back uses the room's existing Escape path, including chat dismissal and leave confirmation. An established call still uses LiveKit's normal transient reconnect behavior. After a full disconnect the app releases tracks and requires a new explicit join. Room refresh and expiry checks still apply.
+- Browser fixtures use local APK assets, fake Chromium devices and intercepted APIs. No socket, live room, real account, booking or external message. Checks cover denial, missing devices, microphone only, explicit stop, hidden document, offline return and Back at 320×568, 360×740 and 844×390. Mock SDK tests cover an expired room, late grants, disconnect and deliberate listen-only rejoin. Native origin test task is unchanged.
+- No connected device or KVM. Native permission dialogs, Android background behavior, actual video transport, device routing, microphone and camera hardware need isolated staging on a current physical WebView. A real call was not attempted. Next review mobile patient appointment actions, then dentist and clinic dashboards.
+- Final 1.4 checks passed for all 430 Angular tests, lint, extracted video, booking and directory suites, asset smoke, ZIP integrity, alignment and v1/v2 APK signatures. Version code 5 retains the 1.3 certificate.

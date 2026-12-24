@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, HostListener, InjectionToken, OnDestroy, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DOCUMENT, ElementRef, HostListener, InjectionToken, OnDestroy, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import type { LocalTrack, Room, RemoteTrack } from 'livekit-client';
 import { CHAT_TOPIC, ConsultationChatComponent, ConsultationMessage } from './consultation-chat.component';
@@ -92,15 +92,51 @@ export class NativeVideoRoomComponent implements OnDestroy {
   private audioContext?: AudioContext;
   private meterFrame = 0;
 
-  async prepare(): Promise<void> {
-    if (this.busy() || this.destroyed) return;
+  readonly android = !!inject(DOCUMENT).documentElement.dataset['mdpAndroid'];
+
+  @HostListener('document:visibilitychange')
+  @HostListener('window:offline')
+  pausePreview(): void {
+    if (!this.android || this.connected() || this.destroyed || (!this.busy() && !this.tracks.length)) return;
+    if (!document.hidden && navigator.onLine) return;
+    this.release();
+    this.status.set('Preview stopped');
+    this.error.set('Camera and microphone off. Check your devices again when ready.');
+  }
+
+  stopCheck(): void {
+    if (this.connected() || this.busy()) return;
+    this.release();
+    this.error.set('');
+    this.status.set('Preview stopped');
+  }
+
+  private canStart(): boolean {
+    if (!this.android) return true;
+    if (!(Date.parse(this.session().expiresAt) > Date.now())) {
+      this.release();
+      this.error.set('This room has ended. Close it and return to your appointments.');
+      return false;
+    }
+    if (document.hidden || !navigator.onLine) {
+      this.error.set('Return to the app with an internet connection to continue.');
+      return false;
+    }
+    return true;
+  }
+
+  async prepare(audioOnly = false): Promise<void> {
+    if (this.busy() || this.destroyed || this.connected() || !this.canStart()) return;
     this.devicesAttempted = true;
     this.busy.set(true); this.error.set(''); this.status.set('Checking devices…');
     const attempt = this.generation;
     try {
       const sdk = await this.loadSdk();
       if (this.destroyed || attempt !== this.generation) return;
-      const results = await Promise.allSettled([
+      // Capacitor has one pending permission listener. Use a single Android media request.
+      const results = await Promise.allSettled(this.android ? [
+        sdk.createLocalTracks({ audio: true, video: audioOnly ? false : { resolution: sdk.VideoPresets.h720.resolution, facingMode: 'user' } }),
+      ] : [
         sdk.createLocalTracks({ audio: true, video: false }),
         sdk.createLocalTracks({ audio: false, video: { resolution: sdk.VideoPresets.h720.resolution, facingMode: 'user' } }),
       ]);
@@ -123,7 +159,8 @@ export class NativeVideoRoomComponent implements OnDestroy {
   }
 
   async join(listenOnly = false): Promise<void> {
-    if (this.busy() || this.connected() || this.destroyed) return;
+    if (this.busy() || this.connected() || this.destroyed || !this.canStart()) return;
+    if (this.android && !listenOnly && !this.devicesReady()) return;
     if (Date.parse(this.session().expiresAt) <= Date.now()) { this.error.set('This room has ended. Close it and return to your appointments.'); return; }
     const attempt = this.generation;
     this.error.set('');
@@ -167,7 +204,7 @@ export class NativeVideoRoomComponent implements OnDestroy {
       room.on(sdk.RoomEvent.MediaDevicesError, error => this.error.set(this.deviceError(error)));
       room.on(sdk.RoomEvent.Disconnected, () => {
         if (this.destroyed || this.room !== room) return;
-        this.release(); this.status.set('Call disconnected'); this.error.set('Your connection ended. Join again to return to your appointment.');
+        this.release(); this.status.set('Call disconnected'); this.error.set(this.android ? 'Disconnected. Camera and microphone stopped. Check devices or join with Listen only.' : 'Your connection ended. Join again to return to your appointment.');
       });
       await room.connect(session.url, session.token);
       if (this.destroyed || attempt !== this.generation) { await room.disconnect(); return; }
@@ -185,7 +222,7 @@ export class NativeVideoRoomComponent implements OnDestroy {
         this.elapsed.set(`${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`);
         if (Date.now() >= Date.parse(session.expiresAt)) this.leave();
       }, 1000);
-    } catch { if (!this.destroyed && attempt === this.generation) { this.release(); this.status.set('Could not connect'); this.error.set('Check your internet connection, then tap Join call to try again.'); } }
+    } catch { if (!this.destroyed && attempt === this.generation) { this.release(); this.status.set('Could not connect'); this.error.set(this.android ? 'Could not connect. Check your internet, then retry the preview or choose Listen only.' : 'Check your internet connection, then tap Join call to try again.'); } }
     finally { if (!this.destroyed && attempt === this.generation) this.busy.set(false); }
   }
 
@@ -274,6 +311,9 @@ export class NativeVideoRoomComponent implements OnDestroy {
   }
   private deviceError(error: unknown): string {
     const name = error instanceof Error ? error.name : '';
+    if (this.android && ['NotAllowedError', 'PermissionDeniedError', 'SecurityError'].includes(name)) {
+      return 'Access denied. Android Settings → Apps → MyDentalPlatform → Permissions.';
+    }
     if (name === 'NotAllowedError' || name === 'PermissionDeniedError') return 'Camera or microphone access is blocked. Allow access in your browser’s site settings, then check your devices again.';
     if (name === 'NotFoundError') return 'No camera or microphone was found. Connect your devices and try again.';
     if (name === 'NotReadableError') return 'Another app may be using your camera or microphone. Close it and try again.';

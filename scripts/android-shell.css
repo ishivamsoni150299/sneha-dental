@@ -86,3 +86,8 @@ html[data-mdp-android] .booking-checkout [aria-label="Appointment dates"] button
   font-size: .75rem;
   color: var(--ui-ink);
 }
+
+/* Keep Android Settings guidance readable on narrow phones. */
+@media (max-width: 480px) {
+  html[data-mdp-android] app-native-video-room .call-alert { max-height: 10rem; }
+}

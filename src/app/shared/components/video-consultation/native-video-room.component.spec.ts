@@ -27,6 +27,54 @@ describe('NativeVideoRoomComponent', () => {
     const view = TestBed.createComponent(NativeVideoRoomComponent);
     view.componentRef.setInput('session', session); view.detectChanges(); return view;
   }
+  describe('Android preview', () => {
+    beforeEach(() => { document.documentElement.dataset['mdpAndroid'] = 'true'; });
+    afterEach(() => { delete document.documentElement.dataset['mdpAndroid']; });
+
+    it('requires a fresh preview after disconnect and only reconnects on explicit join', async () => {
+      const view = fixture();
+      const component = view.componentInstance;
+      const refresh = jasmine.createSpy('refresh').and.resolveTo(session);
+      view.componentRef.setInput('refreshSession', refresh);
+      await component.join();
+      expect(createTracks).not.toHaveBeenCalled();
+      await component.prepare(true);
+      expect(room.connect).not.toHaveBeenCalled();
+      await component.join();
+      expect(component.connected()).toBeTrue();
+      const disconnect = room.on.calls.allArgs().find(args => args[0] === 'disconnected')![1] as () => void;
+      disconnect();
+      expect(audioTrack.stop).toHaveBeenCalled();
+      expect(component.devicesReady()).toBeFalse();
+      await component.join();
+      expect(room.connect).toHaveBeenCalledTimes(1);
+      await component.join(true);
+      expect(refresh).toHaveBeenCalledTimes(2);
+      expect(createTracks).toHaveBeenCalledTimes(1);
+      expect(room.connect).toHaveBeenCalledTimes(2);
+      view.destroy();
+    });
+
+    it('never captures for an expired room or publishes a late permission result', async () => {
+      const view = fixture();
+      const component = view.componentInstance;
+      view.componentRef.setInput('session', { ...session, expiresAt: new Date(0).toISOString() });
+      await component.prepare();
+      expect(createTracks).not.toHaveBeenCalled();
+      view.componentRef.setInput('session', session);
+      let grant!: (tracks: LocalTrack[]) => void;
+      createTracks.and.returnValue(new Promise<LocalTrack[]>(resolve => { grant = resolve; }));
+      const checking = component.prepare();
+      await Promise.resolve();
+      component.leave();
+      grant([audioTrack]);
+      await checking;
+      expect(audioTrack.stop).toHaveBeenCalled();
+      expect(room.connect).not.toHaveBeenCalled();
+      view.destroy();
+    });
+  });
+
   it('shows the booked provider during setup only when supplied', () => {
     const view = fixture();
     expect(view.nativeElement.querySelector('.consultation-identity')).toBeNull();
