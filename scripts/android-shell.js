@@ -77,6 +77,12 @@ app?.addListener('backButton', ({ canGoBack }) => {
     optional.focus();
     return;
   }
+  const setupBack = document.querySelector('app-signup [data-setup-back]');
+  if (setupBack) {
+    // A disabled fieldset still owns Back during submission and recovery.
+    if (!setupBack.matches(':disabled')) setupBack.click();
+    return;
+  }
   if (canGoBack) {
     history.back();
   } else {

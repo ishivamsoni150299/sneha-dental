@@ -1,7 +1,7 @@
 import { BillingService } from '../../../core/services/billing.service';
 import { BillingStatusComponent } from '../../../shared/components/billing-status/billing-status.component';
 import {
-  Component, ChangeDetectionStrategy, signal, computed,
+  DOCUMENT, Component, ChangeDetectionStrategy, signal, computed,
   inject, DestroyRef, OnInit, NgZone, afterNextRender, ElementRef, Injector,
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators, AbstractControl } from '@angular/forms';
@@ -286,10 +286,23 @@ export class SignupComponent implements OnInit {
   }
 
   // ── Services ─────────────────────────────────────────────────────────────
+  readonly android = !!inject(DOCUMENT).documentElement.dataset['mdpAndroid'];
+  readonly moreServices = signal(false);
   readonly allServices      = ALL_SERVICES;
   readonly selectedServices = signal<Set<string>>(
     new Set(['General Dentistry', 'Dental Cleaning', 'Root Canal Treatment', 'Dental Implants'])
   );
+  private readonly initialServices = new Set(this.selectedServices());
+  readonly visibleServices = computed(() => this.android && !this.moreServices()
+    ? this.allServices.filter(service => this.initialServices.has(service) || this.isServiceSelected(service))
+    : this.allServices);
+
+  toggleServices(): void {
+    const firstHidden = this.allServices.findIndex(service => !this.visibleServices().includes(service));
+    this.moreServices.update(open => !open);
+    if (firstHidden >= 0) this.focusAfterRender(`setup-service-${firstHidden}`);
+  }
+
   toggleService(s: string): void {
     const cur = new Set(this.selectedServices());
     if (cur.has(s)) cur.delete(s);
@@ -300,7 +313,36 @@ export class SignupComponent implements OnInit {
 
   // ── Hours ────────────────────────────────────────────────────────────────
   readonly clinicHours = signal<DayHour[]>(defaultHours());
+  readonly previousHours = signal<DayHour[] | null>(null);
+  readonly copyTargets = computed(() => {
+    const [monday, ...rest] = this.clinicHours();
+    if (monday.closed || !monday.open || !monday.close || monday.open >= monday.close) return [];
+    return rest.slice(0, 4).filter(day => !day.closed &&
+      (day.open !== monday.open || day.close !== monday.close));
+  });
+
+  copyOrUndo(): void {
+    if (this.submitting() || this.workspaceUnknown()) return;
+    const old = this.previousHours();
+    if (old) {
+      this.clinicHours.set(old);
+      this.previousHours.set(null);
+      return;
+    }
+    const targets = this.copyTargets();
+    if (!targets.length) return;
+    const days = this.clinicHours();
+    this.previousHours.set(days);
+    this.clinicHours.set(days.map(day => targets.includes(day)
+      ? { ...day, open: days[0].open, close: days[0].close } : day));
+    if (this.invalidTime()) {
+      this.invalidTime.set(null);
+      this.error.set(null);
+    }
+  }
+
   updateHour(i: number, field: keyof DayHour, val: string | boolean): void {
+    this.previousHours.set(null);
     if (this.invalidTime()?.startsWith(`hours-${i}-`)) {
       this.invalidTime.set(null);
       this.error.set(null);
@@ -452,6 +494,7 @@ export class SignupComponent implements OnInit {
       if (this.step1.invalid) return;
       if (this.slugStatus() === 'taken' || this.slugStatus() === 'checking') return;
       this.step.set(2);
+      if (this.android) this.focusAfterRender('setup-hours-title');
     } else if (s === 2) {
       if (!this.validateHours()) return;
       this.step.set(4);
@@ -483,8 +526,10 @@ export class SignupComponent implements OnInit {
     this.workspaceNotice.set('');
     const s = this.step();
     if (s === 1) void this.router.navigate(['/business']);
-    else if (s === 2) this.step.set(1);
-    else if (s === 4) this.step.set(2);
+    else if (s === 2 || s === 4) {
+      this.step.set(s === 2 ? 1 : 2);
+      if (this.android) this.focusAfterRender(s === 2 ? 'setup-start' : 'setup-hours-title');
+    }
   }
 
   selectPlan(plan: SignupPlan): void { this.selectedPlan.set(plan); }

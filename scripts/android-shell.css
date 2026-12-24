@@ -289,3 +289,41 @@ app-admin-patients dialog { overflow-wrap:anywhere; }
   html[data-mdp-android] .android-home + .results-section .empty-actions { margin-top:10px; }
   html[data-mdp-android] .android-home + .results-section .empty-actions .ui-btn { min-height:46px; white-space:normal; }
 }
+
+/* Signup controls must stay clear of the floating assistant and the native time picker. */
+html:has(.phone-setup) .mili-launcher { position:static; width:fit-content; margin:8px auto 20px; }
+.phone-setup #setup-hours-title { scroll-margin-top:88px; }
+.phone-setup #setup-services button { min-height:46px; padding:8px; font-size:13px; gap:6px; overflow-wrap:anywhere; }
+.phone-setup #setup-services [aria-pressed=true] { color:var(--ui-primary-hover); border-color:var(--ui-primary); background:var(--ui-primary-soft); }
+.phone-setup .setup-copy { width:100%; white-space:normal; min-height:46px; padding-inline:6px; color:var(--ui-primary-hover); background:var(--ui-primary-soft); }
+.phone-setup .setup-day { padding:6px 8px 12px; gap:4px; justify-content:space-between; opacity:1; border-color:var(--ui-line); }
+.phone-setup .setup-day > span { font-size:15px; }
+.phone-setup .setup-day > button { min-height:44px; }
+.phone-setup .setup-day input { padding-inline:3px; min-height:46px; font-size:15px; background:var(--ui-surface-muted); }
+.phone-setup :is(strong,label) { overflow-wrap:anywhere; }
+.phone-setup .text-gray-400 { color:var(--ui-ink-muted); }
+.phone-setup input::placeholder { opacity:1; color:var(--ui-ink-muted); }
+.phone-setup .ui-btn-primary { min-height:48px; }
+html[data-mdp-android] .credential-heading { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+.credential-heading label { margin-right:auto; }
+.credential-heading button { min-height:44px; min-width:48px; padding:6px 10px; font-size:14px; font-weight:600; background:var(--ui-primary-soft); color:var(--ui-primary-hover); border-radius:var(--ui-radius-sm); }
+@media(max-width:767px) {
+  html[data-mdp-android] .phone-setup { padding:12px; }
+  .phone-setup > .ui-card { padding:14px; }
+  .phone-setup :is(.mb-6,ol) { margin-bottom:12px; }
+  .phone-setup .ui-body { margin-top:6px; font-size:14px; line-height:1.4; }
+  .phone-setup .ui-heading { font-size:22px; }
+  .phone-setup form > * { margin-block:0 12px; }
+  .phone-setup form input { font-size:16px; }
+  .phone-setup form :has(> #signup-clinic-slug) span { padding-inline:6px; }
+  .phone-setup #signup-clinic-slug { padding-inline:8px; }
+}
+.phone-setup #setup-start { scroll-margin-top:88px; }
+.phone-setup .setup-day > button[aria-pressed=true] { color:var(--ui-success); }
+.phone-setup .setup-day > button[aria-pressed=false] { color:var(--ui-danger); }
+.phone-setup .setup-day > div { gap:4px; }
+@media (max-width:359px) {
+  .phone-setup .bg-white:has(> .setup-day) { margin-inline:-12px; }
+  .phone-setup .setup-day input { padding-inline:2px; font-size:14px; }
+  .phone-setup .setup-day > div { gap:2px; }
+}

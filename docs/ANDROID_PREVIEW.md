@@ -1,12 +1,12 @@
 # MyDentalPlatform Android phone preview
 
-This is a private sideload build of the shared Angular 20 app, package `com.mydentalplatform.preview`, version 1.10-preview (11). It uses Capacitor 7 and the existing Spring endpoints. The Android project lives on `android/test-apk` and requires no web or API deployment. The website build still uses its own index.
+This is a private sideload build of the shared Angular 20 app, package `com.mydentalplatform.preview`, version 1.11-preview (12). It uses Capacitor 7 and the existing Spring endpoints. The Android project lives on `android/test-apk` and requires no web or API deployment. The website build still uses its own index.
 
 ## Install on a test phone
 
 1. Update Android System WebView and Chrome. The manifest allows API 23 or later. Use a recent Android version with a current WebView for Angular, secure cookies and WebRTC.
-2. Download the APK directly from your private saved files. Compare its SHA-256 with the supplied checksum, for example with `sha256sum MyDentalPlatform-1.10-preview.apk` on a computer.
-3. Open the file in Files. If prompted, temporarily allow that app to install unknown apps. Tap Update over any earlier preview, or Install on a new phone. If Android refuses the update, stop and keep the existing install. Turn that permission back off after installation or cancellation. Keep Play Protect enabled. On a development device, `adb install -r MyDentalPlatform-1.10-preview.apk` is an alternative.
+2. Download the APK directly from your private saved files. Compare its SHA-256 with the supplied checksum, for example with `sha256sum MyDentalPlatform-1.11-preview.apk` on a computer.
+3. Open the file in Files. If prompted, temporarily allow that app to install unknown apps. Tap Update over any earlier preview, or Install on a new phone. If Android refuses the update, stop and keep the existing install. Turn that permission back off after installation or cancellation. Keep Play Protect enabled. On a development device, `adb install -r MyDentalPlatform-1.11-preview.apk` is an alternative.
 4. Open MyDentalPlatform. Check the directory, profile, keyboard, Back and offline indicator. Location is optional. Decline camera and microphone unless testing a permitted call. Stop before submitting forms, requesting codes, starting calls or entering booking flows that can create holds.
 
 **The installed app uses live services.** Synthetic fixtures exist only in automated tests. Use no real patient information. Do not use this preview for clinical care. The non-debuggable build uses a local Android debug signing key for testing. It has no store listing or automatic updates. A later build signed with another key requires uninstalling the preview first, which clears local app data.
@@ -34,6 +34,7 @@ CHROME_BIN=/usr/bin/chromium node scripts/android-visits.mjs "$out/assets/public
 CHROME_BIN=/usr/bin/chromium node scripts/android-workspaces.mjs "$out/assets/public"
 CHROME_BIN=/usr/bin/chromium node scripts/android-records.mjs "$out/assets/public"
 CHROME_BIN=/usr/bin/chromium node scripts/android-discovery.mjs "$out/assets/public"
+CHROME_BIN=/usr/bin/chromium node scripts/android-onboarding.mjs "$out/assets/public"
 ```
 
 ## Integration and test boundaries
@@ -145,3 +146,23 @@ The profile button grew from 44 to 48px. Up to three available times now appear 
 Package and certificate match both 1.8 and 1.9 with a higher version code. ADB listed no device and KVM was unavailable. Installation over an existing preview, native WebView, TalkBack, IME, camera, microphone and real external handoffs remain unverified. Next review long names, real photo crops using licensed fixtures, larger text, multilingual labels and multi-practice video choices. Clinic reviews and settings still need their own mobile passes.
 
 1.10 checks passed Angular 430/430, ESLint, Gradle assembly and unit task, asset smoke, APK v1 and v2 signature, ZIP and alignment. All seven Android fixture scripts passed against extracted APK assets. The visits fixture initially used UTC yesterday during the first hours of the India clinic day. Switching the fixture to Asia/Kolkata restored its same-day and cancellation assertions without changing application rules.
+
+## 1.11 clinic setup and dentist credentials
+
+Compared extracted 1.10 (431da57) on the left with 1.11 on the right at 740 CSS pixels high. Each image shows clinic basics, services, hours and dentist credentials. Use BASELINE=1 for the older APK and SHOTS for the screenshot prefix. Synthetic accounts only.
+
+| Width | Clinic Continue y | Monday opening y | Create free clinic y |
+| --- | --- | --- | --- |
+| 320 | 829 → 643 | 956 → 530 | 1893 → 1352 |
+| 360 | 743 → 611 | 872 → 498 | 1765 → 1298 |
+| 412 | 743 → 597 | 816 → 492 | 1705 → 1292 |
+
+The first step retains name, suggested editable web address and phone. Google lookup is only offered when available. The Mili launcher moves below the form. Services initially show the same four suggestions instead of all 15 options. Other services cost one extra tap to reveal. Selected additions stay visible on collapse. Check suggestions before submitting. No changes to review eligibility, free or paid terms, identity or consent.
+
+For a clinic changing all five weekdays to the same hours, edit two Monday fields then tap Copy once instead of editing ten time fields. The button lists only differing open weekdays through Friday. Closed days and weekends are untouched. Undo restores the prior values until the next time or open/closed edit. Each day remains editable. Android Back on services and plans uses the existing in-page Back control. Disabled recovery and submission states continue to block navigation through that control.
+
+The first dentist draft offers explicit BDS, MDS and General dentistry shortcuts for blank fields only. Choosing BDS and General dentistry takes two taps with no typing instead of typing 20 characters manually. The existing datalist and custom inputs remain available. The shortcut row adds 48px before Save details only on an empty draft. Required registration, practice details and verification remain unchanged. No inferred credentials or new storage.
+
+Tested selected-service visibility, field focus on invalid hours and missing registration, keyboard and simulated Back, undo and individual exceptions, blocked re-submission after a mock 503, preserved entries after mock 422 and account check, and patient role redirects. Native 12/24-hour pickers, hardware Back, accessibility services, physical upgrades and Google Places handoff still need a phone. Next inspect clinician practice-specific hours and breaks on small screens plus clinic settings and review navigation.
+
+1.11 validation passed Angular 430/430, ESLint, Gradle preview assembly and unit task, asset smoke, v1/v2 signature verification, ZIP and alignment checks. Eight Android scripts reported 32 passing fixture cases against extracted assets. The signer SHA-256 matched 1.10. No ADB device or KVM was available.

@@ -10,7 +10,7 @@
     </div>
   </header>
 
-  <main id="main-content" class="ui-auth-layout" [class.ui-onboarding-layout]="step() < 5">
+  <main id="main-content" class="ui-auth-layout" [class.phone-setup]="android && (step() === 1 || step() === 2)" [class.ui-onboarding-layout]="step() < 5">
 
     <!-- -------------------------------------------------------------------- -->
     <!-- LEFT - Form                                                          -->
@@ -76,8 +76,8 @@
       @if (step() === 1) {
         <div class="animate-in fade-in slide-in-from-bottom-4 duration-300">
           <div class="mb-6">
-            <h1 class="ui-heading ui-heading-interface">Set up your clinic</h1>
-            <p class="ui-body mt-2">Start with your clinic name and phone. You can edit the suggested web address.</p>
+            <h1 tabindex="-1" id="setup-start" class="ui-heading ui-heading-interface">Set up your clinic</h1>
+            <p class="ui-body mt-2">{{ android ? 'Enter your clinic name and phone.' : 'Start with your clinic name and phone. You can edit the suggested web address.' }}</p>
           </div>
 
           <form [formGroup]="step1" class="space-y-5" (ngSubmit)="next()">
@@ -96,7 +96,7 @@
                        fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
                   </svg>
-                      <input id="signup-clinic-name" type="text" autocomplete="organization" autofocus
+                      <input id="signup-clinic-name" type="text" autocomplete="organization" [attr.autofocus]="android ? null : true"
                         [attr.aria-invalid]="isInvalid(step1.controls.name)"
                          [value]="step1.controls.name.value"
                          (input)="onNameInput($event)"
@@ -154,7 +154,7 @@
                   </p>
                 </div>
               }
-              @if (manualMode()) {
+              @if (manualMode() && (!android || placesReady())) {
                 <p class="text-xs text-gray-400 mt-1.5">
                   Entering manually.
                   <button type="button" (click)="manualMode.set(false)"
@@ -215,13 +215,13 @@
               </label>
               <input id="signup-clinic-phone" formControlName="phone" type="tel" autocomplete="tel"
                 [attr.aria-invalid]="isInvalid(step1.controls.phone)"
-                     placeholder="+91 98765 43210 or +1 555 000 1234"
+                     [placeholder]="android ? '+91 98765 43210' : '+91 98765 43210 or +1 555 000 1234'"
                      class="w-full border rounded-xl px-4 py-3 text-sm outline-none transition-all bg-white
                             focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                      [class]="isInvalid(step1.controls.phone) ? 'border-red-300 bg-red-50' : 'border-gray-200'">
               @if (isInvalid(step1.controls.phone)) {
                 <p class="text-xs text-red-500 mt-1">Enter a valid phone number</p>
-              } @else {
+              } @else if (!android) {
                 <p class="text-xs text-gray-400 mt-1">Auto-filled from Google Places when you pick your clinic above</p>
               }
             </div>
@@ -280,7 +280,7 @@
             <button type="submit"
                     [disabled]="slugStatus() === 'taken' || slugStatus() === 'checking'"
                     class="ui-btn ui-btn-primary ui-btn-block mt-2">
-              Continue → Services and hours
+              {{ android ? 'Continue' : 'Continue → Services and hours' }}
               <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
               </svg>
@@ -295,8 +295,8 @@
       @if (step() === 2) {
         <fieldset class="min-w-0 animate-in fade-in slide-in-from-bottom-4 duration-300" [disabled]="submitting() || workspaceUnknown()">
           <div class="mb-6">
-            <h1 class="ui-heading ui-heading-interface">What do you offer?</h1>
-            <p class="ui-body mt-3">Check the suggested services and hours. Remove anything you don’t offer.</p>
+            <h1 id="setup-hours-title" tabindex="-1" class="ui-heading ui-heading-interface">{{ android ? 'Services and hours' : 'What do you offer?' }}</h1>
+            <p class="ui-body mt-3">{{ android ? 'Check your hours and remove services you don’t offer.' : 'Check the suggested services and hours. Remove anything you don’t offer.' }}</p>
           </div>
 
           <!-- Services grid -->
@@ -305,9 +305,9 @@
               Services offered
               <span class="text-gray-400 font-normal ml-1">({{ selectedServices().size }} selected)</span>
             </label>
-            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              @for (s of allServices; track s) {
-                <button type="button" (click)="toggleService(s)" [attr.aria-pressed]="isServiceSelected(s)"
+            <div id="setup-services" class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              @for (s of visibleServices(); track s) {
+                <button type="button" [id]="'setup-service-' + allServices.indexOf(s)" (click)="toggleService(s)" [attr.aria-pressed]="isServiceSelected(s)"
                         class="flex items-center gap-2 rounded-xl px-3 py-2.5 border-2 text-left
                                transition-all duration-150 text-xs font-medium"
                         [class]="isServiceSelected(s)
@@ -325,6 +325,12 @@
                 </button>
               }
             </div>
+            @if (android) {
+              <button type="button" class="ui-btn ui-btn-ghost w-full" aria-controls="setup-services"
+                [attr.aria-expanded]="moreServices()" (click)="toggleServices()">
+                {{ moreServices() ? 'Show fewer services' : 'Show all services' }}
+              </button>
+            }
           </div>
 
           <!-- Working hours -->
@@ -332,7 +338,7 @@
             <label class="block text-xs font-semibold text-ui-ink-soft mb-3">Working hours</label>
             <div class="bg-white border border-ui-line rounded-2xl overflow-hidden">
               @for (h of clinicHours(); track h.day; let i = $index) {
-                <div class="flex flex-wrap items-center gap-3 px-4 py-3 border-b border-gray-50 last:border-0"
+                <div class="setup-day flex flex-wrap items-center gap-3 px-4 py-3 border-b border-gray-50 last:border-0"
                      [class]="h.closed ? 'opacity-50' : ''">
                   <span class="text-xs font-semibold text-ui-ink-soft w-20 flex-shrink-0">{{ h.day.slice(0,3) }}</span>
                   <button type="button" (click)="updateHour(i, 'closed', !h.closed)"
@@ -361,7 +367,18 @@
                     </div>
                   }
                   @if (h.closed) {
-                    <span class="flex-1 text-right text-xs text-gray-400">Holiday / Day off</span>
+                    @if (!android) { <span class="flex-1 text-right text-xs text-gray-400">Holiday / Day off</span> }
+                  }
+                  @if (android && i === 0 && (copyTargets().length || previousHours())) {
+                    <button type="button" class="ui-btn ui-btn-secondary setup-copy" (click)="copyOrUndo()">
+                      @if (previousHours()) { Undo copied hours }
+                      @else {
+                        Copy Monday to @for (target of copyTargets(); track target.day) {
+                          {{ target.day.slice(0,3) }}{{ $last ? '' : ', ' }}
+                        }
+                      }
+                    </button>
+                    @if (previousHours()) { <span class="sr-only" role="status">Hours copied to open weekdays. Check before saving.</span> }
                   }
                   @if (invalidTime()?.startsWith('hours-' + i + '-')) {
                     <p id="hours-error" role="alert" class="ui-error w-full">{{ error() }}</p>
@@ -376,7 +393,7 @@
           }
           @if (error() && !invalidTime()) { <p role="alert" class="ui-alert ui-alert-danger mb-4">{{ error() }}</p> }
           <div class="flex flex-wrap gap-3">
-            <button type="button" (click)="back()"
+            <button type="button" data-setup-back (click)="back()"
                     class="ui-btn ui-btn-secondary flex-1">
               Back
             </button>
@@ -483,7 +500,7 @@
             Add your dentists and submit your clinic for review before receiving marketplace bookings.
           </p>
           <div class="flex flex-wrap gap-3 mt-4">
-            <button type="button" (click)="back()"
+            <button type="button" data-setup-back (click)="back()"
                     class="ui-btn ui-btn-secondary flex-1">
               Back
             </button>

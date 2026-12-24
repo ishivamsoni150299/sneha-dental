@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, OnInit, afterNextRender, inject, input, output, signal, viewChild } from '@angular/core';
+import { DOCUMENT, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, OnInit, afterNextRender, inject, input, output, signal, viewChild } from '@angular/core';
 import { focusFirstInvalidControl } from '../../shared/utils/form-focus';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -108,9 +108,24 @@ interface ProviderProfile {
                 @if (!firstPractice() || !profile()?.fullName) {
                   <label class="text-sm font-semibold">Full name<input formControlName="fullName" autocomplete="name" required class="ui-field mt-1.5 text-base"></label>
                 }
-                <label class="text-sm font-semibold">Qualification<input formControlName="qualification" list="dentist-degrees" required class="ui-field mt-1.5 text-base" placeholder="BDS, MDS or another degree"></label>
+                <div>
+                  <div class="credential-heading">
+                    <label for="profile-qualification" class="text-sm font-semibold">Qualification</label>
+                    @if (android && firstPractice() && !profileForm.controls.qualification.value) {
+                      <button type="button" (click)="chooseCredential('qualification', 'BDS')">BDS</button>
+                      <button type="button" (click)="chooseCredential('qualification', 'MDS')">MDS</button>
+                    }
+                  </div>
+                  <input id="profile-qualification" formControlName="qualification" list="dentist-degrees" required class="ui-field mt-1.5 text-base" placeholder="BDS, MDS or another degree"></div>
                 <datalist id="dentist-degrees"><option value="BDS"></option><option value="MDS"></option></datalist>
-                <label class="text-sm font-semibold">Speciality<input formControlName="speciality" list="dentist-specialities" required class="ui-field mt-1.5 text-base" placeholder="General dentistry"></label>
+                <div>
+                  <div class="credential-heading">
+                    <label for="profile-speciality" class="text-sm font-semibold">Speciality</label>
+                    @if (android && firstPractice() && !profileForm.controls.speciality.value) {
+                      <button type="button" (click)="chooseCredential('speciality', 'General dentistry')">General dentistry</button>
+                    }
+                  </div>
+                  <input id="profile-speciality" formControlName="speciality" list="dentist-specialities" required class="ui-field mt-1.5 text-base" placeholder="General dentistry"></div>
                 <label class="text-sm font-semibold">Registration number<input formControlName="registrationNumber" required class="ui-field mt-1.5 text-base" placeholder="As shown on your certificate"></label>
                 <label class="text-sm font-semibold sm:col-span-2">Registration council<input formControlName="registrationCouncil" required class="ui-field mt-1.5 text-base" placeholder="Your state dental council"></label>
               </div>
@@ -191,6 +206,16 @@ export class ProfessionalProfileComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private destroyed = false;
+  readonly android = !!inject(DOCUMENT).documentElement.dataset['mdpAndroid'];
+
+  chooseCredential(field: 'qualification' | 'speciality', value: string): void {
+    const control = this.profileForm.controls[field];
+    if (control.value || this.saving() || this.savingLocation()) return;
+    control.setValue(value);
+    control.markAsDirty();
+    this.credentials()?.nativeElement.querySelector<HTMLInputElement>(`[formControlName="${field}"]`)?.focus();
+  }
+
   readonly embedded = input(false);
   readonly hasHours = input(false);
   readonly locationAdded = output<string>();
