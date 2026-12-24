@@ -112,3 +112,27 @@ h1{margin-top:var(--ui-space-xs);font-family:var(--ui-font-display);font-size:cl
   .results-controls .ui-btn{flex:auto;padding-inline:var(--ui-space-xs)}
 }
 @media(prefers-reduced-motion:reduce){.status-orbit{animation:none}}
+.video-search{padding-block:12px}
+.video-search .directory-search{margin-top:0;padding:0 12px 12px}
+.video-search .hero-description,.video-search aside{margin-bottom:12px}
+.video-search .consultation-switch .ui-btn{min-height:46px}
+.video-search .search-fields{gap:8px}
+.video-search .area-heading,.video-search .ui-label{min-height:0}
+.video-search .search-fields .ui-label{display:block;margin:0 0 4px}
+.video-results{padding-top:0}
+.video-results .results-heading{gap:8px;margin-bottom:8px}
+.video-results .results-controls .ui-btn{min-height:44px}
+@media(max-width:767px){
+  .video-search .search-fields{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) 44px}
+  .video-search .find-label,.video-search .optional-label{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .video-search .search-fields .ui-btn{padding:0;min-height:48px}
+  .video-search .search-fields .ui-field{padding-inline:8px}
+  .video-search .search-fields .ui-label{font-size:13px;line-height:1.3}
+  .video-results .results-controls{gap:6px}
+  .video-results .results-controls .ui-btn{padding-inline:8px}
+  .video-results .result-sort{flex-basis:10rem}
+}
+@media(max-width:359px){
+  .video-results .results-controls i{display:none}
+  .video-search .directory-search{padding-inline:8px}
+}

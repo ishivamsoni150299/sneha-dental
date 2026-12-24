@@ -352,6 +352,31 @@ describe('DentistDirectoryComponent', () => {
     expect(fixture.nativeElement.querySelector('a[href="/dentists/sector-75"]')).toBeNull();
   });
 
+  it('keeps video search and filters visible and shows sorting for multiple results or an active sort', async () => {
+    marketplaceSpy.getVerifiedClinics.and.resolveTo({ dentists: [], totalCount: 0, limit: 50, offset: 0 });
+    marketplaceSpy.getVerifiedProviders.and.resolveTo([provider]);
+    const { fixture, component } = await setupComponent();
+    component.chooseVideo();
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('.video-search #dentist-locality')).toBeTruthy();
+    expect(root.querySelector('.video-search #dentist-search')).toBeTruthy();
+    expect(root.querySelector('.video-results [aria-controls="advanced-filters"]')).toBeTruthy();
+    expect(root.querySelector('.result-sort')).toBeNull();
+    component.providers.set([provider, { ...provider, id: 'second', fullName: 'Another dentist', consultationFee: 700 }]);
+    fixture.detectChanges();
+    const sort = root.querySelector('.result-sort select') as HTMLSelectElement;
+    sort.value = 'fee';
+    sort.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(component.filteredProviders()[0].id).toBe(provider.id);
+    component.searchTerm.set('Another');
+    fixture.detectChanges();
+    expect(component.resultCount()).toBe(1);
+    expect(root.querySelector('.result-sort select')).toBe(sort);
+    expect(sort.value).toBe('fee');
+  });
+
   it('shows an approved independent dentist even when no clinics are published', async () => {
     marketplaceSpy.getVerifiedClinics.and.resolveTo({ dentists: [], totalCount: 0, limit: 50, offset: 0 });
     marketplaceSpy.getVerifiedProviders.and.resolveTo([{

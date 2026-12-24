@@ -1,4 +1,4 @@
-<section class="discovery-hero">
+<section class="discovery-hero" [class.video-search]="videoOnly()">
   <div class="ui-container">
     @if (!isDiscoveryHome) {
     <nav aria-label="Breadcrumb" class="breadcrumbs-trail mb-3 text-xs text-gray-500">
@@ -34,9 +34,9 @@
     </nav>
     }
     <div class="hero-intro">
-      <p class="ui-eyebrow">Dental appointments · India</p>
-      <h1>
-        @if (isDiscoveryHome) {Find your dentist.}
+      @if (!videoOnly() || !isDiscoveryHome) { <p class="ui-eyebrow">Dental appointments · India</p> }
+      <h1 [class.sr-only]="videoOnly() && isDiscoveryHome">
+        @if (isDiscoveryHome) { {{ videoOnly() ? 'Video consultations' : 'Find your dentist.' }} }
         @else { {{ pageHeading() }} }
       </h1>
       @if (showUrgentGuidance()) {
@@ -49,7 +49,9 @@
           </div>
         </aside>
       }
+      @if (!videoOnly() || !isDiscoveryHome) {
       <p class="hero-description">{{ isDiscoveryHome ? 'Compare verified dentists, fees and appointment times.' : pageLead() }}</p>
+      }
     </div>
     <form class="directory-search" role="search" (submit)="$event.preventDefault(); findDentists()">
       <div class="consultation-switch" role="group" aria-label="Consultation format">
@@ -65,7 +67,7 @@
             }
           </div>
           <input id="dentist-locality" name="locality" class="ui-field" type="search" maxlength="100"
-                 list="directory-areas" enterkeyhint="search" [placeholder]="userCoordinates() ? 'Within 25 km' : 'All India'"
+                 list="directory-areas" enterkeyhint="search" [placeholder]="userCoordinates() ? 'Within 25 km' : videoOnly() ? 'Any' : 'All India'"
                  [value]="locality()" (input)="updateLocality($event)">
           <datalist id="directory-areas">
             @for (place of localities(); track place) { <option [value]="place"></option> }
@@ -73,32 +75,32 @@
         </div>
         <div>
           <label for="dentist-search" class="ui-label">Dentist or treatment <span class="optional-label">(optional)</span></label>
-          <input id="dentist-search" class="ui-field" type="search" enterkeyhint="search" placeholder="Name, root canal, cleaning…" [value]="searchTerm()" (input)="updateSearch($event)">
+          <input id="dentist-search" class="ui-field" type="search" enterkeyhint="search" [placeholder]="videoOnly() ? 'Search' : 'Name, root canal, cleaning…'" [value]="searchTerm()" (input)="updateSearch($event)">
         </div>
-        <button type="submit" class="ui-btn ui-btn-primary"><i class="ph ph-magnifying-glass" aria-hidden="true"></i> Find dentists</button>
+        <button type="submit" class="ui-btn ui-btn-primary"><i class="ph ph-magnifying-glass" aria-hidden="true"></i> <span class="find-label">Find dentists</span></button>
       </div>
       @if (locationError()) { <p role="status" class="ui-error">{{ locationError() }}</p> }
       @if (userCoordinates()) { <p role="status" class="ui-helper">Showing dentists within 25 km of you.</p> }
     </form>
   </div>
 </section>
-<section #results id="marketplace-results" class="results-section" tabindex="-1" aria-label="Dentist search results">
+<section #results id="marketplace-results" class="results-section" [class.video-results]="videoOnly()" tabindex="-1" aria-label="Dentist search results">
   <div class="ui-container">
     <div class="results-heading">
       <div class="results-title">
-        <h2 class="ui-title">{{ videoOnly() ? 'Video appointments' : userCoordinates() ? 'Dentists near you' : (discoveryType() === 'clinics' ? 'Clinics in ' : 'Dentists in ') + (locality() || 'India') }}</h2>
+        <h2 class="ui-title" [class.sr-only]="videoOnly() && isDiscoveryHome">{{ videoOnly() ? 'Video appointments' : userCoordinates() ? 'Dentists near you' : (discoveryType() === 'clinics' ? 'Clinics in ' : 'Dentists in ') + (locality() || 'India') }}</h2>
         <p class="ui-caption result-summary" aria-live="polite">{{ loading() ? 'Finding dentists…' : error() ? 'Listings unavailable' : resultCount() + ' verified ' + (discoveryType() === 'dentists' ? (resultCount() === 1 ? 'dentist' : 'dentists') : (resultCount() === 1 ? 'clinic' : 'clinics')) }}</p>
       </div>
       <div class="results-controls">
-        @if (hasTodaySlots() || availableTodayOnly()) { <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm today-filter" (click)="availableTodayOnly.set(!availableTodayOnly()); findDentists()" [attr.aria-pressed]="availableTodayOnly()"><i class="ph" [class.ph-check]="availableTodayOnly()" [class.ph-calendar-blank]="!availableTodayOnly()" aria-hidden="true"></i> Available today</button> }
+        @if (hasTodaySlots() || availableTodayOnly()) { <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm today-filter" (click)="availableTodayOnly.set(!availableTodayOnly()); findDentists()" [attr.aria-pressed]="availableTodayOnly()"><i class="ph" [class.ph-check]="availableTodayOnly()" [class.ph-calendar-blank]="!availableTodayOnly()" aria-hidden="true"></i> @if (videoOnly()) { <span class="sr-only">Available</span> Today } @else { Available today }</button> }
         <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="toggleMobileFilter()" [attr.aria-expanded]="isMobileFilterOpen()" aria-haspopup="dialog" aria-controls="advanced-filters"><i class="ph ph-sliders-horizontal" aria-hidden="true"></i> Filters @if (displayedFilterChips().length) {<span class="filter-count">{{ displayedFilterChips().length }}</span>}</button>
-        @if (resultCount() > 0) {
+        @if (resultCount() > 0 && (!videoOnly() || resultCount() > 1 || sortBy() !== 'recommended')) {
           <label class="result-sort"><span class="sr-only">Sort results</span><select class="ui-field" [value]="sortBy()" (change)="updateSort($event)"><option value="recommended">Recommended</option><option value="earliest">Earliest available</option><option value="rating">Highest rated</option><option value="experience">Most experienced</option><option value="fee">Fee: low to high</option>@if (userCoordinates()) {<option value="distance">Nearest</option>}</select></label>
         }
       </div>
     </div>
     @if (videoOnly() && resultCount() > 0 && !loading() && !error()) {
-      <p class="ui-caption mb-2">The practice confirms your request. Join from My appointments after confirmation. Some treatments need an in-clinic visit.</p>
+      <p class="ui-caption mb-2">Join from My appointments once the practice confirms. Some treatments need an in-clinic visit.</p>
     }
     <dialog #filtersDialog id="advanced-filters" class="filter-dialog" aria-labelledby="filter-heading" (close)="isMobileFilterOpen.set(false)">
       <div class="filter-header"><div><h2 id="filter-heading">Filter results</h2><p>Choose only what matters to you. Everything is optional.</p></div><button type="button" (click)="closeFilters()" class="ui-btn ui-btn-ghost ui-btn-icon" aria-label="Close filters"><i class="ph ph-x" aria-hidden="true"></i></button></div>
