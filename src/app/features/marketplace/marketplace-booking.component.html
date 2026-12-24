@@ -117,7 +117,7 @@
           <div class="selected-time mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-ui-line p-4" role="group" aria-label="Selected appointment">
             <p class="text-sm font-semibold text-ui-ink">
               {{ formattedDate(slot.date) }} · <span class="whitespace-nowrap">{{ formatSlotDisplay(slot.time) }} IST</span>
-              @if (slot.doctorName) {
+              @if (slot.doctorName && (consultationMode() !== 'video' || slot.doctorName.toLowerCase() !== providerName().toLowerCase())) {
                 <span class="ui-body mt-1 block font-normal">
                   <i [class]="consultationMode() === 'video' ? 'ph ph-video-camera' : 'ph ph-stethoscope'" aria-hidden="true"></i>
                   <span class="capitalize">{{ slot.doctorName }}</span>
@@ -157,7 +157,7 @@
               @if (expiredContact) {
                 <p role="status" class="ui-body mb-4">Your session expired. Sign in with the same account to restore your name and phone. We’ll check the time again. Please re-enter any note and review consent before sending.</p>
               } @else {
-                <p class="ui-body mb-4 mt-2">Next, enter your details to request this video consultation. Your time is not booked yet.</p>
+                <p class="ui-body mb-3 mt-1">Your selected time isn’t booked yet.</p>
               }
               <app-password-login #loginForm portal="patient" [signup]="signup()" [inlineRecovery]="true"
                 (signInRequested)="setSignup(false, true)" (authenticated)="resumeVideoBooking()" />

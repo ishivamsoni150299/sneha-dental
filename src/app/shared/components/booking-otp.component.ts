@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, effect, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, OnInit, afterNextRender, effect, inject, input, signal, viewChild } from '@angular/core';
 import { AnalyticsService } from '../../core/services/analytics.service';
 
 @Component({
@@ -7,13 +7,13 @@ import { AnalyticsService } from '../../core/services/analytics.service';
     @if (!loaded()) { <p role="status" class="ui-body">Checking mobile verification…</p> }
     @if (required()) {
       <section class="ui-card my-4 space-y-3 p-4" aria-labelledby="booking-otp-title">
-        <h3 id="booking-otp-title" class="font-semibold">Verify your mobile number</h3>
-        <p class="ui-body">We’ll send a code to the mobile number you entered. Verification does not confirm the appointment.</p>
-        @if (proof()) { <p role="status" class="text-sm text-emerald-800">Mobile verified. Submit your request within 10 minutes.</p> }
+        <h3 id="booking-otp-title" class="font-semibold" [class.sr-only]="!!proof()">Verify your mobile number</h3>
+        @if (proof()) { <p #verified role="status" tabindex="-1" class="text-sm text-emerald-800">Mobile verified. Submit your request within 10 minutes.</p> }
         @else {
+          <p class="ui-body">{{ sent() ? 'Enter the code sent to your mobile.' : 'We’ll send a code to your mobile.' }} Verification does not confirm the appointment.</p>
           <button type="button" class="ui-btn ui-btn-secondary" [disabled]="busy() || !available()" (click)="send()">{{ sent() ? 'Resend code' : 'Send verification code' }}</button>
           @if (sent()) {
-            <label class="ui-label">Verification code<input class="ui-field mt-2" autocomplete="one-time-code" inputmode="numeric" maxlength="10" [value]="code()" (input)="code.set($any($event.target).value)"></label>
+            <label class="ui-label">Verification code<input #codeField class="ui-field mt-2" autocomplete="one-time-code" inputmode="numeric" enterkeyhint="done" maxlength="10" [value]="code()" (input)="code.set($any($event.target).value)" (keydown.enter)="$event.preventDefault(); verify()"></label>
             <button type="button" class="ui-btn ui-btn-primary" [disabled]="busy()" (click)="verify()">Verify mobile</button>
           }
         }
@@ -27,6 +27,21 @@ export class BookingOtpComponent implements OnInit {
   readonly phone = input(''); readonly loaded = signal(false); readonly required = signal(true); readonly available = signal(false);
   readonly busy = signal(false); readonly sent = signal(false); readonly error = signal(''); readonly proof = signal(''); readonly code = signal('');
   private expiresAt = 0;
+  private readonly injector = inject(Injector);
+  private readonly codeField = viewChild<ElementRef<HTMLInputElement>>('codeField');
+  private readonly verified = viewChild<ElementRef<HTMLElement>>('verified');
+
+  private focusStep(): void {
+    afterNextRender(() => {
+      const target = (this.proof() ? this.verified() : this.codeField())?.nativeElement;
+      if (!target) return;
+      const active = target.ownerDocument.activeElement;
+      if (active !== target.ownerDocument.body && !target.closest('section')?.contains(active)) return;
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: 'center' });
+    }, { injector: this.injector });
+  }
+
   private readonly analytics = inject(AnalyticsService);
   constructor() { effect(() => { this.phone(); this.proof.set(''); this.sent.set(false); this.code.set(''); }); }
   async ngOnInit(): Promise<void> {
@@ -43,14 +58,23 @@ export class BookingOtpComponent implements OnInit {
   async send(): Promise<void> {
     if (this.busy()) return;
     this.busy.set(true); this.error.set(''); const phone = this.phone();
-    try { await this.request('request', { phone }); if (phone === this.phone()) { this.sent.set(true); this.proof.set(''); this.analytics.trackEvent('otp_requested'); } }
+    try {
+      await this.request('request', { phone });
+      if (phone === this.phone()) {
+        this.code.set('');
+        this.sent.set(true);
+        this.proof.set('');
+        this.focusStep();
+        this.analytics.trackEvent('otp_requested');
+      }
+    }
     catch (e) { this.error.set((e as Error).message); } finally { this.busy.set(false); }
   }
   async verify(): Promise<void> {
     if (this.busy()) return;
     this.busy.set(true); this.error.set(''); const phone = this.phone();
     try { const result = await this.request('verify', { phone, code: this.code() });
-      if (phone === this.phone()) { this.proof.set(result.proof); this.expiresAt = Date.now() + 600000; this.code.set(''); }
+      if (phone === this.phone()) { this.proof.set(result.proof); this.expiresAt = Date.now() + 600000; this.code.set(''); this.focusStep(); }
     } catch (e) { this.error.set((e as Error).message); } finally { this.busy.set(false); }
   }
   private async request(action: string, body: object): Promise<{ proof: string }> {

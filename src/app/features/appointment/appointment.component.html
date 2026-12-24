@@ -3,7 +3,11 @@
     <form id="{{ idPrefix }}-booking-fields" [formGroup]="form" (ngSubmit)="onSubmit()" [ngClass]="embedded ? 'space-y-4' : 'ui-card space-y-5 p-4 sm:p-6'" novalidate>
       <div id="{{ idPrefix }}-booking-form">
         <h2 id="quick-booking-title" tabindex="-1" class="ui-heading-interface ui-heading scroll-mt-20">Your details</h2>
-        <p class="ui-body mt-1">@if (embedded) {How can the practice reach you?} @else {With <span class="capitalize">{{ preselectedSlot!.doctorName }}</span>. Your request needs {{ bookingContext?.isIndependent ? 'dentist' : 'clinic' }} confirmation.}</p>
+        @if (embedded) {
+          <p class="ui-body mt-1">How can the practice reach you?</p>
+        } @else if (!compactVideoBooking) {
+          <p class="ui-body mt-1">With <span class="capitalize">{{ preselectedSlot!.doctorName }}</span>. Your request needs {{ bookingContext?.isIndependent ? 'dentist' : 'clinic' }} confirmation.</p>
+        }
       </div>
       <div class="grid gap-4 sm:grid-cols-2">
         <div>
@@ -17,7 +21,7 @@
           <input id="{{ idPrefix }}-phone" formControlName="phone" class="ui-field mt-2" type="tel" inputmode="numeric" autocomplete="tel-national" enterkeyhint="done" maxlength="10" placeholder="10-digit mobile number" required
             [attr.aria-invalid]="isInvalid('phone')" [attr.aria-describedby]="isInvalid('phone') ? (idPrefix + '-phone-error') : (idPrefix + '-phone-help')">
           @if (isInvalid('phone')) { <p id="{{ idPrefix }}-phone-error" role="alert" class="ui-caption mt-2">Enter a valid 10-digit Indian mobile number.</p> }
-          <p id="{{ idPrefix }}-phone-help" class="ui-caption mt-2">The clinic will contact you to confirm.</p>
+          <p id="{{ idPrefix }}-phone-help" class="ui-caption mt-2">{{ bookingContext?.isIndependent ? 'The dentist' : 'The clinic' }} will contact you to confirm.</p>
         </div>
       </div>
       @if (!patientAuth.isSignedIn()) {
@@ -29,8 +33,8 @@
           <p id="{{ idPrefix }}-email-help" class="ui-caption mt-2">Use this email to link and manage your request online later.</p>
         </div>
       }
-      <details class="border-y border-ui-line py-3">
-        <summary class="min-h-11 cursor-pointer py-3 text-sm font-semibold text-ui-primary">{{ embedded ? 'Add a note or more details (optional)' : 'More details (optional)' }}</summary>
+      <details class="border-y border-ui-line">
+        <summary class="min-h-11 cursor-pointer py-3 text-sm font-semibold text-ui-primary">{{ compactVideoBooking && patientAuth.isSignedIn() ? 'Email and note (optional)' : embedded ? 'Add a note or more details (optional)' : 'More details (optional)' }}</summary>
         <div class="space-y-4 py-3">
           @if (bookingContext?.consultationMode !== 'video') {
             <div><label for="{{ idPrefix }}-service" class="ui-label">Reason for visit</label>

@@ -4,6 +4,12 @@ Baseline 9036088 includes the shorter professional onboarding. Merge b76d63b car
 
 ## Decisions and backlog
 
+**Patient checkout · improved from 22cfccb.** Video checkout keeps the clinician and fee above the selected time, suppresses only a matching repeated name and puts Change time beside the time on phones. Email and note are explicitly optional. Only verified account contacts prefill. No assumed name, new storage or automatic consent. Sending a code focuses its input. Enter verifies only, then focus moves to the result. Sending the appointment request remains separate.
+
+Chromium fixture measurements from the document top (CSS px, before → after). At 320 / 390 / 1440 px, Sign in moved from 776 → 639 / 704 → 589 / 462 → 454. Before requesting a code, Send appointment request moved from 1247 → 1067 / 1151 → 993 / 775 → 724. The phone form still requires scrolling.
+
+For a returning patient after slot selection with OTP required, count one tap per field focus or action, excluding typing, scrolling and autofill. Email, password, Sign in, patient name, consent, Send code, code focus and Verify take 8 → 7 taps with a confirmed phone, 9 → 8 otherwise. Final submission adds one separate action. Required typed values remain 4 or 5 respectively, including the code. These are storyboard counts based on browser focus checks, not device telemetry.
+
 **Improved · first video time from 99d4248.** Opening Choose video time from the public listing repeated “Choose time” and “Choose a time”. On a short phone, navigation obscured the first time. The picker now shows “Step 1 of 3” beside its heading. Keep the full progress indicator at the details stage. No change to booking state, availability, confirmation, consent or authentication.
 
 **Test isolation · 997c1c3.** In run 51526216618 the booking-clinic fee spec observed a refresh in its fetch spy. Tracing the browser lock showed 18 session restores from unrelated professional workspace fixtures. Their injected AuthFacade outlived tests through its asynchronous lock callback. Providing a logout spy there reduced stray refresh requests from 18 to zero. Two uninstrumented full runs passed 422 tests each. The fee assertions, including zero, remain unchanged.
@@ -20,7 +26,7 @@ Baseline 9036088 includes the shorter professional onboarding. Merge b76d63b car
 
 **Improved · practice hours drafts from 006d448.** Two Add break actions produced identical 13:00–14:00 rows without a warning. The second row now identifies the conflicting break and interval immediately. Save focuses the first invalid time before any schedule request. Adjacent breaks are allowed and the server still enforces existing bookings. Switching practices retains unsaved shifts, breaks, edited weekdays and chosen dates in this workspace only. Save or discard affects the selected practice. Reloading or leaving the workspace ends the drafts.
 
-**Next major simplification · patient details.** Count required entries and actions after selecting a time, including direct links and returning from sign-in. Keep the chosen clinician, location, fee, authentication, hold expiry, consent and explicit request confirmation. Check the directory with long practice names and active filters on small devices. Retest interrupted clinic sign-in and outstanding plan handoff with intercepted payments only.
+**Next major simplification · password recovery.** Trace Forgot password from a selected time through return and availability recheck. Avoid re-entry without storing credentials or clinical data. Check the directory with long practice names and active filters on small devices. Retest interrupted clinic sign-in and outstanding plan handoff with intercepted payments only.
 
 **Improved · clinic setup recovery.** On 45f2245, invalid hours left focus on the submit button and a lost response immediately offered clinic creation again. The form now links the error to the affected time and focuses it. After an uncertain save, Check workspace status refreshes the account without creating a clinic or initiating checkout. A confirmed owner goes to the dashboard. Only the same incomplete account can retry with the current entries. Free setup needs no card. Paid setup explains that payment and listing approval are separate.
 
@@ -97,6 +103,8 @@ Source reviewed against app.routes.ts and business.routes.ts. Braces enumerate s
 | Platform | /business (guarded default), /business/{clinics,clinics/new,clinics/:id/edit,dentists/verification,revenue,analytics,patient-requests,reviews,leads,leads/discover,leads/new,leads/:id/edit}, /workspace, /mili |
 
 ## Dialog and state ledger
+
+* Video sign-in and details tested with synthetic patients at 320, 390 and 1440 px and 200% zoom. Checked keyboard verification without submission, unchecked consent, confirmed and unconfirmed contacts, expired session with same and changed accounts, wrong role and unavailable slot. Local Angular 425/425 and all six isolated browser groups passed. Real SMS delivery, mobile soft keyboard and physical assistive technology remain untested.
 
 - **/dentists?mode=video → /dentists/:slug/book · improved.** Chromium, one activation from the card, no slot selected. At 320×640 the first available time moved from 557 to 486 CSS px, at 390×844 from 498 to 438, and at 1440×844 from 587 to 523. Measured with afternoon availability for one video dentist. Keep the provider, fee, IST and date controls visible. Next measure the handoff from a selected slot to sign-in and compare direct time links, expired holds and multiple providers.
 - **/professional/workspace?tab=availability · deployment evidence.** The completed c701517 deployment check (main-WBNWRHR6.js) and the later 99d4248 build (main-4V7IXEZ7.js) passed intercepted two-practice checks at 320, 390 and 1440 px. Public directory → profile and directory → time picker used GET requests only. No private production requests or changes to video waiting, presence or receipts.

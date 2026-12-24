@@ -326,7 +326,7 @@ export class AppointmentComponent implements OnInit, OnChanges, OnDestroy {
     const patient = this.patientAuth.user();
     if (patient) {
       const phone = (patient.phoneNumber ?? '').replace(/^\+91/, '');
-      this.form.patchValue({ email: patient.email ?? '', phone: /^[6-9]\d{9}$/.test(phone) ? phone : '' });
+      this.form.patchValue({ email: patient.emailVerified ? patient.email ?? '' : '', phone: /^[6-9]\d{9}$/.test(phone) ? phone : '' });
     }
 
     if (this.bookingContext) {

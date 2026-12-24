@@ -405,6 +405,26 @@ describe('MarketplaceBookingComponent', () => {
     });
   }
 
+  for (const confirmed of [true, false]) {
+    it(`only fills confirmed patient contact data (verified: ${confirmed}) and leaves consent unchecked`, async () => {
+      const provider = clinic(); provider.isIndependent = true;
+      const fixture = await createStateFixture(provider, true, 'video', true);
+      spyOn(TestBed.inject(PatientAuthService), 'user').and.returnValue({
+        uid: 'patient', email: 'patient@example.test', emailVerified: confirmed,
+        phoneNumber: confirmed ? '+919876543210' : null, clinicId: null,
+      });
+      fixture.componentInstance.onSlotSelected({ doctorId: provider.id, doctorName: 'Dr. Asha',
+        date: new Date(Date.now() + 86400000).toISOString().slice(0, 10), time: '10:00:00' });
+      fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+      const appointment = fixture.debugElement.query(By.directive(AppointmentComponent)).componentInstance as AppointmentComponent;
+      expect(appointment.form.value.email).toBe(confirmed ? 'patient@example.test' : '');
+      expect(appointment.form.value.phone).toBe(confirmed ? '9876543210' : '');
+      expect(appointment.form.value.name).toBe('');
+      expect(appointment.form.value.privacyAccepted).toBeFalse();
+      expect(TestBed.inject(AppointmentService).bookAppointment).not.toHaveBeenCalled();
+    });
+  }
+
   it('requires fresh patient sign-in and a new hold after video session expiry', async () => {
     const provider = clinic(); provider.isIndependent = true;
     const fixture = await createStateFixture(provider, true, 'video', true);
