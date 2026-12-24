@@ -2,7 +2,7 @@ import { BillingService } from '../../../core/services/billing.service';
 import { BillingStatusComponent } from '../../../shared/components/billing-status/billing-status.component';
 import {
   Component, ChangeDetectionStrategy, signal, computed,
-  inject, DestroyRef, OnInit, NgZone,
+  inject, DestroyRef, OnInit, NgZone, afterNextRender, ElementRef, Injector,
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators, AbstractControl } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -112,6 +112,11 @@ export class SignupComponent implements OnInit {
   private readonly zone       = inject(NgZone);
   private readonly auth       = inject(AuthFacade);
   private readonly api        = inject(AuthenticatedApiService);
+  private readonly element: ElementRef<HTMLElement> = inject(ElementRef);
+  private readonly injector = inject(Injector);
+  readonly invalidTime = signal<string | null>(null);
+  readonly workspaceUnknown = signal(false);
+  readonly workspaceNotice = signal('');
 
   // ── Step: 0=auth, 1=clinic, 2=services, 4=plan, 5=success ───────────────
   readonly step       = signal<0 | 1 | 2 | 4 | 5>(0);
@@ -296,6 +301,10 @@ export class SignupComponent implements OnInit {
   // ── Hours ────────────────────────────────────────────────────────────────
   readonly clinicHours = signal<DayHour[]>(defaultHours());
   updateHour(i: number, field: keyof DayHour, val: string | boolean): void {
+    if (this.invalidTime()?.startsWith(`hours-${i}-`)) {
+      this.invalidTime.set(null);
+      this.error.set(null);
+    }
     this.clinicHours.set(this.clinicHours().map((h, idx) => idx === i ? { ...h, [field]: val } : h));
   }
 
@@ -435,6 +444,7 @@ export class SignupComponent implements OnInit {
   }
 
   next(): void {
+    if (this.submitting() || this.workspaceUnknown()) return;
     this.error.set(null);
     const s = this.step();
     if (s === 1) {
@@ -453,12 +463,24 @@ export class SignupComponent implements OnInit {
       (!/^([01]\d|2[0-3]):[0-5]\d$/.test(hour.open) ||
        !/^([01]\d|2[0-3]):[0-5]\d$/.test(hour.close) || hour.open >= hour.close));
     if (!invalid) return true;
-    this.error.set(`${invalid.day}: choose a closing time after the opening time, or mark the day closed.`);
+    const field = invalid.open ? 'close' : 'open';
+    const id = `hours-${this.clinicHours().indexOf(invalid)}-${field}`;
+    this.invalidTime.set(id);
+    this.error.set(`${invalid.day}: enter both times with closing after opening, or mark the day closed.`);
     this.step.set(2);
+    this.focusAfterRender(id);
     return false;
   }
 
+  private focusAfterRender(id: string): void {
+    afterNextRender(() => this.element.nativeElement.querySelector<HTMLElement>(`#${id}`)?.focus(), { injector: this.injector });
+  }
+
   back(): void {
+    if (this.submitting() || this.workspaceUnknown()) return;
+    this.error.set(null);
+    this.invalidTime.set(null);
+    this.workspaceNotice.set('');
     const s = this.step();
     if (s === 1) void this.router.navigate(['/business']);
     else if (s === 2) this.step.set(1);
@@ -476,13 +498,38 @@ export class SignupComponent implements OnInit {
   isInvalid(ctrl: AbstractControl): boolean { return ctrl.invalid && ctrl.touched; }
 
   // ── Submit ───────────────────────────────────────────────────────────────
+  async checkWorkspace(): Promise<void> {
+    if (!this.workspaceUnknown() || this.submitting()) return;
+    this.submitting.set(true);
+    try {
+      const role = await this.auth.resolveCurrentUser();
+      const user = this.auth.currentUser();
+      if (user && user.uid === this.authUser()?.uid) {
+        if (role === 'clinic-admin') {
+          await this.routeAuthenticatedUser(user, role);
+          return;
+        }
+        if (role === 'incomplete-signup') {
+          this.workspaceUnknown.set(false);
+          this.workspaceNotice.set('No workspace was found for this account. Your entries are still here. Review them and try again.');
+          return;
+        }
+      }
+      this.workspaceNotice.set('We couldn’t confirm this account. Check your connection or sign in again with the original account.');
+    } finally {
+      this.submitting.set(false);
+      this.focusAfterRender('workspace-notice');
+    }
+  }
+
   async submit(): Promise<void> {
-    if (this.submitting()) return;
+    if (this.submitting() || this.workspaceUnknown() || this.result()) return;
     const user = this.authUser();
     if (!user) { this.error.set('Session expired. Please go back and sign in again.'); return; }
     if (!this.validateHours()) return;
 
     this.error.set(null);
+    this.workspaceNotice.set('');
     this.submitting.set(true);
 
     const s1   = this.step1.getRawValue();
@@ -529,13 +576,16 @@ export class SignupComponent implements OnInit {
         trialEndDate?: string | null;
         error?: string;
       };
+      if (resp.status >= 500 || [408, 409, 401].includes(resp.status) || (resp.ok && !data.clinicId)) {
+        throw new Error('Workspace status unknown');
+      }
       if (!resp.ok) {
         this.error.set(data.error ?? 'Something went wrong. Please try again.');
-        this.submitting.set(false);
         return;
       }
 
-      await this.auth.resolveCurrentUser();
+      const role = await this.auth.resolveCurrentUser();
+      if (role !== 'clinic-admin' || this.auth.currentUser()?.uid !== user.uid) throw new Error('Workspace status unknown');
 
       this.result.set({
         siteUrl:      data.siteUrl ?? '',
@@ -552,9 +602,12 @@ export class SignupComponent implements OnInit {
       this.step.set(5);
       if (data.plan === 'starter' || data.plan === 'pro') await this.prepareCheckout();
     } catch {
-      this.error.set('Network error. Please check your connection and try again.');
+      this.workspaceUnknown.set(true);
+      this.workspaceNotice.set('We couldn’t confirm whether your clinic was created. Check your account before trying again. This check won’t create a clinic or start payment.');
+      this.focusAfterRender('workspace-notice');
+    } finally {
+      this.submitting.set(false);
     }
-    this.submitting.set(false);
   }
 
   async prepareCheckout(): Promise<void> {

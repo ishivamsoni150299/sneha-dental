@@ -293,7 +293,7 @@
       <!-- STEP 2 - Services + Working hours                              -->
       <!-- -------------------------------------------------------------- -->
       @if (step() === 2) {
-        <fieldset class="min-w-0 animate-in fade-in slide-in-from-bottom-4 duration-300" [disabled]="submitting()">
+        <fieldset class="min-w-0 animate-in fade-in slide-in-from-bottom-4 duration-300" [disabled]="submitting() || workspaceUnknown()">
           <div class="mb-6">
             <h1 class="ui-heading ui-heading-interface">What do you offer?</h1>
             <p class="ui-body mt-3">Check the suggested services and hours. Remove anything you don’t offer.</p>
@@ -348,10 +348,14 @@
                   @if (!h.closed) {
                     <div class="flex w-full items-center gap-2 sm:w-auto sm:flex-1 sm:justify-end">
                       <input type="time" [attr.aria-label]="h.day + ' opening time'" [value]="h.open"
+                             [id]="'hours-' + i + '-open'" [attr.aria-invalid]="invalidTime() === 'hours-' + i + '-open'"
+                             [attr.aria-describedby]="invalidTime() === 'hours-' + i + '-open' ? 'hours-error' : null"
                              (change)="updateHour(i, 'open', $any($event.target).value)"
                              class="ui-field min-w-0 flex-1 text-base">
                       <span class="text-gray-400 text-xs">to</span>
                       <input type="time" [attr.aria-label]="h.day + ' closing time'" [value]="h.close"
+                             [id]="'hours-' + i + '-close'" [attr.aria-invalid]="invalidTime() === 'hours-' + i + '-close'"
+                             [attr.aria-describedby]="invalidTime() === 'hours-' + i + '-close' ? 'hours-error' : null"
                              (change)="updateHour(i, 'close', $any($event.target).value)"
                              class="ui-field min-w-0 flex-1 text-base">
                     </div>
@@ -359,15 +363,18 @@
                   @if (h.closed) {
                     <span class="flex-1 text-right text-xs text-gray-400">Holiday / Day off</span>
                   }
+                  @if (invalidTime()?.startsWith('hours-' + i + '-')) {
+                    <p id="hours-error" role="alert" class="ui-error w-full">{{ error() }}</p>
+                  }
                 </div>
               }
             </div>
           </div>
 
           @if (selectedPlan() === 'trial') {
-            <p class="ui-helper mb-3">Free plan · No card needed. You can upgrade later.</p>
+            <p class="ui-helper mb-3">Free setup needs no card. Add your dentists and submit your clinic for review before receiving marketplace bookings.</p>
           }
-          @if (error()) { <p role="alert" class="ui-alert ui-alert-danger mb-4">{{ error() }}</p> }
+          @if (error() && !invalidTime()) { <p role="alert" class="ui-alert ui-alert-danger mb-4">{{ error() }}</p> }
           <div class="flex flex-wrap gap-3">
             <button type="button" (click)="back()"
                     class="ui-btn ui-btn-secondary flex-1">
@@ -375,7 +382,7 @@
             </button>
             @if (selectedPlan() === 'trial') {
               <button type="button" (click)="submit()" [attr.aria-busy]="submitting()" class="ui-btn ui-btn-primary flex-auto">
-                {{ submitting() ? 'Creating clinic…' : 'Create free clinic' }}
+                {{ submitting() && !workspaceUnknown() ? 'Creating clinic…' : 'Create free clinic' }}
               </button>
             } @else {
               <button type="button" (click)="next()" class="ui-btn ui-btn-primary flex-auto">Choose plan</button>
@@ -391,7 +398,7 @@
       <!-- STEP 4 - Plan                                                  -->
       <!-- -------------------------------------------------------------- -->
       @if (step() === 4) {
-        <div class="animate-in fade-in slide-in-from-bottom-4 duration-300">
+        <fieldset class="min-w-0 animate-in fade-in slide-in-from-bottom-4 duration-300" [disabled]="submitting() || workspaceUnknown()">
           <div class="mb-6">
             <h1 class="ui-heading ui-heading-interface">Choose your plan</h1>
             <p class="ui-body mt-3">Start free. Upgrade anytime. No lock-in.</p>
@@ -470,14 +477,19 @@
             <p role="alert" class="ui-alert ui-alert-danger mt-4">{{ error() }}</p>
           }
 
-          <div class="flex gap-3 mt-4">
+          <p class="ui-body mt-4">
+            @if (selectedPlan() === 'trial') { Free setup needs no card. }
+            @else { Complete payment after setup. Payment does not approve your listing. }
+            Add your dentists and submit your clinic for review before receiving marketplace bookings.
+          </p>
+          <div class="flex flex-wrap gap-3 mt-4">
             <button type="button" (click)="back()"
                     class="ui-btn ui-btn-secondary flex-1">
               Back
             </button>
             <button (click)="submit()" [disabled]="submitting()"
                     class="ui-btn ui-btn-primary flex-[2]" [attr.aria-busy]="submitting()">
-              @if (submitting()) {
+              @if (submitting() && !workspaceUnknown()) {
                 <span class="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin"></span>
                 Creating your clinic workspace…
               } @else if (selectedPlan() === 'trial') {
@@ -488,6 +500,18 @@
             </button>
           </div>
           <p class="text-center text-xs text-gray-400 mt-3">All prices in INR · GST extra · No setup fee</p>
+        </fieldset>
+      }
+
+      @if (workspaceNotice()) {
+        <div class="ui-card mt-4 p-4">
+          <p id="workspace-notice" role="status" tabindex="-1" class="ui-body scroll-mt-24">{{ workspaceNotice() }}</p>
+          @if (workspaceUnknown()) {
+            <button type="button" class="ui-btn ui-btn-primary mt-3 w-full" (click)="checkWorkspace()" [disabled]="submitting()">
+              {{ submitting() ? 'Checking account…' : 'Check workspace status' }}
+            </button>
+            <a routerLink="/account" [queryParams]="{ returnUrl: '/business/signup' }" class="ui-btn ui-btn-ghost mt-2 w-full">Sign in again</a>
+          }
         </div>
       }
 

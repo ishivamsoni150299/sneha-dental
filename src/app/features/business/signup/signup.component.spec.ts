@@ -87,6 +87,49 @@ describe('SignupComponent', () => {
     expect(billing.createSubscription).not.toHaveBeenCalled();
   });
 
+  it('checks an interrupted paid setup without repeating creation or starting checkout', async () => {
+    const component = create('incomplete-signup');
+    await component.onAuthenticated('incomplete-signup');
+    component.selectedPlan.set('starter');
+    component.step.set(4);
+    api.fetch.and.rejectWith(new TypeError('Failed to fetch'));
+    await component.submit();
+    expect(component.workspaceUnknown()).toBeTrue();
+    component.back();
+    expect(component.step()).toBe(4);
+    await component.submit();
+    await Promise.all([component.checkWorkspace(), component.checkWorkspace()]);
+    expect(api.fetch).toHaveBeenCalledTimes(1);
+    expect(router.navigate).toHaveBeenCalledOnceWith(['/business/clinic/dashboard']);
+    expect(billing.createSubscription).not.toHaveBeenCalled();
+  });
+
+  it('keeps corrected hours and only unlocks retry for the same incomplete account', async () => {
+    const component = create('incomplete-signup');
+    await component.onAuthenticated('incomplete-signup');
+    const auth = TestBed.inject(AuthFacade);
+    spyOn(auth, 'resolveCurrentUser').and.resolveTo('incomplete-signup');
+    component.step.set(2);
+    component.updateHour(0, 'close', '08:00');
+    await component.submit();
+    expect(component.invalidTime()).toBe('hours-0-close');
+    expect(api.fetch).not.toHaveBeenCalled();
+    component.updateHour(0, 'close', '17:00');
+    expect(component.error()).toBeNull();
+    api.fetch.and.resolveTo(Response.json({}, { status: 503 }));
+    await component.submit();
+    const owner = auth.currentUser()!;
+    Object.assign(auth, { currentUser: () => ({ ...owner, uid: 'other' }) });
+    await component.checkWorkspace();
+    expect(component.workspaceUnknown()).toBeTrue();
+    Object.assign(auth, { currentUser: () => owner });
+    await component.checkWorkspace();
+    expect(component.workspaceUnknown()).toBeFalse();
+    expect(component.clinicHours()[0].close).toBe('17:00');
+    expect(api.fetch).toHaveBeenCalledTimes(1);
+    expect(router.navigate).not.toHaveBeenCalled();
+  });
+
   it('retries payment after successful signup without creating the clinic twice', async () => {
     const component = create('incomplete-signup');
     await component.onAuthenticated('incomplete-signup');
