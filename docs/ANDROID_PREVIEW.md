@@ -1,12 +1,12 @@
 # MyDentalPlatform Android phone preview
 
-This is a private sideload build of the shared Angular 20 app, package `com.mydentalplatform.preview`, version 1.4-preview (5). It uses Capacitor 7 and the existing Spring endpoints. The Android project lives on `android/test-apk` and requires no web or API deployment. The website build still uses its own index.
+This is a private sideload build of the shared Angular 20 app, package `com.mydentalplatform.preview`, version 1.5-preview (6). It uses Capacitor 7 and the existing Spring endpoints. The Android project lives on `android/test-apk` and requires no web or API deployment. The website build still uses its own index.
 
 ## Install on a test phone
 
 1. Update Android System WebView and Chrome. The manifest allows API 23 or later. Use a recent Android version with a current WebView for Angular, secure cookies and WebRTC.
-2. Download the APK directly from your private saved files. Compare its SHA-256 with the supplied checksum, for example with `sha256sum MyDentalPlatform-1.4-preview.apk` on a computer.
-3. Open the file in Files. If prompted, temporarily allow that app to install unknown apps. Tap Update over any earlier preview, or Install on a new phone. If Android refuses the update, stop and keep the existing install. Turn that permission back off after installation or cancellation. Keep Play Protect enabled. On a development device, `adb install -r MyDentalPlatform-1.4-preview.apk` is an alternative.
+2. Download the APK directly from your private saved files. Compare its SHA-256 with the supplied checksum, for example with `sha256sum MyDentalPlatform-1.5-preview.apk` on a computer.
+3. Open the file in Files. If prompted, temporarily allow that app to install unknown apps. Tap Update over any earlier preview, or Install on a new phone. If Android refuses the update, stop and keep the existing install. Turn that permission back off after installation or cancellation. Keep Play Protect enabled. On a development device, `adb install -r MyDentalPlatform-1.5-preview.apk` is an alternative.
 4. Open MyDentalPlatform. Check the directory, profile, keyboard, Back and offline indicator. Location is optional. Decline camera and microphone unless testing a permitted call. Stop before submitting forms, requesting codes, starting calls or entering booking flows that can create holds.
 
 **The installed app uses live services.** Synthetic fixtures exist only in automated tests. Use no real patient information. Do not use this preview for clinical care. The non-debuggable build uses a local Android debug signing key for testing. It has no store listing or automatic updates. A later build signed with another key requires uninstalling the preview first, which clears local app data.
@@ -30,6 +30,7 @@ unzip -q "$apk" 'assets/*' -d "$out"
 CHROME_BIN=/usr/bin/chromium node scripts/android-smoke.mjs "$out/assets/public"
 CHROME_BIN=/usr/bin/chromium node scripts/android-booking.mjs "$out/assets/public"
 CHROME_BIN=/usr/bin/chromium node scripts/android-video.mjs "$out/assets/public"
+CHROME_BIN=/usr/bin/chromium node scripts/android-visits.mjs "$out/assets/public"
 ```
 
 ## Integration and test boundaries
@@ -71,3 +72,12 @@ CHROME_BIN=/usr/bin/chromium node scripts/android-video.mjs "$out/assets/public"
 - Browser fixtures use local APK assets, fake Chromium devices and intercepted APIs. No socket, live room, real account, booking or external message. Checks cover denial, missing devices, microphone only, explicit stop, hidden document, offline return and Back at 320×568, 360×740 and 844×390. Mock SDK tests cover an expired room, late grants, disconnect and deliberate listen-only rejoin. Native origin test task is unchanged.
 - No connected device or KVM. Native permission dialogs, Android background behavior, actual video transport, device routing, microphone and camera hardware need isolated staging on a current physical WebView. A real call was not attempted. Next review mobile patient appointment actions, then dentist and clinic dashboards.
 - Final 1.4 checks passed for all 430 Angular tests, lint, extracted video, booking and directory suites, asset smoke, ZIP integrity, alignment and v1/v2 APK signatures. Version code 5 retains the 1.3 certificate.
+
+## 1.5 patient appointments
+
+- The first card keeps the existing appointment order. Its heading distinguishes today, a requested visit, the next visit and history. Book new is secondary. The visit status stays beside the clinic when space permits. The date and IST time share a line when they fit. A confirmed upcoming clinic address is visible without opening Visit details (one tap to zero). Video still requires the existing join flow, including the 1.4 device preview.
+- At 360×740 in Chromium, the first visit time moved from y339 to y267 CSS px and Join video call from y566 to y424. At 320×740 the join action moved from y605 to y491. At 412×740 it moved from y548 to y424. The first card’s Change time and Cancel controls fit above navigation at all three widths.
+- Opening cancellation focuses Keep appointment. Changing time focuses Date. Back and keyboard Escape use the existing non-submitting controls, restoring focus to the relevant trigger. A pending mutation cannot be dismissed via the disabled keep button. No changes to cancellation cutoff, eligibility, save or confirmation policies.
+- scripts/android-visits.mjs intercepts every request. The account fixtures cover confirmed video, pending clinic, completed, same-day cancellation restriction, keyboard and simulated Back, refresh errors with retained cards, initial error and retry, empty state, and a work account with no patient session fetch. No real record, appointment change, call, payment, message or private service was used.
+- No connected Android device or KVM. Native WebView startup, physical Back, keyboard, camera and microphone grants remain unverified. Next review dentist and clinic dashboard actions with synthetic fixtures.
+- Final build passed 430 Angular tests, lint, extracted patient, video, booking and search tests, asset smoke, ZIP integrity, alignment and APK v1/v2 signature verification. Native origin test task was up to date. Version code 6 retains the same certificate.

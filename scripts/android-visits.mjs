@@ -1,0 +1,115 @@
+// Only extracted files and synthetic API responses. Never send a change or join a room.
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
+import {existsSync} from 'node:fs';
+import {resolve,sep} from 'node:path';
+
+const root=resolve(process.argv[2] || 'dist/android');
+const origin='https://mydentalplatform.com';
+const date=offset=>new Date(Date.now()+offset*86400000).toISOString().slice(0,10);
+const visit={id:'v1',bookingRef:'FIXTURE-01',clinicName:'Example Dental',doctorName:'Dr. Example',
+  doctorId:'d1',clinicId:'c1',clinicPhone:'+910000000000',clinicAddress:'Test Avenue',
+  consultationMode:'video',date:date(3),time:'10:00',status:'confirmed',service:'Checkup'};
+const records=[{...visit,id:'v3',status:'completed',date:date(-2),clinicName:'Past Clinic'},
+  {...visit,id:'v2',status:'pending',date:date(5),clinicName:'Later Clinic',consultationMode:'in_person'},visit];
+const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});
+try {
+  for(const width of [360,320,412]){
+    const page=await browser.newPage({viewport:{width,height:740},serviceWorkers:'block',isMobile:true,reducedMotion:'reduce'});
+    page.setDefaultTimeout(9000);
+    let mode='visits',role='patient',sessions=0;
+    const errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.addInitScript(()=>{
+      window.Capacitor={Plugins:{App:{addListener(n,fn){if(n==='backButton') window.backPress=fn;},
+        minimizeApp(){window.minimized=true;}}}};
+    });
+    await page.route('**/*',route=>{
+      const req=route.request();
+      const {origin:host,pathname:path}=new URL(req.url());
+      if(host!==origin)return route.abort();
+      if(path==='/api/auth/refresh')return route.fulfill({json:{user:{id:'demo',role,email:'demo@example.test'},accessToken:'fixture',expiresIn:3600}});
+      if(req.method()!=='GET'){errors.push(path);return route.abort();}
+      if(path==='/api/patient/account/session'){
+        sessions++;
+        if(mode==='error')return route.fulfill({status:503,json:{message:'Unavailable'}});
+        return route.fulfill({json:{profile:{accountLabel:'Synthetic patient'},appointments:mode==='empty'?[]:records}});
+      }
+      if(path.endsWith('/slots'))return route.fulfill({json:['11:00','11:30']});
+      if(path.startsWith('/api/'))return route.fulfill({json:[]});
+      const file=resolve(root,req.isNavigationRequest()?'index.html':path.slice(1));
+      return file.startsWith(root+sep)&&existsSync(file)?route.fulfill({path:file}):route.abort();
+    });
+    await page.goto(origin+'/account');
+    const cards=page.locator('.patient-visit-card');
+    const first=cards.first();
+    const join=first.getByRole('button',{name:'Join video call'});
+    await join.waitFor();
+    console.log(width,'time', (await first.locator('.patient-visit-time').boundingBox()).y,'join',(await join.boundingBox()).y);
+    if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'-'+width+'.png'});
+    assert.match(await first.innerText(),/Example Dental/);
+    assert.match(await first.innerText(),/Confirmed/);
+    assert.match(await cards.nth(1).innerText(),/Awaiting clinic/);
+    assert.equal(await cards.nth(1).locator('app-video-consultation').count(),0);
+    assert.equal(await cards.last().locator('[data-visit-change]').count(),0);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    const back=()=>page.evaluate(()=>window.backPress({canGoBack:true}));
+    const button=name=>first.getByRole('button',{name,exact:true});
+    const cancel=button('Cancel'), change=button('Change time');
+    const box=await cancel.boundingBox();
+    assert.ok(box.height>=44 && box.y+box.height<=(await page.locator('.patient-tab-bar').boundingBox()).y);
+    await first.locator('summary').press('Enter');
+    await first.getByText('FIXTURE-01').waitFor();
+    await back();
+    await first.getByText('FIXTURE-01').waitFor({state:'hidden'});
+    await cancel.press('Enter');
+    await button('Yes, cancel').waitFor();
+    await page.waitForFunction(()=>document.activeElement.hasAttribute('data-visit-keep'));
+    await back();
+    await page.waitForFunction(()=>document.activeElement.hasAttribute('data-visit-cancel'));
+    await change.press('Enter');
+    await page.waitForFunction(()=>document.activeElement.type==='date');
+    await first.getByText('11:00 AM',{exact:true}).waitFor();
+    assert.ok(await button('Save request').isDisabled());
+    await first.getByText('11:00 AM',{exact:true}).click();
+    assert.ok(await button('Save request').isEnabled());
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(()=>document.activeElement.hasAttribute('data-visit-change'));
+    await change.click();
+    await button('Keep current time').waitFor();
+    await back();
+    await change.waitFor();
+    assert.ok(!await page.evaluate(()=>window.minimized));
+    const refresh=page.getByRole('button',{name:'Refresh',exact:true});
+    records[2]={...visit,consultationMode:'in_person',date:date(0)};
+    await refresh.click();
+    await first.getByText('Test Avenue').waitFor();
+    assert.equal(await cancel.count(),0);
+    await page.getByRole('heading',{name:'Today',exact:true}).waitFor();
+    records[2]=visit;
+    mode='error';
+    await refresh.click();
+    await page.getByRole('alert').first().waitFor();
+    assert.equal(await cards.count(),3);
+    mode='empty';
+    await refresh.click();
+    await page.getByText('No linked appointments yet').waitFor();
+    assert.equal(await cards.count(),0);
+    mode='error';
+    await page.goto(origin+'/appointments');
+    const retry=page.getByRole('button',{name:'Try again',exact:true});
+    await retry.waitFor();
+    mode='visits';
+    await retry.press('Enter');
+    await join.waitFor();
+    const reads=sessions;
+    role='dentist';
+    await page.goto(origin+'/appointments');
+    await page.getByText('Use a separate patient session').waitFor();
+    assert.equal(sessions,reads);
+    assert.equal(await cards.count(),0);
+    assert.deepEqual(errors,[]);
+    console.log('PASS visits',width,'order, Back, keyboard, change, cancel, 24h cutoff, errors, empty, role');
+    await page.close();
+  }
+} finally {await browser.close();}

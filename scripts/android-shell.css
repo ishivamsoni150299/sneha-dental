@@ -91,3 +91,25 @@ html[data-mdp-android] .booking-checkout [aria-label="Appointment dates"] button
 @media (max-width: 480px) {
   html[data-mdp-android] app-native-video-room .call-alert { max-height: 10rem; }
 }
+
+@media (max-width: 767px) {
+  html[data-mdp-android] .patient-visits-heading { padding-block: 8px; }
+  html[data-mdp-android] .patient-visits-description { margin-top: 0; }
+  html[data-mdp-android] .patient-account-body { padding-top: 6px; }
+  html[data-mdp-android] .patient-visits-toolbar { gap: 4px; }
+  html[data-mdp-android] .patient-visits-toolbar > div:last-child { width: auto; gap: 2px; margin-left: auto; }
+  html[data-mdp-android] .patient-visits-toolbar .ui-btn { min-height: 44px; padding-inline: 10px; }
+  html[data-mdp-android] .patient-visits-toolbar ~ .space-y-4 { margin-top: 8px; }
+  html[data-mdp-android] .patient-visit-card > div:first-child { padding: 12px; gap: 6px; }
+  html[data-mdp-android] .patient-visit-card > div:has(> .patient-visit-time) { padding: 10px 12px 0; }
+  html[data-mdp-android] .patient-visit-time { display: flex; gap: 4px 12px; flex-wrap: wrap; }
+  html[data-mdp-android] .patient-visit-time p:last-child { flex-basis: 100%; }
+  html[data-mdp-android] .patient-visit-actions { padding: 4px 12px 12px; }
+  html[data-mdp-android] .patient-visit-actions:empty { display: none; }
+  html[data-mdp-android] .patient-visit-actions [data-visit-cancel] {
+    color: var(--ui-danger, #a11e28);
+    background: var(--ui-surface);
+    border: 1px solid var(--ui-line-strong);
+  }
+  html[data-mdp-android] .patient-visit-card { overflow-wrap: anywhere; }
+}

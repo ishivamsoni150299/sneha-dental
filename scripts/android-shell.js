@@ -15,6 +15,17 @@ window.addEventListener('offline', updateConnection);
 window.addEventListener('pageshow', updateConnection);
 document.addEventListener('visibilitychange', updateConnection);
 
+function dismissVisitPanel() {
+  const keep = document.querySelector('.patient-visit-card [data-visit-keep]');
+  if (!keep) return false;
+  keep.click(); // Disabled while a request is pending. Never submit from Back.
+  return true;
+}
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !event.defaultPrevented && !document.querySelector('dialog[open]') &&
+      event.target.closest?.('.patient-visit-card') && dismissVisitPanel()) event.preventDefault();
+});
+
 const app = window.Capacitor?.Plugins?.App;
 app?.addListener('backButton', ({ canGoBack }) => {
   const video = document.querySelector('app-native-video-room');
@@ -31,6 +42,13 @@ app?.addListener('backButton', ({ canGoBack }) => {
   if (menu) {
     menu.parentElement.open = false;
     menu.focus();
+    return;
+  }
+  if (dismissVisitPanel()) return;
+  const visit = document.querySelector('.patient-visit-card details[open] > summary');
+  if (visit) {
+    visit.parentElement.open = false;
+    visit.focus();
     return;
   }
   // Reuse the checkout controls so Back observes the same busy and availability rules.

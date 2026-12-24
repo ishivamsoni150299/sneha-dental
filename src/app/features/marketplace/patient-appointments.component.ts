@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DOCUMENT, Injector, OnInit, afterNextRender, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
@@ -20,6 +20,25 @@ type AccountStep = 'sign-in' | 'appointments';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PatientAppointmentsComponent implements OnInit {
+  readonly androidApp = !!inject(DOCUMENT).documentElement.dataset['mdpAndroid'];
+  private readonly injector = inject(Injector);
+
+  readonly visitHeading = computed(() => {
+    const first = this.orderedAppointments()[0];
+    if (!first || first.date < this.minDate || !['pending', 'confirmed', 'checked_in'].includes(first.status)) return 'Visits';
+    if (first.date === this.minDate) return 'Today';
+    return first.status === 'pending' ? 'Requested visit' : 'Next visit';
+  });
+
+  focusVisit(card: HTMLElement, target: string): void {
+    if (!this.androidApp) return;
+    afterNextRender(() => {
+      const control = card.querySelector<HTMLElement>(target);
+      control?.focus({ preventScroll: true });
+      control?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }, { injector: this.injector });
+  }
+
   private readonly router = inject(Router);
   private readonly fb = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute);

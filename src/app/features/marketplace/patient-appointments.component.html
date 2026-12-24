@@ -43,9 +43,9 @@
       <div class="patient-visits-content grid gap-6">
         <div>
           <div class="patient-visits-toolbar flex flex-wrap items-center justify-between gap-3">
-            <h2 class="sr-only">Appointments</h2>
+            <h2 [class.sr-only]="!androidApp || !appointments().length" class="text-base font-bold">{{ androidApp && appointments().length ? visitHeading() : 'Appointments' }}</h2>
             <div class="flex flex-wrap items-center gap-2">
-              @if (appointments().length) { <a routerLink="/dentists" class="ui-btn ui-btn-primary">Book an appointment</a> }
+              @if (appointments().length) { <a routerLink="/dentists" class="ui-btn" [class.ui-btn-primary]="!androidApp" [class.ui-btn-ghost]="androidApp">{{ androidApp ? 'Book new' : 'Book an appointment' }}</a> }
               <button type="button" (click)="loadSession()" [disabled]="loading()" class="ui-btn ui-btn-secondary">{{ loading() ? 'Refreshing...' : 'Refresh' }}</button>
             </div>
           </div>
@@ -68,7 +68,7 @@
 
           <div class="mt-6 space-y-4">
             @for (appointment of orderedAppointments(); track appointment.id) {
-              <article class="patient-visit-card ui-card overflow-hidden">
+              <article #visitCard class="patient-visit-card ui-card overflow-hidden">
                 <div class="flex flex-col gap-3 border-b border-ui-line px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                   <div class="min-w-0">
                     <h3 class="break-words text-lg font-bold text-ui-ink">{{ appointment.clinicName }}</h3>
@@ -77,7 +77,7 @@
                 </div>
 
                 @if (appointment.status === 'pending') {
-                  <p class="border-b border-ui-line bg-amber-50 px-5 py-3 text-sm text-amber-900">Request sent. Wait for confirmation here before visiting the clinic or joining a video call.</p>
+                  <p class="border-b border-ui-line bg-amber-50 px-5 py-3 text-sm text-amber-900">{{ androidApp ? 'Wait for confirmation before visiting or joining.' : 'Request sent. Wait for confirmation here before visiting the clinic or joining a video call.' }}</p>
                 }
                 @if (rescheduledAppointmentId() === appointment.id && appointment.status === 'pending') {
                   <p role="status" class="ui-alert">Time change requested for {{ formatSlotDisplay(appointment.time) }} IST. Wait for confirmation before your appointment.</p>
@@ -100,13 +100,15 @@
                   </div>
                   @if (appointment.doctorName) {<p class="ui-body mt-1">{{ appointment.doctorName }}</p>}
                   @if (appointment.consultationMode === 'video' && appointment.status === 'confirmed' && appointment.date >= minDate) {
-                    <p class="ui-caption mt-2">Join here 10 minutes before your confirmed appointment.</p>
+                    <p class="ui-caption mt-2">{{ androidApp ? 'Join from 10 minutes before your visit.' : 'Join here 10 minutes before your confirmed appointment.' }}</p>
                   }
+                  @let showAddress = androidApp && appointment.consultationMode !== 'video' && appointment.date >= minDate && (appointment.status === 'confirmed' || appointment.status === 'checked_in') && appointment.clinicAddress;
+                  @if (showAddress) { <p class="ui-body mt-1 break-words">{{ appointment.clinicAddress }}</p> }
                   <details class="mt-1">
                     <summary class="ui-disclosure-summary">Visit details</summary>
                     <p class="ui-caption mb-2">Booking reference <span class="font-mono font-semibold text-ui-ink">{{ appointment.bookingRef }}</span></p>
                     <p class="ui-body">{{ appointment.service }}</p>
-                    @if (appointment.consultationMode !== 'video') {<p class="ui-caption mt-2">{{ appointment.clinicAddress || 'Address available from the clinic' }}</p>}
+                    @if (!showAddress && appointment.consultationMode !== 'video') {<p class="ui-caption mt-2">{{ appointment.clinicAddress || 'Address available from the clinic' }}</p>}
                     @if (appointment.marketplaceSlug) {<a [routerLink]="['/dentists', appointment.marketplaceSlug]" class="ui-btn ui-btn-ghost">Clinic profile</a>}
                   </details>
                 </div>
@@ -147,7 +149,7 @@
                     @if (rescheduleSaveError()) { <p role="alert" class="ui-alert ui-alert-danger mt-3">{{ rescheduleSaveError() }}</p> }
                     <div class="mt-4 grid gap-2 sm:flex sm:flex-wrap">
                       <button type="submit" [disabled]="mutatingId() !== null || loadingRescheduleSlots() || rescheduleForm.invalid || !!rescheduleAvailabilityError() || !rescheduleSlots().includes(rescheduleForm.controls.time.value)" class="ui-btn ui-btn-primary">{{ mutatingId() === appointment.id ? 'Saving...' : 'Save request' }}</button>
-                      <button type="button" (click)="closeReschedule()" [disabled]="mutatingId() === appointment.id" class="ui-btn ui-btn-secondary">Keep current time</button>
+                      <button type="button" data-visit-keep (click)="closeReschedule(); focusVisit(visitCard, '[data-visit-change]')" [disabled]="mutatingId() === appointment.id" class="ui-btn ui-btn-secondary">Keep current time</button>
                     </div>
                   </form>
                 }
@@ -160,7 +162,7 @@
                     @if (cancelError()) { <p role="alert" class="ui-alert ui-alert-danger mt-3">{{ cancelError() }}</p> }
                     <div class="mt-4 grid gap-2 sm:flex sm:flex-wrap">
                       <button type="button" (click)="cancelAppointment(appointment.id)" [disabled]="mutatingId() === appointment.id" class="ui-btn ui-btn-danger">{{ mutatingId() === appointment.id ? 'Cancelling...' : 'Yes, cancel' }}</button>
-                      <button type="button" (click)="closeCancel()" [disabled]="mutatingId() !== null" class="ui-btn ui-btn-secondary">Keep appointment</button>
+                      <button type="button" data-visit-keep (click)="closeCancel(); focusVisit(visitCard, '[data-visit-cancel]')" [disabled]="mutatingId() !== null" class="ui-btn ui-btn-secondary">Keep appointment</button>
                     </div>
                   </div>
                 }
@@ -211,10 +213,10 @@
                     <app-video-consultation [appointmentId]="appointment.id" [doctorName]="appointment.doctorName || appointment.clinicName" [bookingRef]="appointment.bookingRef" [phone]="patientAuth.user()?.phoneNumber ?? ''" />
                   }
                   @if (canManage(appointment) && rescheduleId() !== appointment.id && confirmCancelId() !== appointment.id) {
-                    <button type="button" (click)="openReschedule(appointment)" class="ui-btn ui-btn-secondary">Change time</button>
+                    <button type="button" data-visit-change (click)="openReschedule(appointment); focusVisit(visitCard, 'input[type=date]')" class="ui-btn ui-btn-secondary">Change time</button>
                   }
                   @if (canCancel(appointment) && confirmCancelId() !== appointment.id && rescheduleId() !== appointment.id) {
-                    <button type="button" (click)="openCancel(appointment)" [disabled]="mutatingId() !== null" class="ui-btn ui-btn-danger">Cancel</button>
+                    <button type="button" data-visit-cancel (click)="openCancel(appointment); focusVisit(visitCard, '[data-visit-keep]')" [disabled]="mutatingId() !== null" class="ui-btn ui-btn-danger">Cancel</button>
                   }
                   @if (appointment.status === 'completed' && !appointment.review && reviewId() !== appointment.id) {
                     <button type="button" (click)="openReview(appointment.id)" class="ui-btn ui-btn-secondary">Review visit</button>
