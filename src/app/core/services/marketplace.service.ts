@@ -9,6 +9,7 @@ import { MARKETPLACE_DENTAL_SERVICES } from '../config/marketplace.config';
 
 export interface MarketplaceClinic extends ClinicConfig {
   profileEntity?: 'dentist' | 'clinic';
+  registrationCouncil?: string;
   bookingSlug?: string;
   practiceLocations?: PublicPracticeLocation[];
   publicDentists?: { name: string; slug: string }[];
@@ -167,6 +168,7 @@ export class MarketplaceService {
       if (!response.ok) throw new Error('Could not load this dentist.');
       const provider = await response.json() as {
         id: string; slug: string; fullName: string; qualification?: string; speciality?: string;
+        verification?: { registrationCouncil?: string; registrationVerified?: boolean };
         biography?: string; phoneE164?: string; city?: string; locality?: string; photoUrl?: string; verifiedAt?: string;
         isIndependent?: boolean; bookingSlug?: string;
         experienceYears?: number; consultationFee?: number; acceptingNewPatients?: boolean;
@@ -199,6 +201,7 @@ export class MarketplaceService {
         marketplaceSlug: provider.slug,
         marketplaceStatus: 'verified',
         marketplaceVerifiedAt: provider.verifiedAt,
+        registrationCouncil: provider.verification?.registrationVerified ? provider.verification.registrationCouncil : undefined,
         marketplaceProfile: {
           listingImageUrl: provider.photoUrl,
           region: 'india',

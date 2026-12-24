@@ -15,7 +15,8 @@ import {
 } from '../../core/services/marketplace.service';
 import { AnalyticsService } from '../../core/services/analytics.service';
 import { RequestDentistComponent } from './request-dentist.component';
-import { appointmentDayLabel, formatDateInTimeZone } from '../../core/utils/date-input';
+import { VideoListingComponent } from './video-listing.component';
+import { formatDateInTimeZone } from '../../core/utils/date-input';
 import { DirectoryStateService, type DirectoryPreferences } from './directory-state.service';
 
 export interface ActiveFilterChip {
@@ -26,7 +27,7 @@ export interface ActiveFilterChip {
 @Component({
   selector: 'app-dentist-directory',
   standalone: true,
-  imports: [RouterLink, FormsModule, TreatmentGuideComponent, DentistListingCardComponent, RequestDentistComponent],
+  imports: [VideoListingComponent, RouterLink, FormsModule, TreatmentGuideComponent, DentistListingCardComponent, RequestDentistComponent],
   templateUrl: './dentist-directory.component.html',
   styleUrls: ['./dentist-listing-card.component.css', './dentist-directory.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -954,17 +955,21 @@ export class DentistDirectoryComponent implements OnInit {
     return this.upcomingAvailability()[id] ?? [];
   }
 
-  providerBookingQuery(provider: MarketplaceProvider, slot?: MarketplaceAvailabilitySlot): Record<string, string> {
-    return {
-      ...this.bookingQuery(provider.isIndependent || this.videoOnly() ? 'video' : 'in_person'),
-      ...(provider.bookingDoctorId ? { doctorId: provider.bookingDoctorId } : {}),
-      ...(slot ? { doctorId: slot.doctorId, startsAt: slot.startsAt } : {}),
-    };
-  }
+  readonly multiplePractices = computed(() => {
+    const seen = new Set<string>();
+    const repeated = new Set<string>();
+    for (const provider of this.providers()) {
+      if (seen.has(provider.id)) repeated.add(provider.id);
+      seen.add(provider.id);
+    }
+    return repeated;
+  });
 
-  availabilityDay(id: string): string {
-    const slot = this.upcomingSlotsFor(id)[0];
-    return slot ? appointmentDayLabel(formatDateInTimeZone(new Date(slot.startsAt))) : '';
+  providerBookingQuery(provider: MarketplaceProvider): Record<string, string> {
+    return {
+      ...this.bookingQuery('video'),
+      ...(provider.bookingDoctorId ? { doctorId: provider.bookingDoctorId } : {}),
+    };
   }
 
   private appointmentLabel(value: string): string {
@@ -979,13 +984,6 @@ export class DentistDirectoryComponent implements OnInit {
     return this.reviewStats()[clinicId]?.count ?? 0;
   }
 
-  slotLabel(slot: MarketplaceAvailabilitySlot): string {
-    return new Date(slot.startsAt).toLocaleTimeString('en-IN', {
-      hour: 'numeric',
-      minute: '2-digit',
-      timeZone: 'Asia/Kolkata',
-    });
-  }
 
   distanceFor(clinic: MarketplaceClinic): number | null {
     const user = this.userCoordinates();

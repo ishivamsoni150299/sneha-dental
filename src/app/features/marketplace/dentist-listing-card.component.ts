@@ -1,3 +1,4 @@
+import { VideoListingComponent } from './video-listing.component';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { MarketplaceService, type MarketplaceClinic, type MarketplaceAvailabilitySlot } from '../../core/services/marketplace.service';
@@ -6,7 +7,7 @@ import { appointmentDayLabel, formatDateInTimeZone } from '../../core/utils/date
 @Component({
   selector: 'app-dentist-listing-card',
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, VideoListingComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './dentist-listing-card.component.html',
   styleUrl: './dentist-listing-card.component.css',

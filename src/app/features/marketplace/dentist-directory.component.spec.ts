@@ -431,6 +431,8 @@ describe('DentistDirectoryComponent', () => {
     component.locality.set('Noida');
     fixture.detectChanges();
     const card = fixture.nativeElement.querySelector('.dentist-list > .dentist-row') as HTMLElement;
+    expect(card.querySelectorAll('.ui-btn-primary').length).toBe(1);
+    expect(card.querySelector('.video-identity')?.getAttribute('href')).toBe(`/dentist/${provider.slug}`);
     const link = card.querySelector('.slot-options a') as HTMLAnchorElement;
     const url = new URL(link.href);
     expect(url.pathname).toBe('/dentists/provider-booking/book');

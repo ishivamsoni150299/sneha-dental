@@ -69,10 +69,12 @@ describe('MarketplaceService public URLs', () => {
   it('uses the independent practice fee and schedule without inventing hours', async () => {
     spyOn(window, 'fetch').and.resolveTo(new Response(JSON.stringify({
       id: 'sneha', slug: 'sneha', fullName: 'Sneha Soni', services: [],
+      verification: { registrationVerified: true, registrationCouncil: 'Test council' },
       practiceLocations: [{ city: 'Noida', locality: 'Sector 53', addressLine1: 'Noida', consultationFee: 200, acceptingNewPatients: true, schedule: {} }],
     })));
     const profile = await service.getVerifiedProviderBySlug('sneha');
     expect(profile?.marketplaceProfile?.videoConsultationFee).toBe(200);
+    expect(profile?.registrationCouncil).toBe('Test council');
     expect(profile?.providerSchedule).toEqual({});
     expect(profile?.hours).toEqual([]);
     expect(profile?.city).toBe('Noida');

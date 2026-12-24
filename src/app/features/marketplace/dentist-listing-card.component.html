@@ -1,3 +1,29 @@
+@if (videoOnly()) {
+  <article class="dentist-row video-row">
+    <app-video-listing [clinicListing]="true"
+      [name]="discoveryType() === 'dentists' ? clinic().doctorName || clinic().name : clinic().name"
+      [photo]="hasListingPhoto() ? listingImage() : undefined" [qualification]="clinic().doctorQualification"
+      [profile]="profilePath()" [fee]="consultationFee()" [accepting]="!!clinic().marketplaceProfile?.acceptingNewPatients"
+      [booking]="['/dentists', clinic().marketplaceSlug || '', 'book']" [query]="bookingQuery('video')"
+      [slots]="slots()" [failed]="availabilityError()">
+      <details class="listing-details col-span-full mx-4">
+        <summary>Clinic details and shortlist <i class="ph ph-caret-down" aria-hidden="true"></i></summary>
+        <div class="details-content">
+          <p><a class="ui-link" [routerLink]="['/clinic', clinic().marketplaceSlug]">{{ clinic().name }}</a> {{ clinic().marketplaceProfile?.locality }}</p>
+          @if (clinic().marketplaceProfile?.experienceYears != null) { <p>{{ clinic().marketplaceProfile?.experienceYears }} years experience</p> }
+          @if (clinic().marketplaceVerifiedAt) { <p>Verification date: {{ clinic().marketplaceVerifiedAt }}</p> }
+          @if (!reviewCount()) { <p>No patient reviews yet.</p> }
+          <p>{{ clinic().marketplaceProfile?.speciality }} {{ clinic().marketplaceProfile?.languages?.join(', ') }}</p>
+          <p>{{ serviceLabels().join(' · ') }}</p>
+          <p>Council registration checks apply to the clinic’s approved marketplace dentists. Qualifications are supplied by the clinic.</p>
+          @if (reviewCount()) { <p>{{ rating().toFixed(1) }} · {{ reviewCount() }} verified reviews</p> }
+          @if (availabilityError()) { <button class="ui-btn ui-btn-secondary" (click)="retryAvailability.emit()">Retry times</button> }
+          <button type="button" class="ui-btn ui-btn-ghost" [attr.aria-pressed]="compared()" (click)="compareToggled.emit()">{{ compared() ? 'Remove from shortlist' : 'Add to shortlist' }}</button>
+        </div>
+      </details>
+    </app-video-listing>
+  </article>
+} @else {
 <article class="dentist-row">
   <div class="listing-main">
     <div class="profile-overview">
@@ -9,14 +35,12 @@
         <a [routerLink]="profilePath()"><h3 class="ui-title">{{ discoveryType() === 'dentists' ? clinic().doctorName || clinic().name : clinic().name }}</h3></a>
         @if (clinic().marketplaceProfile?.speciality; as speciality) { <p class="speciality">{{ speciality }}</p> }
         <p>{{ clinic().doctorQualification || 'Qualifications not listed' }}@if (clinic().marketplaceProfile?.experienceYears != null) { · {{ clinic().marketplaceProfile?.experienceYears }} years experience}</p>
-        @if (videoOnly() && clinic().marketplaceProfile?.languages?.length) {
-          <p><i class="ph ph-translate" aria-hidden="true"></i> {{ clinic().marketplaceProfile?.languages?.join(', ') }}</p>
-        }
+
         <p><i class="ph ph-map-pin" aria-hidden="true"></i> {{ clinic().marketplaceProfile?.locality }}@if (distance() !== null) { · {{ distance() }} km}</p>
       </div>
     </div>
     <div class="listing-facts">
-      <span class="consultation-fee"><strong>{{ consultationFee() != null ? '₹' + consultationFee() : 'Ask clinic for fee' }}</strong><span><i [class]="videoOnly() ? 'ph ph-video-camera' : 'ph ph-first-aid-kit'" aria-hidden="true"></i> {{ videoOnly() ? 'Video consultation' : 'Clinic consultation' }}</span></span>
+      <span class="consultation-fee"><strong>{{ consultationFee() != null ? '₹' + consultationFee() : 'Ask clinic for fee' }}</strong><span><i class="ph ph-first-aid-kit" aria-hidden="true"></i> Clinic consultation</span></span>
       @if (reviewCount()) {<span><i class="ph ph-star" aria-hidden="true"></i> {{ rating().toFixed(1) }} · {{ reviewCount() }} verified {{ reviewCount() === 1 ? 'review' : 'reviews' }}</span>}
     </div>
     <details class="listing-details">
@@ -26,7 +50,7 @@
         <a [routerLink]="['/clinic', clinic().marketplaceSlug]" class="ui-link">{{ clinic().name }}</a>
         @if (clinic().marketplaceVerifiedAt) {<p>Verification date: {{ clinic().marketplaceVerifiedAt }}</p>}
         <p>{{ serviceLabels().join(' · ') }}</p>
-        @if (!videoOnly() && clinic().marketplaceProfile?.languages?.length) {<p>{{ clinic().marketplaceProfile?.languages?.join(', ') }}</p>}
+        @if (clinic().marketplaceProfile?.languages?.length) {<p>{{ clinic().marketplaceProfile?.languages?.join(', ') }}</p>}
         @if (!reviewCount()) {<p>No patient reviews yet.</p>}
         <div class="detail-actions">
           <a [routerLink]="profilePath()" class="ui-btn ui-btn-secondary">Full profile</a>
@@ -44,19 +68,20 @@
         <p class="muted">Times could not be loaded.</p>
         <button type="button" class="ui-btn ui-btn-secondary" (click)="retryAvailability.emit()">Retry times</button>
       } @else if (slots().length) {
-        <p class="availability-title">{{ availabilityDay() }} <span>· {{ videoOnly() ? 'Video' : 'At clinic' }} · IST</span></p>
+        <p class="availability-title">{{ availabilityDay() }} <span>· At clinic · IST</span></p>
         <div class="slot-options" role="group" [attr.aria-label]="'Appointment times for ' + (clinic().doctorName || clinic().name)">
           @for (slot of slots().slice(0, 3); track slot.doctorId + slot.startsAt) {
-            <a [routerLink]="['/dentists', clinic().marketplaceSlug, 'book']" [queryParams]="bookingQuery(videoOnly() ? 'video' : 'in_person', { startsAt: slot.startsAt, doctorId: slot.doctorId })"
+            <a [routerLink]="['/dentists', clinic().marketplaceSlug, 'book']" [queryParams]="bookingQuery('in_person', { startsAt: slot.startsAt, doctorId: slot.doctorId })"
               [attr.aria-label]="'Request ' + slot.doctorName + ', ' + availabilityDay() + ' at ' + slotLabel(slot) + ' IST'">{{ slotLabel(slot) }}</a>
           }
         </div>
-        <a [routerLink]="['/dentists', clinic().marketplaceSlug, 'book']" [queryParams]="bookingQuery(videoOnly() ? 'video' : 'in_person')" class="ui-btn ui-btn-secondary more-times">More times <i class="ph ph-arrow-right" aria-hidden="true"></i></a>
+        <a [routerLink]="['/dentists', clinic().marketplaceSlug, 'book']" [queryParams]="bookingQuery('in_person')" class="ui-btn ui-btn-secondary more-times">More times <i class="ph ph-arrow-right" aria-hidden="true"></i></a>
       } @else {
         <p class="muted">{{ nextAppointment() ? 'Next appointment: ' + nextAppointment() : 'No online times in the next 7 days' }}</p>
-        <a [routerLink]="['/dentists', clinic().marketplaceSlug, 'book']" [queryParams]="bookingQuery(videoOnly() ? 'video' : 'in_person')" class="ui-btn ui-btn-secondary">Check availability</a>
+        <a [routerLink]="['/dentists', clinic().marketplaceSlug, 'book']" [queryParams]="bookingQuery('in_person')" class="ui-btn ui-btn-secondary">Check availability</a>
       }
       <p class="muted">The practice will confirm your request.</p>
     }
   </div>
 </article>
+}

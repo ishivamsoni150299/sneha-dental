@@ -98,7 +98,7 @@
       </div>
     </div>
     @if (videoOnly() && resultCount() > 0 && !loading() && !error()) {
-      <p class="ui-caption mb-2">Join from My appointments after confirmation. Some treatments need an in-clinic visit.</p>
+      <p class="ui-caption mb-2">The practice confirms your request. Join from My appointments after confirmation. Some treatments need an in-clinic visit.</p>
     }
     <dialog #filtersDialog id="advanced-filters" class="filter-dialog" aria-labelledby="filter-heading" (close)="isMobileFilterOpen.set(false)">
       <div class="filter-header"><div><h2 id="filter-heading">Filter results</h2><p>Choose only what matters to you. Everything is optional.</p></div><button type="button" (click)="closeFilters()" class="ui-btn ui-btn-ghost ui-btn-icon" aria-label="Close filters"><i class="ph ph-x" aria-hidden="true"></i></button></div>
@@ -130,61 +130,14 @@
     } @else {
       <div class="dentist-list">
         @for (dentist of filteredProviders(); track dentist.id + ':' + dentist.locationId) {
-          <article class="dentist-row">
-            <div class="listing-main">
-              <div class="profile-overview">
-                <a [routerLink]="['/dentist', dentist.slug]" class="portrait-link" [attr.aria-label]="'View profile of ' + dentist.fullName">
-                  @if (dentist.photoUrl) {<img [src]="dentist.photoUrl" [alt]="dentist.fullName" width="64" height="64" loading="lazy">}
-                  @else {<span class="portrait-placeholder" aria-hidden="true"><i class="ph ph-user"></i></span>}
-                </a>
-                <div class="doctor-info">
-                  <a [routerLink]="['/dentist', dentist.slug]"><h3 class="ui-title">{{ dentist.fullName }}</h3></a>
-                  @if (dentist.speciality) { <p class="speciality">{{ dentist.speciality }}</p> }
-                  <p>{{ dentist.qualification || 'Qualification not listed' }}@if (dentist.experienceYears != null) { · {{ dentist.experienceYears }} years experience}</p>
-                  @if (videoOnly() && dentist.languages.length) {
-                    <p><i class="ph ph-translate" aria-hidden="true"></i> {{ dentist.languages.join(', ') }}</p>
-                  } @else {
-                    <p><i class="ph ph-map-pin" aria-hidden="true"></i> {{ dentist.locality || dentist.city }}</p>
-                  }
-                </div>
-              </div>
-              <div class="listing-facts">
-                <span class="consultation-fee">
-                  <strong>{{ dentist.consultationFee != null ? '₹' + dentist.consultationFee : 'Ask dentist for fee' }}</strong>
-                  <span><i [class]="dentist.isIndependent || videoOnly() ? 'ph ph-video-camera' : 'ph ph-first-aid-kit'" aria-hidden="true"></i> {{ dentist.isIndependent || videoOnly() ? 'Video consultation' : 'In-clinic visit' }}</span>
-                </span>
-              </div>
-              <details class="listing-details">
-                <summary>About this dentist <i class="ph ph-caret-down" aria-hidden="true"></i></summary>
-                <div class="details-content">
-                  <p><i class="ph ph-seal-check" aria-hidden="true"></i> Council registration verified{{ dentist.registrationCouncil ? ' · ' + dentist.registrationCouncil : '' }}{{ dentist.verifiedAt ? ' · ' + dentist.verifiedAt.slice(0, 10) : '' }}</p>
-                  <p>{{ dentist.locationName }}@if (videoOnly() && dentist.languages.length) { · {{ dentist.locality || dentist.city }} } @else if (dentist.languages.length) { · {{ dentist.languages.join(', ') }}}</p>
-                  <div class="detail-actions"><a [routerLink]="['/dentist', dentist.slug]" class="ui-btn ui-btn-secondary">Full profile</a></div>
-                </div>
-              </details>
-            </div>
-            <div class="booking-panel">
-              @if (!dentist.acceptingNewPatients) {
-                <p class="ui-body">Not accepting new patients</p>
-                <a [routerLink]="['/dentist', dentist.slug]" class="ui-btn ui-btn-secondary">View profile</a>
-              } @else {
-                @if (availabilityErrors()[dentist.id]) {
-                  <p class="muted" role="status">Times could not be loaded. Retry on the booking page.</p>
-                } @else if (upcomingSlotsFor(dentist.id).length) {
-                  <p class="availability-title">{{ availabilityDay(dentist.id) }} <span>· IST</span></p>
-                  <div class="slot-options" role="group" [attr.aria-label]="'Appointment times for ' + dentist.fullName">
-                    @for (slot of upcomingSlotsFor(dentist.id); track slot.startsAt + slot.doctorId) {
-                      <a [routerLink]="['/dentists', dentist.bookingSlug || dentist.slug, 'book']" [queryParams]="providerBookingQuery(dentist, slot)"
-                        [attr.aria-label]="'Request ' + dentist.fullName + ', ' + availabilityDay(dentist.id) + ' at ' + slotLabel(slot) + ' IST'">{{ slotLabel(slot) }}</a>
-                    }
-                  </div>
-                } @else {
-                  <p class="muted">Choose a time on the booking page.</p>
-                }
-                <a [routerLink]="['/dentists', dentist.bookingSlug || dentist.slug, 'book']" [queryParams]="providerBookingQuery(dentist)" class="ui-btn ui-btn-secondary more-times">{{ upcomingSlotsFor(dentist.id).length && !availabilityErrors()[dentist.id] ? 'More times' : 'Check availability' }} <i class="ph ph-arrow-right" aria-hidden="true"></i></a>
-                <p class="muted">The practice will confirm your request.</p>
-              }
-            </div>
+          <article class="dentist-row video-row">
+            <app-video-listing
+              [name]="dentist.fullName" [photo]="dentist.photoUrl" [qualification]="dentist.qualification"
+              [practice]="multiplePractices().has(dentist.id) ? dentist.locationName : ''"
+              [profile]="['/dentist', dentist.slug]" [fee]="dentist.consultationFee"
+              [booking]="['/dentists', dentist.bookingSlug || dentist.slug, 'book']" [query]="providerBookingQuery(dentist)"
+              [slots]="upcomingSlotsFor(dentist.id)" [failed]="!!availabilityErrors()[dentist.id]"
+              [accepting]="dentist.acceptingNewPatients" />
           </article>
         }
         @for (clinic of filteredClinics(); track clinic.id) {
