@@ -15,10 +15,12 @@ for (const entry of readdirSync(browser, { withFileTypes: true })) {
 }
 cpSync('node_modules/@phosphor-icons/web/src/regular/style.css', target + '/fonts/icons.css');
 cpSync('scripts/android-shell.js', target + '/android-shell.js');
+cpSync('scripts/android-shell.css', target + '/android-shell.css');
 writeFileSync(target + '/index.html', html
   .replace(/<link[^>]*href="https:\/\/(fonts\.googleapis\.com|unpkg\.com)[^>]*>/g, '')
   .replace(` media="print" onload="this.media='all'"`, '')
   .replace('<head>', `<head>
     <meta http-equiv="Content-Security-Policy" content="script-src 'self'; object-src 'none'; base-uri 'self'; frame-src 'none'">
     <link rel="stylesheet" href="/fonts/icons.css">
-    <script defer src="/android-shell.js"></script>`));
+    <script defer src="/android-shell.js"></script>`)
+  .replace('</head>', '<link rel="stylesheet" href="/android-shell.css"></head>'));

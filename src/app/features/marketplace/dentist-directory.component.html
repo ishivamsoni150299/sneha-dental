@@ -1,4 +1,4 @@
-<section class="discovery-hero" [class.video-search]="videoOnly()">
+<section class="discovery-hero" [class.video-search]="videoOnly()" [class.android-home]="androidApp && isDiscoveryHome">
   <div class="ui-container">
     @if (!isDiscoveryHome) {
     <nav aria-label="Breadcrumb" class="breadcrumbs-trail mb-3 text-xs text-gray-500">
@@ -50,7 +50,7 @@
         </aside>
       }
       @if (!videoOnly() || !isDiscoveryHome) {
-      <p class="hero-description">{{ isDiscoveryHome ? 'Compare verified dentists, fees and appointment times.' : pageLead() }}</p>
+      <p class="hero-description" [class.sr-only]="androidApp && isDiscoveryHome">{{ isDiscoveryHome ? 'Compare verified dentists, fees and appointment times.' : pageLead() }}</p>
       }
     </div>
     <form class="directory-search" role="search" (submit)="$event.preventDefault(); findDentists()">
@@ -66,7 +66,7 @@
               <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm nearby-action" (click)="useMyLocation()" [disabled]="locating()" aria-label="Find dentists near my location"><i class="ph ph-crosshair" aria-hidden="true"></i>{{ locating() ? 'Locating…' : 'Use my location' }}</button>
             }
           </div>
-          <input id="dentist-locality" name="locality" class="ui-field" type="search" maxlength="100"
+          <input id="dentist-locality" name="locality" class="ui-field" type="search" maxlength="100" [attr.aria-describedby]="androidApp && locationError() ? 'location-help' : null"
                  list="directory-areas" enterkeyhint="search" [placeholder]="userCoordinates() ? 'Within 25 km' : videoOnly() ? 'Any' : 'All India'"
                  [value]="locality()" (input)="updateLocality($event)">
           <datalist id="directory-areas">
@@ -79,7 +79,7 @@
         </div>
         <button type="submit" class="ui-btn ui-btn-primary"><i class="ph ph-magnifying-glass" aria-hidden="true"></i> <span class="find-label">Find dentists</span></button>
       </div>
-      @if (locationError()) { <p role="status" class="ui-error">{{ locationError() }}</p> }
+      @if (locationError()) { <p id="location-help" role="status" class="ui-error">{{ locationError() }}</p> }
       @if (userCoordinates()) { <p role="status" class="ui-helper">Showing dentists within 25 km of you.</p> }
     </form>
   </div>
@@ -127,6 +127,8 @@
     }
     @if (loading()) {
       <div class="empty-state" role="status"><span class="status-orbit" aria-hidden="true"></span><h2>Finding trusted care nearby…</h2><p>Checking verified profiles and appointment times.</p></div>
+    } @else if (error() && offline()) {
+      <div class="empty-state" role="status"><h2>Waiting for a connection</h2><p>Your search stays here. Listings will reload when you reconnect.</p></div>
     } @else if (error()) {
       <div class="empty-state" role="alert"><h2>We couldn’t load the directory.</h2><p>{{ error() }}</p><button type="button" class="ui-btn ui-btn-primary" (click)="retry()">Try again</button></div>
     } @else {

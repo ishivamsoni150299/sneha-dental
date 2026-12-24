@@ -1,13 +1,18 @@
 package com.mydentalplatform.preview;
 
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.view.ViewGroup;
 import android.webkit.CookieManager;
 import android.webkit.GeolocationPermissions;
 import android.webkit.PermissionRequest;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebChromeClient;
 import com.getcapacitor.BridgeWebViewClient;
@@ -24,6 +29,7 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(state);
         if (bridge == null) return; // Preserve Capacitor's missing-WebView screen.
         WebView web = bridge.getWebView();
+        applyKeyboardInsets(web);
         web.getSettings().setAllowFileAccess(false);
         web.getSettings().setAllowContentAccess(false);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
@@ -78,5 +84,25 @@ public class MainActivity extends BridgeActivity {
                 else callback.invoke(origin, false, false);
             }
         });
+    }
+
+    private void applyKeyboardInsets(WebView web) {
+        // On Android 15+ the app draws edge to edge. Capacitor 7's auto margins only
+        // include the system bars and cutout. The IME overlaps the bottom bar.
+        ViewCompat.setOnApplyWindowInsetsListener(web, (view, insets) -> {
+            boolean visible = insets.isVisible(WindowInsetsCompat.Type.ime());
+            web.evaluateJavascript("document.documentElement?.toggleAttribute('data-ime'," + visible + ")", null);
+            if (Build.VERSION.SDK_INT < 35) return insets; // adjustResize handles older windows.
+            Insets safe = insets.getInsets(WindowInsetsCompat.Type.systemBars()
+                | WindowInsetsCompat.Type.displayCutout() | WindowInsetsCompat.Type.ime());
+            ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) view.getLayoutParams();
+            if (params.leftMargin != safe.left || params.topMargin != safe.top
+                || params.rightMargin != safe.right || params.bottomMargin != safe.bottom) {
+                params.setMargins(safe.left, safe.top, safe.right, safe.bottom);
+                view.setLayoutParams(params);
+            }
+            return WindowInsetsCompat.CONSUMED;
+        });
+        ViewCompat.requestApplyInsets(web);
     }
 }

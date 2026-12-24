@@ -19,13 +19,17 @@ try {
     page.setDefaultTimeout(12000);
     // Exercise the shell callback without claiming an Android runtime or using a real bridge.
     await page.addInitScript(() => {
+      window.locationRequests = 0;
+      Object.defineProperty(navigator, 'geolocation', { value: {
+        getCurrentPosition(_success, failure) { window.locationRequests++; failure({code: 1}); }
+      } });
       window.Capacitor = { Plugins: { App: {
         addListener(name, listener) { if (name === 'backButton') window.simulateBack = listener; },
         minimizeApp() { window.minimized = true; },
       } } };
     });
     const errors = [];
-    let expired = false, sessions = 0, rotations = 0;
+    let expired = false, sessions = 0, rotations = 0, reads = 0, authRequests = 0;
     const auth = { user: { id: 'demo', role: 'patient', email: 'demo@example.test' }, accessToken: 'fixture', expiresIn: 3600 };
     const login = token => ({ json: auth, headers: {
       'Set-Cookie': 'refresh_token=' + token + '; Path=/api/auth; HttpOnly; Secure; SameSite=Strict'
@@ -39,6 +43,7 @@ try {
       if (path.startsWith('/api/')) {
         const headers = await req.allHeaders();
         if (path === '/api/auth/refresh') {
+          authRequests++;
           if (!headers.cookie || expired) return route.fulfill({ status: 401, json: {} });
           if (headers.cookie !== 'refresh_token=demo' + rotations) errors.push('Wrong refresh cookie');
           return route.fulfill(login('demo' + ++rotations));
@@ -50,7 +55,10 @@ try {
           return route.fulfill({ json: { profile: { accountLabel: 'Synthetic patient' }, appointments: [] } });
         }
         if (path.startsWith('/api/admin/') || req.method() !== 'GET') errors.push(path);
-        if (path === '/api/v1/providers') return route.fulfill({ json: { providers: [], totalCount: 0 } });
+        if (path === '/api/v1/providers') {
+          if (++reads === 1) return route.abort();
+          return route.fulfill({ json: { providers: [], totalCount: 0 } });
+        }
         return route.fulfill({ json: [] });
       }
       const file = resolve(root, req.isNavigationRequest() ? 'index.html' : path.slice(1));
@@ -60,6 +68,18 @@ try {
     await page.goto(origin);
     await page.waitForURL('**/dentists');
     await page.locator('h1').first().waitFor();
+    await page.getByText('We couldn’t load the directory.').waitFor();
+    const city = page.locator('#dentist-locality');
+    assert.equal(await page.evaluate(() => window.locationRequests), 0);
+    await page.getByRole('button', {name:'Find dentists near my location'}).click();
+    await page.getByText(/^Location unavailable/).waitFor();
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'dentist-locality');
+    await city.fill('Example City');
+    await page.locator('#dentist-search').fill('Checkup');
+    await page.evaluate(() => document.documentElement.toggleAttribute('data-ime', true));
+    await page.locator('.patient-tab-bar').waitFor({ state: 'hidden' });
+    await page.evaluate(() => document.documentElement.toggleAttribute('data-ime', false));
+    await page.locator('.patient-tab-bar').waitFor();
     assert.ok(await page.evaluate(() => {
       const dialog = document.createElement('dialog');
       document.body.append(dialog);
@@ -71,16 +91,32 @@ try {
       return closed && window.minimized;
     }));
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    const initialAuth = authRequests;
     await page.context().setOffline(true);
     await page.getByText(/^Offline\./).waitFor();
+    await page.getByText('Waiting for a connection').waitFor();
     await page.context().setOffline(false);
     await page.getByText(/^Offline\./).waitFor({state:'hidden'});
+    await page.locator('.result-summary').filter({hasText: '0 verified'}).waitFor();
+    assert.equal(reads, 2);
+    assert.equal(authRequests, initialAuth);
+    assert.equal(await city.inputValue(), 'Example City');
+    assert.equal(await page.locator('#dentist-search').inputValue(), 'Checkup');
+    await page.getByRole('button', { name: 'Open navigation menu' }).click();
+    await page.locator('#platform-mobile-menu').waitFor();
+    await page.evaluate(() => window.simulateBack({canGoBack: true}));
+    await page.locator('#platform-mobile-menu').waitFor({state:'detached'});
+    assert.equal(new URL(page.url()).pathname, '/dentists');
     await page.goto(origin + '/account');
     await page.getByLabel('Email address').fill('demo@example.test');
     await page.getByLabel('Password', { exact: true }).fill('fixture-only');
     await page.getByRole('button', { name: 'Sign in', exact: true }).press('Enter');
     const label = page.getByText('Synthetic patient', { exact: true });
     await label.waitFor();
+    const account = page.locator('.patient-visits-heading summary');
+    await account.click();
+    await page.evaluate(() => window.simulateBack({canGoBack: true}));
+    assert.ok(await account.evaluate(el => !el.parentElement.open && document.activeElement === el));
     await page.reload();
     await label.waitFor();
     const [cookie] = await page.context().cookies(origin + '/api/auth/refresh');
@@ -96,7 +132,7 @@ try {
     await page.getByLabel('Email address').waitFor();
     assert.equal(sessions, count);
     assert.deepEqual(errors, []);
-    console.log('PASS', width, 'directory, offline, patient login, strict refresh, role guard and expiry');
+    console.log('PASS', width, 'directory retry, retained search, denied location, IME state, Back, patient login, strict refresh, role guard and expiry');
     await page.close();
   }
 } finally { await browser.close(); }

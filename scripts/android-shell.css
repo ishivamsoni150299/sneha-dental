@@ -1,0 +1,28 @@
+#app-offline {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  padding: 8px 12px;
+  background: #102343;
+  color: white;
+  text-align: center;
+  font: 500 14px/1.4 system-ui, sans-serif;
+}
+
+/* Activity insets keep the WebView clear of the keyboard. Give the field the remaining space. */
+html[data-ime] .patient-tab-bar { display: none; }
+html[data-mdp-android] :is(input, textarea, select) { scroll-margin-block: 76px; }
+
+@media (max-width: 767px) {
+  html[data-mdp-android] .discovery-hero.android-home { padding-block: 8px; }
+  html[data-mdp-android] .android-home h1:not(.sr-only) {
+    margin-top: 0;
+    font: 700 23px/1.25 var(--ui-font-sans);
+    letter-spacing: -.025em;
+  }
+  html[data-mdp-android] .android-home .directory-search { padding-inline: 12px; padding-bottom: 12px; }
+  html[data-mdp-android] .android-home .consultation-switch .ui-btn { min-height: 46px; }
+  html[data-mdp-android] .android-home .nearby-action { min-height: 44px; }
+  html[data-mdp-android] .results-section .results-controls .ui-btn { min-height: 44px; }
+  html[data-mdp-android] .results-section .empty-state[role="alert"] { padding: 14px; }
+}

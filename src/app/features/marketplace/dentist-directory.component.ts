@@ -51,6 +51,9 @@ export class DentistDirectoryComponent implements OnInit {
     : 'Good dental care. Close to you.';
 
   private readonly document = inject(DOCUMENT);
+  readonly androidApp = this.isBrowser && this.document.documentElement.dataset['mdpAndroid'] === 'true';
+  readonly offline = signal(this.androidApp && !navigator.onLine);
+  private retryOnReconnect = false;
   private readonly reducedMotion = this.isBrowser && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   readonly promotions = [
     {
@@ -90,6 +93,24 @@ export class DentistDirectoryComponent implements OnInit {
       sort: this.sortBy() === 'distance' ? 'recommended' : this.sortBy(),
     });
     const destroy = inject(DestroyRef);
+    if (this.androidApp) {
+      const syncConnection = () => {
+        const wasOffline = this.offline();
+        this.offline.set(!navigator.onLine);
+        if (!wasOffline || this.offline()) return;
+        if (this.loading()) this.retryOnReconnect = true;
+        else if (this.error()) void this.retry();
+      };
+      window.addEventListener('online', syncConnection);
+      window.addEventListener('offline', syncConnection);
+      this.document.addEventListener('visibilitychange', syncConnection);
+      destroy.onDestroy(() => {
+        this.retryOnReconnect = false;
+        window.removeEventListener('online', syncConnection);
+        window.removeEventListener('offline', syncConnection);
+        this.document.removeEventListener('visibilitychange', syncConnection);
+      });
+    }
     destroy.onDestroy(() => this.directoryState.save(this.preferenceKey, preferences()));
     const rememberForReload = () => {
       const values = preferences();
@@ -622,15 +643,21 @@ export class DentistDirectoryComponent implements OnInit {
       }
       return;
     }
-    if (!saved && !initialLocation && !this.videoOnly() && this.isDiscoveryHome) void this.useGrantedLocation();
+    if (!this.androidApp && !saved && !initialLocation && !this.videoOnly() && this.isDiscoveryHome) void this.useGrantedLocation();
     await this.loadClinics();
   }
 
   async retry(): Promise<void> {
+    if (this.loading()) return;
     await this.loadClinics();
   }
 
   private async loadClinics(): Promise<void> {
+    if (this.offline()) {
+      this.loading.set(false);
+      this.error.set('Waiting for a connection.');
+      return;
+    }
     this.loading.set(true);
     this.error.set(null);
     this.availability.set({}); this.upcomingAvailability.set({}); this.availabilityErrors.set({}); this.nextAppointments.set({});
@@ -674,6 +701,10 @@ export class DentistDirectoryComponent implements OnInit {
       this.error.set('Dentist listings could not be loaded. Please try again shortly.');
     } finally {
       this.loading.set(false);
+      // A connection can return before the failed read settles. Retry once, only on this page.
+      const retry = this.retryOnReconnect && this.error() && !this.offline();
+      this.retryOnReconnect = false;
+      if (retry) void this.retry();
     }
   }
 
@@ -805,7 +836,10 @@ export class DentistDirectoryComponent implements OnInit {
       () => {
         if (request !== this.locationRequest) return;
         this.locating.set(false);
-        this.locationError.set('Please allow location access or choose your city.');
+        this.locationError.set(this.androidApp
+          ? 'Location unavailable. Enter a city or area to search without sharing your location.'
+          : 'Please allow location access or choose your city.');
+        if (this.androidApp) this.document.getElementById('dentist-locality')?.focus();
       },
       { timeout: 8000 }
     );
