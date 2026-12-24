@@ -72,6 +72,7 @@ try {
     await first.getByText('11:00 AM',{exact:true}).waitFor();
     assert.ok(await button('Save request').isDisabled());
     await first.getByText('11:00 AM',{exact:true}).click();
+    await button('Save request').and(page.locator('button:enabled')).waitFor({timeout:2000});
     assert.ok(await button('Save request').isEnabled());
     await page.keyboard.press('Escape');
     await page.waitForFunction(()=>document.activeElement.hasAttribute('data-visit-change'));

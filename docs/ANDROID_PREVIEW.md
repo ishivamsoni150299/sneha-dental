@@ -1,12 +1,12 @@
 # MyDentalPlatform Android phone preview
 
-This is a private sideload build of the shared Angular 20 app, package `com.mydentalplatform.preview`, version 1.8-preview (9). It uses Capacitor 7 and the existing Spring endpoints. The Android project lives on `android/test-apk` and requires no web or API deployment. The website build still uses its own index.
+This is a private sideload build of the shared Angular 20 app, package `com.mydentalplatform.preview`, version 1.9-preview (10). It uses Capacitor 7 and the existing Spring endpoints. The Android project lives on `android/test-apk` and requires no web or API deployment. The website build still uses its own index.
 
 ## Install on a test phone
 
 1. Update Android System WebView and Chrome. The manifest allows API 23 or later. Use a recent Android version with a current WebView for Angular, secure cookies and WebRTC.
-2. Download the APK directly from your private saved files. Compare its SHA-256 with the supplied checksum, for example with `sha256sum MyDentalPlatform-1.8-preview.apk` on a computer.
-3. Open the file in Files. If prompted, temporarily allow that app to install unknown apps. Tap Update over any earlier preview, or Install on a new phone. If Android refuses the update, stop and keep the existing install. Turn that permission back off after installation or cancellation. Keep Play Protect enabled. On a development device, `adb install -r MyDentalPlatform-1.8-preview.apk` is an alternative.
+2. Download the APK directly from your private saved files. Compare its SHA-256 with the supplied checksum, for example with `sha256sum MyDentalPlatform-1.9-preview.apk` on a computer.
+3. Open the file in Files. If prompted, temporarily allow that app to install unknown apps. Tap Update over any earlier preview, or Install on a new phone. If Android refuses the update, stop and keep the existing install. Turn that permission back off after installation or cancellation. Keep Play Protect enabled. On a development device, `adb install -r MyDentalPlatform-1.9-preview.apk` is an alternative.
 4. Open MyDentalPlatform. Check the directory, profile, keyboard, Back and offline indicator. Location is optional. Decline camera and microphone unless testing a permitted call. Stop before submitting forms, requesting codes, starting calls or entering booking flows that can create holds.
 
 **The installed app uses live services.** Synthetic fixtures exist only in automated tests. Use no real patient information. Do not use this preview for clinical care. The non-debuggable build uses a local Android debug signing key for testing. It has no store listing or automatic updates. A later build signed with another key requires uninstalling the preview first, which clears local app data.
@@ -117,3 +117,13 @@ With the first unread message fourth in the fixture, the old list required scrol
 Next audit clinic patient-list navigation and returning from a record using synthetic data. Native WebView rendering, hardware Back, external app handoff, keyboard and accessibility services still need a phone. ADB showed no device and this environment has no KVM acceleration.
 
 1.8 validation passed Angular 430/430, ESLint, preview assembly and Gradle unit task, v1/v2 signatures, alignment, ZIP integrity, asset smoke and extracted Chromium fixtures for workspaces, visits, discovery, video and booking.
+
+## 1.9 clinic patient directory
+
+Clinic workspace → Patients now keeps the search field visible as the list scrolls. Search accepts name, email or a formatted phone number and reports matches among loaded records. The Android list shows name, last four digits for disambiguation, and a visit date or next appointment status. Open the existing history dialog for full contact information and balances. No added storage, URL parameters, analytics, or background data requests. The existing grouping by phone can combine family members sharing a number. Check the appointment identity before using a history. The app does not infer distinct patient identities from the booking list.
+
+On 150 synthetic records, search moved from y=198 to 117 at 320, 360 and 412 CSS pixels. Six complete rows fit above the bottom navigation at 360×740, up from four. At 844×390 the first record starts at y=335 instead of 398. Search Enter focuses the first result without opening private history. Opening remains one tap. After narrowing to 100 records and opening row 51, simulated Back, Escape and Close each returned keyboard focus to the same row within 5px of prior scroll, retaining the query with one appointment read. Also checked zero matches, clear, load failure, retry, empty list and redirects without appointment fetch for trial clinics and patient accounts.
+
+No ADB device or KVM available. Extracted Chromium testing cannot confirm native keyboard, TalkBack, physical Back, or Android task-switcher privacy. Next inspect clinic review moderation and settings navigation with fixtures, plus physical device checks for long lists and soft keyboard resizing. No real record access, calls or writes.
+
+Verified Angular 430/430, lint, Gradle preview and unit tasks, APK v1/v2 signatures, alignment, ZIP and asset smoke. Extracted Chromium checks passed for records, staff workspaces, enquiries, visits, video, discovery and booking. The visits fixture twice sampled Save before rendering settled. It now waits up to two seconds for the same enabled button after selecting a slot and retains both disabled and enabled assertions.

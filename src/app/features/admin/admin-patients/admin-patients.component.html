@@ -131,9 +131,11 @@
   <!-- TOP BAR                                                                -->
   <!-- ══════════════════════════════════════════════════════════════════════ -->
 
-  <main class="admin-page clinic-patients-page flex-1 space-y-5">
+  <main #directory class="admin-page clinic-patients-page flex-1 space-y-5">
+    @if (!android) {
     <div><h1 class="admin-page-title">Patients</h1><p class="admin-page-subtitle">Patient history and upcoming appointments</p></div>
 
+    }
     <!-- Error -->
     @if (error()) {
       <div role="alert" class="bg-red-50 border border-red-200 rounded-xl px-4 py-3 flex items-center justify-between gap-3">
@@ -145,6 +147,20 @@
       </div>
     }
 
+    @if (android) {
+      <div class="record-search">
+        <div><h1 class="admin-page-title">Patients</h1>
+          @if (!loading() && !error()) {
+            <span role="status">{{ filteredPatients().length }} of {{ patients().length }} shown</span>
+          }
+        </div>
+        <input type="search" aria-label="Search patients by name, phone or email"
+               placeholder="Name, phone or email" autocomplete="off" autocapitalize="off" spellcheck="false"
+               enterkeyhint="search" [ngModel]="search()" (ngModelChange)="search.set($event); directory.scrollIntoView({block:'start', behavior:'instant'})"
+               (keydown.enter)="$event.preventDefault(); focusResult(directory)" />
+      </div>
+    }
+    @if (!android || (!search().trim() && !loading() && !error())) {
     <!-- ── Summary stats ─────────────────────────────────────────────────── -->
     <details class="patient-summary-panel"><summary class="ui-disclosure-summary">Patient summary</summary><div class="admin-stat-grid patient-summary-stats">
       <div class="admin-stat-card">
@@ -176,6 +192,8 @@
 
     </details>
 
+    }
+    @if (!android) {
     <!-- ── Search ────────────────────────────────────────────────────────── -->
     <div class="relative">
       <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none"
@@ -188,6 +206,7 @@
                     focus:ring-2 focus:ring-blue-100 focus:border-blue-400 bg-white shadow-sm">
     </div>
 
+    }
     <!-- ── Patient list ──────────────────────────────────────────────────── -->
     @if (loading()) {
       <div class="bg-white rounded-2xl border border-ui-line shadow-sm divide-y divide-gray-50">
@@ -214,13 +233,17 @@
           </svg>
         </div>
         @if (search()) {
-          <p class="text-ui-ink-soft font-semibold text-sm">No patients match "{{ search() }}"</p>
+          <p class="text-ui-ink-soft font-semibold text-sm">{{ android ? "No matching patients" : 'No patients match "' + search() + '"' }}</p>
           <button (click)="search.set('')" class="text-xs text-blue-600 hover:underline mt-2">Clear search</button>
         } @else {
           <p class="text-ui-ink-soft font-semibold text-sm">No patients yet</p>
           <p class="text-gray-400 text-xs mt-1.5 max-w-xs mx-auto">
+            @if (android) {
+              Patient history appears here once your clinic has appointments.
+            } @else {
             Patients are automatically added when appointments are marked as
             <span class="font-medium text-gray-500">Completed</span> or <span class="font-medium text-gray-500">Checked in</span>.
+            }
           </p>
           <a routerLink="/business/clinic/dashboard"
              class="inline-flex items-center gap-1.5 mt-4 text-xs font-semibold text-blue-600
@@ -235,6 +258,22 @@
     }
 
     @if (!loading() && filteredPatients().length > 0) {
+      @if (android) {
+        <div class="record-rows">
+          @for (p of filteredPatients(); track p.phone) {
+            <button type="button" aria-haspopup="dialog" (click)="selectPatient(p)">
+              <strong>{{ p.name }}</strong>
+              <span>{{ phoneHint(p.phone) }}</span>
+              @if (p.nextAppointment; as next) {
+                <small>{{ next.status === 'pending' ? 'Pending' : 'Confirmed' }} · {{ formatDate(next.date) }} · {{ next.time }} IST</small>
+              } @else if (p.lastVisitDate) {
+                <small>Last visit · {{ formatDate(p.lastVisitDate) }}</small>
+              }
+              <i class="ph ph-caret-right" aria-hidden="true"></i>
+            </button>
+          }
+        </div>
+      } @else {
       <!-- Desktop table -->
       <div class="bg-white rounded-2xl border border-ui-line shadow-sm hidden md:block overflow-hidden">
         <table class="w-full text-sm">
@@ -349,5 +388,6 @@
       </div>
     }
 
+    }
   </main>
 </div>

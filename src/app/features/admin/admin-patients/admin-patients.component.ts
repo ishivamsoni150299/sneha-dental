@@ -1,4 +1,4 @@
-import { Component, signal, computed, ChangeDetectionStrategy, inject, OnInit } from '@angular/core';
+import { DOCUMENT, Component, signal, computed, ChangeDetectionStrategy, inject, OnInit } from '@angular/core';
 import { formatDateInTimeZone } from '../../../core/utils/date-input';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -41,6 +41,17 @@ export class AdminPatientsComponent implements OnInit {
   private apptService  = inject(AppointmentService);
   readonly clinic      = inject(ClinicConfigService);
   readonly clinicConfig = this.clinic.config;
+
+  readonly android = !!inject(DOCUMENT).documentElement.dataset['mdpAndroid'];
+
+  focusResult(directory: HTMLElement): void {
+    directory.querySelector<HTMLButtonElement>('.record-rows button')?.focus();
+  }
+
+  phoneHint(phone: string): string {
+    const digits = phone.replace(/\D/g, '');
+    return digits.length > 4 ? `Ending ${digits.slice(-4)}` : 'Phone unavailable';
+  }
 
   loading        = signal(true);
   error          = signal<string | null>(null);
@@ -122,9 +133,11 @@ export class AdminPatientsComponent implements OnInit {
   filteredPatients = computed(() => {
     const q = this.search().trim().toLowerCase();
     if (!q) return this.patients();
+    const digits = this.android && /^[+()0-9 .-]+$/.test(q) ? q.replace(/\D/g, '') : '';
     return this.patients().filter(p =>
       p.name.toLowerCase().includes(q) ||
       p.phone.includes(q) ||
+      (!!digits && p.phone.replace(/\D/g, '').includes(digits)) ||
       (p.email?.toLowerCase().includes(q) ?? false)
     );
   });
