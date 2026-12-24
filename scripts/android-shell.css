@@ -348,3 +348,51 @@ html[data-mdp-android] .credential-heading { display:flex; gap:6px; align-items:
   .clinic-reviews-page .review-response-actions button { min-height:44px; }
   .clinic-reviews-page textarea { font-size:16px; }
 }
+
+/* Clinic editors: keep names, actions and time fields readable at larger text sizes. */
+.clinic-admin-shell .platform-mobile-nav { container-type:inline-size; }
+@container (max-width: 18rem) {
+  .clinic-admin-shell .platform-mobile-nav > .grid { grid-template-columns:61% 39%; height:auto; }
+  .clinic-admin-shell .platform-mobile-nav .ui-nav-link { min-height:48px; padding:4px; white-space:normal; overflow-wrap:anywhere; }
+  .clinic-admin-shell .platform-mobile-nav svg { display:none; }
+}
+@media (max-width: 960px) {
+  .clinic-admin-shell:has(.clinic-settings-shell) .admin-topbar { position:relative; }
+  .clinic-settings-shell { overflow-wrap:anywhere; }
+  .clinic-settings-shell nav.settings-tab-bar { flex-wrap:wrap; }
+  .clinic-settings-shell app-admin-doctors .settings-form-card,
+  .clinic-settings-shell form:has([formarrayname="services"]),
+  .clinic-settings-shell [formarrayname="services"] > div { padding:14px; }
+  app-admin-doctors .settings-form-card > .flex,
+  app-admin-doctors .admin-panel > .flex,
+  .clinic-settings-shell [formarrayname="services"] > div > .flex { flex-wrap:wrap; gap:10px; }
+  app-admin-doctors .admin-panel > div { padding-inline:12px; }
+  app-admin-doctors .admin-panel .truncate { white-space:normal; overflow:visible; line-height:1.35; }
+  app-admin-doctors .admin-panel > .border-b > .flex { flex:1 1 13rem; gap:8px; }
+  app-admin-doctors .admin-panel .shrink-0:not(button) { width:44px; height:44px; font-size:18px; }
+  app-admin-doctors .admin-panel > .py-3 > .flex { display:none; }
+  app-admin-doctors .admin-panel > .py-3 p { font-size:.75rem; margin:0; }
+  app-admin-doctors .admin-panel button.flex-1 { flex:1 1 10rem; }
+  app-admin-doctors button, .clinic-settings-shell form:has([formarrayname="services"]) button {
+    min-height:44px; white-space:normal; height:auto; padding:8px 10px; max-width:100%;
+  }
+  app-admin-doctors dialog.admin-modal { width:calc(100% - 20px); max-height:90dvh; overflow-wrap:anywhere; }
+  app-admin-doctors dialog.admin-modal > div { padding:12px; }
+  app-admin-doctors dialog > .sticky { position:static; gap:8px; }
+  app-admin-doctors dialog > .bottom-0 { flex-wrap:wrap; }
+  app-admin-doctors dialog > .top-0 .ui-btn-icon { width:44px; flex:none; }
+  app-admin-doctors dialog > .bottom-0 button { flex:1 1 8rem; }
+  app-admin-doctors dialog .grid.grid-cols-2 { grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr)); }
+  app-admin-doctors dialog .grid > .col-span-2 { grid-column:1/-1; }
+  app-admin-doctors dialog .ui-field { padding-inline:8px; }
+  .clinic-settings-shell form:has([formarrayname="services"]) .text-gray-400 { color:var(--ui-ink-soft); }
+  .clinic-settings-shell [formarrayname="services"] button.text-red-400 { color:var(--ui-danger,#b91c1c); }
+}
+@media (max-width:960px) and (min-height:600px) {
+  app-admin-doctors dialog > .sticky.bottom-0 { position:sticky; }
+}
+@media (max-width:960px) {
+  .clinic-admin-shell:has(.clinic-settings-shell) .admin-topbar-inner { flex-wrap:wrap; }
+  .clinic-admin-shell:has(.clinic-settings-shell) .admin-topbar-inner > a.min-w-0 { flex:1 1 8rem; }
+  .clinic-admin-shell:has(.clinic-settings-shell) .admin-topbar-inner p { white-space:normal; overflow-wrap:anywhere; line-height:1.3; }
+}

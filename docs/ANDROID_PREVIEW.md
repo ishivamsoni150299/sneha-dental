@@ -1,12 +1,12 @@
 # MyDentalPlatform Android phone preview
 
-This is a private sideload build of the shared Angular 20 app, package `com.mydentalplatform.preview`, version 1.12-preview (13). It uses Capacitor 7 and the existing Spring endpoints. The Android project lives on `android/test-apk` and requires no web or API deployment. The website build still uses its own index.
+This is a private sideload build of the shared Angular 20 app, package `com.mydentalplatform.preview`, version 1.13-preview (14). It uses Capacitor 7 and the existing Spring endpoints. The Android project lives on `android/test-apk` and requires no web or API deployment. The website build still uses its own index.
 
 ## Install on a test phone
 
 1. Update Android System WebView and Chrome. The manifest allows API 23 or later. Use a recent Android version with a current WebView for Angular, secure cookies and WebRTC.
-2. Download the APK directly from your private saved files. Compare its SHA-256 with the supplied checksum, for example with `sha256sum MyDentalPlatform-1.12-preview.apk` on a computer.
-3. Open the file in Files. If prompted, temporarily allow that app to install unknown apps. Tap Update over any earlier preview, or Install on a new phone. If Android refuses the update, stop and keep the existing install. Turn that permission back off after installation or cancellation. Keep Play Protect enabled. On a development device, `adb install -r MyDentalPlatform-1.12-preview.apk` is an alternative.
+2. Download the APK directly from your private saved files. Compare its SHA-256 with the supplied checksum, for example with `sha256sum MyDentalPlatform-1.13-preview.apk` on a computer.
+3. Open the file in Files. If prompted, temporarily allow that app to install unknown apps. Tap Update over any earlier preview, or Install on a new phone. If Android refuses the update, stop and keep the existing install. Turn that permission back off after installation or cancellation. Keep Play Protect enabled. On a development device, `adb install -r MyDentalPlatform-1.13-preview.apk` is an alternative.
 4. Open MyDentalPlatform. Check the directory, profile, keyboard, Back and offline indicator. Location is optional. Decline camera and microphone unless testing a permitted call. Stop before submitting forms, requesting codes, starting calls or entering booking flows that can create holds.
 
 **The installed app uses live services.** Synthetic fixtures exist only in automated tests. Use no real patient information. Do not use this preview for clinical care. The non-debuggable build uses a local Android debug signing key for testing. It has no store listing or automatic updates. A later build signed with another key requires uninstalling the preview first, which clears local app data.
@@ -36,6 +36,8 @@ CHROME_BIN=/usr/bin/chromium node scripts/android-records.mjs "$out/assets/publi
 CHROME_BIN=/usr/bin/chromium node scripts/android-discovery.mjs "$out/assets/public"
 CHROME_BIN=/usr/bin/chromium node scripts/android-onboarding.mjs "$out/assets/public"
 CHROME_BIN=/usr/bin/chromium node scripts/android-practice.mjs "$out/assets/public"
+CHROME_BIN=/usr/bin/chromium node scripts/android-editors.mjs "$out/assets/public"
+NORMAL_TEXT=1 CHROME_BIN=/usr/bin/chromium node scripts/android-editors.mjs "$out/assets/public"
 ```
 
 ## Integration and test boundaries
@@ -185,3 +187,20 @@ Each comparison pairs 1.11 (196e0f3, left) with 1.12 (right). Rows show hours, t
 - No connected device or KVM. Browser callbacks simulate Back. Physical install and update, WebView layout, time picker, system keyboard and TalkBack still need device checks. Next check larger system text and landscape, then audit clinic service and dentist roster editing.
 
 Validation passed 430 Angular tests, ESLint, asset smoke, Gradle preview assembly and unit task, 35 browser scenario groups across nine extracted-asset scripts, ZIP integrity, alignment and v1/v2 signatures with the original certificate. APK SHA-256 b85aa232c1258e49839dc8219f249bd5c9678d9076f6aecdb1fb26ff1a942999.
+
+## 1.13 clinic roster and service editing
+
+The comparison images show 1.12 (5244182) on the left and 1.13 on the right. Rows show the same synthetic doctor, the schedule editor opened with Enter and the state after adding a ninth service to an eight-service list. Portrait height was 740 CSS pixels and landscape was 844 × 390. Chromium used a 200% root font size, which scales relative text and spacing but does not emulate Android system font scaling or magnification exactly. Fixed-pixel text remains at its original size.
+
+| Width | New service input top before | After |
+| --- | ---: | ---: |
+| 320 | 8,630 px | 329 px |
+| 360 | 8,242 px | 329 px |
+| 412 | 7,682 px | 329 px |
+| 844 | 6,236 px | 221 px |
+
+- Add Service previously left focus on Add. Reaching the new field took Add, a long scroll and a field tap. It now takes Add alone. A blank required name on Save returns to the first invalid service. Initial loading and suggested lists do not trigger the jump.
+- At 320 the availability control obscured the doctor's name, navigation labels overlapped and Save Changes stacked letters vertically. Flexible rows now show the full name, credentials, availability and working days, without duplicating the day diagram. Editing still takes one action. At large text the four labeled destinations fit in two rows. In short windows the modal header and footer scroll with the form, trading a scroll to Save for usable field space. Taller phones retain sticky actions.
+- Editor fixtures check the roster name, control and page widths, keyboard opening, blank doctor name, reachable Monday time input, Back dismissal, new and invalid service focus, no invalid write, retained values and identical payload on 503 retry. Trial access at 360 stays gated without a roster request. No live requests or record changes. Save Changes contrast measured 6.14 to 1.
+
+Validation passed ESLint, 430 Angular tests, Gradle preview assembly and unit task, shell smoke, 43 Chromium scenario groups using extracted APK assets (35 earlier and eight editor runs at default and doubled root size), archive integrity, alignment and v1/v2 signing. Both APKs have the same certificate. APK SHA-256 65bdd52f9afbf6387931191fc9e094b8263e2730f36044fe176b86613a1e9c7d. No connected device or KVM. Physical upgrade, WebView text scaling, TalkBack, soft keyboard, system time picker and hardware Back remain unchecked. Next audit large-text settings outside these two editors, especially hours, video settings and remaining small fixed-size helper text.

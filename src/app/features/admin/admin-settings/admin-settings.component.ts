@@ -1,6 +1,6 @@
 import { BillingStatusComponent } from '../../../shared/components/billing-status/billing-status.component';
 import {
-  Component, signal, ChangeDetectionStrategy,
+  DOCUMENT, Injector, afterNextRender, Component, signal, ChangeDetectionStrategy,
   inject, OnInit, OnDestroy, DestroyRef, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -116,6 +116,8 @@ const DEFAULT_SERVICE_LIBRARY: ClinicService[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AdminSettingsComponent implements OnInit, OnDestroy {
+  private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
   private clinicCfg  = inject(ClinicConfigService);
   private store      = inject(ClinicApiService);
   private billing    = inject(BillingService);
@@ -481,6 +483,20 @@ export class AdminSettingsComponent implements OnInit, OnDestroy {
     }));
   }
 
+  addCustomService() {
+    this.addService();
+    this.focusService(this.servicesArr.length - 1);
+  }
+
+  private focusService(index: number) {
+    if (!this.document.documentElement.dataset['mdpAndroid'] || index < 0) return;
+    afterNextRender(() => {
+      const input = this.document.querySelectorAll<HTMLInputElement>('.clinic-settings-shell [formarrayname="services"] input[formcontrolname="name"]')[index];
+      input?.focus({ preventScroll: true });
+      input?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }, { injector: this.injector });
+  }
+
   removeService(index: number) {
     this.servicesArr.removeAt(index);
   }
@@ -625,7 +641,11 @@ export class AdminSettingsComponent implements OnInit, OnDestroy {
 
   async saveServices() {
     this.servicesForm.markAllAsTouched();
-    if (this.servicesForm.invalid || !this.guardClinicId()) return;
+    if (this.servicesForm.invalid) {
+      this.focusService(this.servicesArr.controls.findIndex(control => control.invalid));
+      return;
+    }
+    if (!this.guardClinicId()) return;
 
     this.savingServices.set(true);
     try {
