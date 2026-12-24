@@ -160,6 +160,8 @@ html:has(.filter-dialog[open]) { overflow: hidden; }
   .marketplace-shell .profile-booking-bar>a{margin:0;max-width:60%;min-height:48px;padding:10px 14px;text-align:center;font-size:13px}
 }
 @media(max-width:767px){
+  .booking-checkout .video-booking #booking-time-picker{padding-top:0}
+  .booking-checkout .video-booking .booking-provider{margin-top:4px}
   .marketplace-shell:has(.profile-booking-bar){padding-bottom:calc(180px + env(safe-area-inset-bottom,0px))}
   .marketplace-shell .profile-booking-bar{padding-bottom:12px}
 }

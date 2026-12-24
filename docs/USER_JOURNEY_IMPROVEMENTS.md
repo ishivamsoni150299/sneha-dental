@@ -4,6 +4,10 @@ Baseline 9036088 includes the shorter professional onboarding. Merge b76d63b car
 
 ## Decisions and backlog
 
+**Improved · first video time from 99d4248.** Opening Choose video time from the public listing repeated “Choose time” and “Choose a time”. On a short phone, navigation obscured the first time. The picker now shows “Step 1 of 3” beside its heading. Keep the full progress indicator at the details stage. No change to booking state, availability, confirmation, consent or authentication.
+
+**Test isolation · 997c1c3.** In run 51526216618 the booking-clinic fee spec observed a refresh in its fetch spy. Tracing the browser lock showed 18 session restores from unrelated professional workspace fixtures. Their injected AuthFacade outlived tests through its asynchronous lock callback. Providing a logout spy there reduced stray refresh requests from 18 to zero. Two uninstrumented full runs passed 422 tests each. The fee assertions, including zero, remain unchanged.
+
 **Design standard for every route.** Start on a phone. Count visible inputs, required entries and actions through completion. Use confirmed values only, make them editable, label optional sections, give each step one clear primary action and move supporting facts below it. Compare keyboard, zoom and desktop layouts. Keep consent, review and publication separate.
 
 **Improved · dentist creation from 399ac48.** Reuse the signup name and combine professional and first practice saves under “Save and set hours”. Photo, optional details and locality stay available. Enter a fee explicitly, including zero for a free consultation. Review shows saved registration, practice, fee and hours with an edit option before the separate verification request. No new storage or automatic submission.
@@ -16,7 +20,7 @@ Baseline 9036088 includes the shorter professional onboarding. Merge b76d63b car
 
 **Improved · practice hours drafts from 006d448.** Two Add break actions produced identical 13:00–14:00 rows without a warning. The second row now identifies the conflicting break and interval immediately. Save focuses the first invalid time before any schedule request. Adjacent breaks are allowed and the server still enforces existing bookings. Switching practices retains unsaved shifts, breaks, edited weekdays and chosen dates in this workspace only. Save or discard affects the selected practice. Reloading or leaving the workspace ends the drafts.
 
-**Next major simplification · patient booking.** Follow Choose video time into /dentists/:slug/book on a short phone. Measure distance to the first available time and actions to request a visit, including direct slot links. Consolidate repeated appointment context while retaining fees, clinician, location, authentication, hold expiry, consent and explicit request confirmation. Check the directory with multiple long practice names and active filters on small devices. Retest interrupted clinic sign-in and outstanding plan handoff with intercepted payments only.
+**Next major simplification · patient details.** Count required entries and actions after selecting a time, including direct links and returning from sign-in. Keep the chosen clinician, location, fee, authentication, hold expiry, consent and explicit request confirmation. Check the directory with long practice names and active filters on small devices. Retest interrupted clinic sign-in and outstanding plan handoff with intercepted payments only.
 
 **Improved · clinic setup recovery.** On 45f2245, invalid hours left focus on the submit button and a lost response immediately offered clinic creation again. The form now links the error to the affected time and focuses it. After an uncertain save, Check workspace status refreshes the account without creating a clinic or initiating checkout. A confirmed owner goes to the dashboard. Only the same incomplete account can retry with the current entries. Free setup needs no card. Paid setup explains that payment and listing approval are separate.
 
@@ -93,6 +97,9 @@ Source reviewed against app.routes.ts and business.routes.ts. Braces enumerate s
 | Platform | /business (guarded default), /business/{clinics,clinics/new,clinics/:id/edit,dentists/verification,revenue,analytics,patient-requests,reviews,leads,leads/discover,leads/new,leads/:id/edit}, /workspace, /mili |
 
 ## Dialog and state ledger
+
+- **/dentists?mode=video → /dentists/:slug/book · improved.** Chromium, one activation from the card, no slot selected. At 320×640 the first available time moved from 557 to 486 CSS px, at 390×844 from 498 to 438, and at 1440×844 from 587 to 523. Measured with afternoon availability for one video dentist. Keep the provider, fee, IST and date controls visible. Next measure the handoff from a selected slot to sign-in and compare direct time links, expired holds and multiple providers.
+- **/professional/workspace?tab=availability · deployment evidence.** The completed c701517 deployment check (main-WBNWRHR6.js) and the later 99d4248 build (main-4V7IXEZ7.js) passed intercepted two-practice checks at 320, 390 and 1440 px. Public directory → profile and directory → time picker used GET requests only. No private production requests or changes to video waiting, presence or receipts.
 
 - **/professional/workspace?tab=availability · practice drafts.** Switching A → B → A on 006d448 reset Monday, requiring re-enabling the day, re-entering the opening time and adding both breaks again. With the same two selections, no re-entry or confirmation dialog is needed. Synthetic Chromium at 320, 390 and 1440 px and 200% zoom (640 CSS px) verified a 10:00 start, adjacent breaks 13:00–14:00 and 14:00–14:30, a pending day off and Tuesday enabled only for B. Checked both the checkbox and payload after a rapid switch. Invalid Save focused the conflicting break with zero schedule calls. After correction only A received a schedule request. B stayed editable and discarding B sent none. No new persistent storage.
 

@@ -53,12 +53,13 @@
     </section>
   } @else {
     @if (selectedContext(); as bookingContext) {
+      @let choosingVideoTime = consultationMode() === 'video' && !embeddedSlug && !videoUnavailable() && (!selectedSlot() || editingTime());
       <section class="booking-intro mx-auto max-w-2xl" [class]="embeddedSlug ? 'pb-5' : 'px-4 py-4 sm:px-6 sm:py-6'" [class.video-booking]="consultationMode() === 'video'">
         @if (!embeddedSlug) { <a [routerLink]="['/dentists', clinic()!.marketplaceSlug]" class="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-blue-700"><i class="ph ph-arrow-left" aria-hidden="true"></i> Back to profile</a> }
         <div class="practice-summary mt-2 flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
           <div>@if (!embeddedSlug) { <h1 class="booking-title mt-1 text-2xl font-semibold text-ui-ink sm:text-3xl">{{ consultationMode() === 'video' ? 'Request a video consultation' : 'Request an appointment' }}</h1> }<p class="booking-provider mt-1 text-sm text-gray-500">{{ providerName() }}@if (consultationMode() !== 'video') { · {{ clinic()!.marketplaceProfile?.locality }}}</p></div>
         </div>
-        @if (consultationMode() === 'video' && !embeddedSlug) {
+        @if (consultationMode() === 'video' && !embeddedSlug && !choosingVideoTime) {
           <ol class="video-progress" aria-label="Video booking progress">
             <li [class.current]="!selectedSlot() || editingTime()" [attr.aria-current]="!selectedSlot() || editingTime() ? 'step' : null"><span>1</span> Choose time</li>
             <li [class.current]="selectedSlot() && !editingTime()" [attr.aria-current]="selectedSlot() && !editingTime() ? 'step' : null"><span>2</span> Your details</li>
@@ -127,7 +128,12 @@
           </div>
         }
         <div id="booking-time-picker" [hidden]="selectedSlot() && !editingTime()" class="mt-5 rounded-2xl border border-ui-line bg-white p-5 shadow-sm sm:p-6">
-        <div class="mb-5"><h2 id="booking-time-title" tabindex="-1" class="scroll-mt-20 text-xl font-semibold text-ui-ink">Choose a time</h2></div>
+        <div [class]="choosingVideoTime ? 'flex flex-wrap items-center justify-between gap-2 mb-2' : 'mb-5'">
+          <h2 id="booking-time-title" tabindex="-1" class="scroll-mt-20 text-xl font-semibold text-ui-ink">Choose a time</h2>
+          @if (choosingVideoTime) {
+            <span class="ui-caption" aria-current="step">Step 1 of 3</span>
+          }
+        </div>
         <app-slot-picker
           [compact]="true"
           [contactPhone]="clinic()!.phoneE164 || clinic()!.phone || ''"

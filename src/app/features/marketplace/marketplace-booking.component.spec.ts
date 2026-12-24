@@ -286,6 +286,8 @@ describe('MarketplaceBookingComponent', () => {
     const fixture = await createStateFixture(provider, true, 'video', true);
     const picker = fixture.nativeElement.querySelector('app-slot-picker');
     expect(picker).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('#booking-time-picker [aria-current="step"]')?.textContent).toBe('Step 1 of 3');
+    expect(fixture.nativeElement.querySelector('.video-progress')).toBeNull();
     const slot = Array.from(picker.querySelectorAll('button')).find(button => (button as HTMLButtonElement).textContent?.includes('10:00 AM')) as HTMLButtonElement;
     expect(slot).toBeDefined();
     slot.click(); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
@@ -294,6 +296,7 @@ describe('MarketplaceBookingComponent', () => {
     expect(form.form.value.service).toBe('Video Consultation');
     expect(form.currentStep()).toBe(2);
     expect(form.bookingContext?.isIndependent).toBeTrue();
+    expect(fixture.nativeElement.querySelector('.video-progress [aria-current="step"]')?.textContent).toContain('Your details');
     expect(fixture.nativeElement.textContent).not.toContain('Independent Dentist Profile:');
     expect(fixture.nativeElement.querySelector('#booking-time-picker').hidden).toBeTrue();
     expect(fixture.nativeElement.textContent).not.toContain('Step 2 of 3');
