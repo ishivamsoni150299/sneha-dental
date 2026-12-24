@@ -119,6 +119,15 @@ try {
     await apply.click();
     await filters.click();
     assert.equal(await fee.inputValue(), '500');
+    // Cancel in the very same frame as a native option change.
+    await fee.evaluate(el => {
+      el.value = '1000';
+      el.dispatchEvent(new Event('change', {bubbles:true}));
+      window.simulateBack({canGoBack:true});
+    });
+    await sheet.waitFor({state:'hidden'});
+    await filters.click();
+    assert.equal(await fee.inputValue(), '500');
     await fee.selectOption('1000');
     await page.keyboard.press('Escape');
     await sheet.waitFor({state:'hidden'});

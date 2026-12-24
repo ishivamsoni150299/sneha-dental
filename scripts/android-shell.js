@@ -26,7 +26,22 @@ app?.addListener('backButton', ({ canGoBack }) => {
   if (menu) {
     menu.parentElement.open = false;
     menu.focus();
-  } else if (canGoBack) {
+    return;
+  }
+  // Reuse the checkout controls so Back observes the same busy and availability rules.
+  const checkout = document.querySelector('app-marketplace-booking.booking-checkout');
+  const keepTime = checkout?.querySelector('button[aria-controls="booking-time-picker"][aria-expanded="true"]');
+  if (keepTime) {
+    keepTime.click();
+    return;
+  }
+  const optional = checkout?.querySelector('#appointment-booking-fields details[open] > summary');
+  if (optional?.getClientRects().length) {
+    optional.parentElement.open = false;
+    optional.focus();
+    return;
+  }
+  if (canGoBack) {
     history.back();
   } else {
     app.minimizeApp();

@@ -1,5 +1,6 @@
 @if (loading()) {
   <div role="status" aria-label="Loading available appointment times" class="animate-pulse space-y-4 py-6">
+    @if (androidApp) { <p class="text-sm font-semibold">Checking available times…</p> }
     <div class="flex gap-2 overflow-hidden">
       @for (i of [1,2,3,4,5,6,7]; track i) {
         <div class="h-16 w-20 shrink-0 rounded-lg bg-gray-200"></div>
@@ -31,7 +32,7 @@
   <div class="space-y-5">
     <div>
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <div><p class="text-sm font-semibold text-ui-ink">Select a date</p><span class="text-xs text-ui-ink-muted">Times shown in IST</span></div>
+        <div><p class="text-sm font-semibold text-ui-ink">{{ androidApp && days().length === 1 ? "Appointment date" : "Select a date" }}</p><span class="text-xs text-ui-ink-muted">Times shown in IST</span></div>
         @if (days().length > 1) {
           <div class="flex gap-2" role="group" aria-label="Change appointment date">
             <button type="button" class="ui-btn ui-btn-secondary ui-btn-icon" aria-label="Previous appointment date" [disabled]="selectedDateIndex() === 0" (click)="selectDate(selectedDateIndex() - 1)"><i class="ph ph-caret-left" aria-hidden="true"></i></button>
@@ -57,7 +58,7 @@
           >
             <span class="text-sm font-semibold">{{ formatDayLabel(day.date) }}</span>
             <span class="mt-1 text-xs">{{ formatDate(day.date) }}</span>
-            @if (day.slots.length > 0 && !compact) {
+            @if (day.slots.length > 0 && (!compact || androidApp)) {
               <span class="mt-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
                 {{ day.slots.length }} {{ day.slots.length === 1 ? 'slot' : 'slots' }}
               </span>

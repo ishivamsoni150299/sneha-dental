@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, NgZone, OnInit, PLATFORM_ID, computed, inject, signal, viewChild, DOCUMENT } from '@angular/core';
+import { ChangeDetectorRef, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, NgZone, OnInit, PLATFORM_ID, computed, inject, signal, viewChild, DOCUMENT } from '@angular/core';
 import { TreatmentGuideComponent, type TreatmentCostGuideItem } from './treatment-guide.component';
 import { DentistListingCardComponent } from './dentist-listing-card.component';
 import { isPlatformBrowser } from '@angular/common';
@@ -895,6 +895,7 @@ export class DentistDirectoryComponent implements OnInit {
 
   // Only the Android sheet previews changes. Save the applied values on pagehide or navigation.
   private appliedFilters?: DirectoryPreferences;
+  private readonly filterView = inject(ChangeDetectorRef);
 
   resetSheet(): void {
     if (!this.androidApp) return this.clearFilters();
@@ -910,6 +911,9 @@ export class DentistDirectoryComponent implements OnInit {
   cancelSheet(): void {
     const saved = this.appliedFilters;
     if (!saved) return;
+    // A picker change and Back can arrive before Angular paints the new option.
+    // Flush the pending selection so restoration updates the native select too.
+    this.filterView.detectChanges();
     this.discoveryType.set(saved.type);
     this.serviceId.set(saved.treatment);
     this.minExperience.set(saved.experience);
@@ -918,6 +922,7 @@ export class DentistDirectoryComponent implements OnInit {
     this.minRating.set(saved.rating);
     this.maxFee.set(saved.fee);
     this.appliedFilters = undefined;
+    this.filterView.detectChanges();
   }
 
   toggleMobileFilter(): void {

@@ -1,5 +1,6 @@
 import {
   ChangeDetectionStrategy,
+  DOCUMENT,
   Component,
   EventEmitter,
   Input,
@@ -40,6 +41,7 @@ export interface SelectedSlot {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SlotPickerComponent implements OnInit {
+  readonly androidApp = !!inject(DOCUMENT).documentElement.dataset["mdpAndroid"];
   private readonly marketplace = inject(MarketplaceService);
   private readonly element: ElementRef<HTMLElement> = inject(ElementRef);
   private readonly injector = inject(Injector);

@@ -50,3 +50,39 @@ html[data-mdp-android] :is(input, textarea, select) { scroll-margin-block: 76px;
     overflow-wrap: anywhere;
   }
 }
+
+/* Checkout owns the available height. Keep navigation in flow after the last action. */
+@media (max-width: 767px) {
+  html[data-mdp-android] .marketplace-shell:has(app-marketplace-booking.booking-checkout) {
+    padding-bottom: 0;
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+  }
+  html[data-mdp-android] .marketplace-shell:has(app-marketplace-booking.booking-checkout) app-platform-navigation {
+    margin-top: auto;
+  }
+  html[data-mdp-android] .marketplace-shell:has(app-marketplace-booking.booking-checkout) .patient-tab-bar {
+    position: static;
+  }
+  html[data-mdp-android] .booking-checkout .booking-intro { padding-block: 4px 12px; }
+  html[data-mdp-android] .booking-checkout .practice-summary { margin-top: 0; }
+  html[data-mdp-android] .booking-checkout .selected-time { margin-top: 8px; }
+  html[data-mdp-android] .booking-checkout .video-signin { margin-bottom: 12px; }
+  html[data-mdp-android] .booking-checkout app-appointment > section { padding-bottom: 12px; }
+  html[data-mdp-android] #appointment-booking-fields > * + * { margin-block-start: 12px; }
+  html[data-mdp-android] #appointment-booking-fields > * { margin-block-end: 0; }
+  html[data-mdp-android] .booking-checkout :is(#quick-booking-title, #video-signin-heading) { scroll-margin-top: 160px; }
+}
+html[data-mdp-android] .booking-checkout > [role="status"] > span.sr-only {
+  position: static;
+  display: block;
+  width: auto;
+  height: auto;
+  text-align: center;
+  white-space: normal;
+}
+html[data-mdp-android] .booking-checkout [aria-label="Appointment dates"] button > span:last-child {
+  font-size: .75rem;
+  color: var(--ui-ink);
+}
