@@ -1,15 +1,23 @@
-import { afterNextRender, ChangeDetectionStrategy, Component, DestroyRef, inject, input, NgZone, signal } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, DOCUMENT, DestroyRef, inject, input, NgZone, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { VideoConsultationService, WaitingCall } from '../../../core/services/video-consultation.service';
 import { VideoConsultationComponent } from './video-consultation.component';
 
 @Component({
-  selector: 'app-video-alert', standalone: true, imports: [VideoConsultationComponent],
+  selector: 'app-video-alert', standalone: true, imports: [VideoConsultationComponent, NgTemplateOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: ['.compact-alerts button { min-height: 44px; padding-inline: .25rem; font-size: .8125rem; }'],
   template: `
     <div class="flex flex-wrap items-center justify-end gap-2" [class.compact-alerts]="compact()">
       @if (failed()) { <span role="status" class="ui-caption">Call alerts unavailable. Retrying…</span> }
       @if (soundError()) { <span role="alert" class="ui-caption">Sound blocked. Check browser audio settings.</span> }
+      @if (android) {
+        <details class="app-alert-options" #options (keydown.escape)="options.open = false; toggle.focus()">
+          <summary #toggle class="ui-btn ui-btn-ghost"><i class="ph ph-bell" aria-hidden="true"></i>Call alerts<i class="ph ph-caret-down" aria-hidden="true"></i></summary>
+          <ng-container [ngTemplateOutlet]="controls" />
+        </details>
+      } @else { <ng-container [ngTemplateOutlet]="controls" /> }
+      <ng-template #controls>
       <button type="button" class="ui-btn ui-btn-ghost" [attr.aria-pressed]="sound()" (click)="toggleSound()">
         <i class="ph" [class.ph-bell]="sound()" [class.ph-bell-slash]="!sound()" aria-hidden="true"></i>
         {{ compact() ? 'Call sound: ' + (sound() ? 'on' : 'off') : sound() ? 'Mute call alerts' : 'Enable call sound' }}
@@ -19,6 +27,7 @@ import { VideoConsultationComponent } from './video-consultation.component';
           {{ compact() ? 'Desktop alerts: ' + (notifications() ? 'on' : 'off') : notifications() ? 'Disable desktop alerts' : 'Enable desktop alerts' }}
         </button>
       }
+      </ng-template>
       @if (notificationError()) { <span role="alert" class="ui-caption">{{ notificationError() }}</span> }
     </div>
     @if (waiting(); as call) {
@@ -31,6 +40,7 @@ import { VideoConsultationComponent } from './video-consultation.component';
   `,
 })
 export class VideoAlertComponent {
+  readonly android = !!inject(DOCUMENT).documentElement.dataset['mdpAndroid'];
   readonly compact = input(false);
   readonly dentist = input(false);
   readonly waiting = signal<WaitingCall | null>(null);

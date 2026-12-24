@@ -113,3 +113,48 @@ html[data-mdp-android] .booking-checkout [aria-label="Appointment dates"] button
   }
   html[data-mdp-android] .patient-visit-card { overflow-wrap: anywhere; }
 }
+
+/* Keep alert preferences separate from the always-visible waiting call and error messages. */
+html[data-mdp-android] .app-alert-options :is(summary,button) { min-height: 44px; padding-inline: 8px; }
+html[data-mdp-android] .app-alert-options[open] { display: grid; justify-items: end; }
+@media (max-width: 767px) {
+  html[data-mdp-android] .professional-workspace > main:has(.professional-visit-toolbar) { padding-top: 6px; }
+  html[data-mdp-android] .professional-workspace main:has(.professional-visit-toolbar) h1 { font-size: 1.25rem; }
+  html[data-mdp-android] .professional-visit-toolbar { margin-block: 6px 10px; }
+  html[data-mdp-android] .professional-visit-card { padding: 12px; }
+  html[data-mdp-android] .professional-visit-card > .mt-2 { margin-top: 2px; }
+  html[data-mdp-android] .professional-visit-card > .mt-3 { margin-top: 4px; }
+  html[data-mdp-android] .professional-visit-card .ui-disclosure-summary { min-height: 44px; }
+  html[data-mdp-android] .clinic-dashboard.admin-page { padding-top: 4px; }
+  html[data-mdp-android] .clinic-dashboard > :not([hidden]) ~ :not([hidden]) { margin-top: 6px; }
+  html[data-mdp-android] .clinic-dashboard .dashboard-queue > div:first-child > div:first-child { padding-block: 6px; }
+  html[data-mdp-android] .clinic-dashboard .review-request { padding: 0 12px 8px; }
+  html[data-mdp-android] .clinic-dashboard .mobile-visit { padding: 10px 12px; }
+  html[data-mdp-android] .clinic-dashboard .mobile-visit-summary { gap: 3px; }
+  html[data-mdp-android] .clinic-dashboard .visit-time > span { display: inline; }
+  html[data-mdp-android] .clinic-dashboard .visit-actions { margin-top: 8px; }
+}
+
+/* Treat the date and the two clinic utilities as one row while alerts are collapsed.
+   Fall back to the stacked layout for permission errors or enlarged text. */
+@media (min-width: 20rem) and (max-width: 47.9375rem) {
+  html[data-mdp-android] .clinic-dashboard:not(:has(app-video-alert :is(details[open], [role=status], [role=alert]))) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-content: start;
+    align-items: center;
+    column-gap: 8px;
+  }
+  html[data-mdp-android] .clinic-dashboard > * { grid-column: 1 / -1; }
+  html[data-mdp-android] .clinic-dashboard > app-video-alert { grid-column: 1; }
+  html[data-mdp-android] .clinic-dashboard > .clinic-appointments-heading { grid-column: 2; margin-top: 0; }
+  html[data-mdp-android] .clinic-dashboard .app-alert-options summary { font-size: .8125rem; padding-inline: 4px; gap: 4px; }
+  html[data-mdp-android] .clinic-dashboard .clinic-appointments-heading .admin-page-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  html[data-mdp-android] .clinic-dashboard .admin-page-subtitle { margin: 0; font-weight: 600; }
+}

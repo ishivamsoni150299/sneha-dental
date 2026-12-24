@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, OnInit, computed, inject, signal, viewChild, viewChildren } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DOCUMENT, ElementRef, Injector, afterNextRender, OnInit, computed, inject, signal, viewChild, viewChildren } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
 import { formatSlotDisplay } from '../../core/services/doctor.service';
@@ -81,7 +81,7 @@ interface Practice { id: string; name: string; city: string; status: string; sch
           @else {
             @for (visit of visibleVisits(); track visit.id) {
               @let video = visit.consultation_mode === 'video' || visit.service.toLowerCase().includes('video');
-              <article class="professional-visit-card mb-3 ui-card p-5 md:grid md:grid-cols-[10rem_minmax(0,1fr)_auto] md:items-center md:gap-x-5">
+              <article #visitCard class="professional-visit-card mb-3 ui-card p-5 md:grid md:grid-cols-[10rem_minmax(0,1fr)_auto] md:items-center md:gap-x-5">
                 <div class="flex flex-wrap items-baseline gap-x-3 font-bold tabular-nums text-ui-ink md:flex-col md:border-r md:border-ui-line">
                   <span class="text-lg">{{ formatSlotDisplay(visit.time) }} <span class="ui-caption font-normal">IST</span></span>
                   <time class="ui-caption" [attr.datetime]="visit.date">{{ visit.date | date:'EEE, d MMM y' }}</time>
@@ -104,12 +104,12 @@ interface Practice { id: string; name: string; city: string; status: string; sch
                   <label class="mt-4 block text-sm font-semibold" [for]="'reason-' + visit.id">Reason for patient</label>
                   <textarea [id]="'reason-' + visit.id" [(ngModel)]="reason" maxlength="500" class="ui-field mt-2 text-base" rows="2"></textarea>
                   <button (click)="updateVisit(visit, visit.source === 'marketplace' ? 'declined' : 'cancelled', reason)" [disabled]="busy() || !reason.trim()" class="ui-btn ui-btn-primary mt-2">{{ visit.source === 'marketplace' ? 'Decline request' : 'Cancel appointment' }}</button>
-                  <button (click)="declining.set(null)" [disabled]="busy()" class="ui-btn ui-btn-ghost">Keep appointment</button>
+                  <button data-keep-visit (click)="declining.set(null); focusVisit(visitCard, '[data-open-decline]')" [disabled]="busy()" class="ui-btn ui-btn-ghost">Keep appointment</button>
                   </div>
                 } @else if (visit.status === 'pending') {
                   <div class="mt-3 flex flex-wrap gap-2 md:mt-0">
                     <button (click)="updateVisit(visit, 'confirmed')" [disabled]="busy()" class="ui-btn ui-btn-primary">Confirm</button>
-                    <button (click)="openDecline(visit)" [disabled]="busy()" class="ui-btn ui-btn-secondary">{{ visit.source === 'marketplace' ? 'Decline' : 'Cancel' }}</button>
+                    <button data-open-decline (click)="openDecline(visit); focusVisit(visitCard, 'textarea')" [disabled]="busy()" class="ui-btn ui-btn-secondary">{{ visit.source === 'marketplace' ? 'Decline' : 'Cancel' }}</button>
                   </div>
                 }
                 @if (visit.status === 'confirmed' || visit.status === 'checked_in') {
@@ -237,12 +237,23 @@ export class ProfessionalWorkspaceComponent implements OnInit {
   readonly view = signal('upcoming');
   readonly search = signal('');
   readonly formatSlotDisplay = formatSlotDisplay;
+  readonly android = !!inject(DOCUMENT).documentElement.dataset['mdpAndroid'];
+  private readonly visitInjector = inject(Injector);
+  focusVisit(card: HTMLElement, target: string): void {
+    if (!this.android) return;
+    afterNextRender(() => card.querySelector<HTMLElement>(target)?.focus(), { injector: this.visitInjector });
+  }
   readonly appointmentViews = [{ id: 'upcoming', label: 'Upcoming' }, { id: 'pending', label: 'Pending' }, { id: 'history', label: 'Past visits' }];
   readonly visibleVisits = computed(() => {
     const query = this.search().trim().toLowerCase();
     return this.visits().filter(visit => !query || [visit.patient_name, visit.phone_e164, visit.booking_ref].some(value => value.toLowerCase().includes(query)))
-      .slice().sort((first, second) => this.view() === 'upcoming' && first.status !== second.status
-        ? Number(second.status === 'pending') - Number(first.status === 'pending') : 0);
+      .slice().sort((first, second) => {
+        if (this.view() !== 'upcoming') return 0;
+        const priority = Number(second.status === 'pending') - Number(first.status === 'pending');
+        if (!this.android) return priority;
+        // ISO dates keep later requests behind the current day's active visits.
+        return first.date.localeCompare(second.date) || priority || first.time.localeCompare(second.time);
+      });
   });
   readonly visits = signal<Visit[]>([]);
   readonly practices = signal<Practice[]>([]);

@@ -1,0 +1,141 @@
+// Use only local APK assets and synthetic workspace sessions.
+import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
+import {existsSync} from 'node:fs';
+import {resolve,sep} from 'node:path';
+const root = resolve(process.argv[2] || 'dist/android');
+const origin = 'https://mydentalplatform.com';
+const today = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata'}).format(new Date());
+const records = ['confirmed','pending','confirmed','pending'].map((status,i)=>({
+  id:'visit'+i,clinicId:'clinic',name:'Example '+i,phone:'0000000000',service:'Checkup',
+  bookingRef:'TEST'+i,status,date:i===3?'2099-01-01':today,time:(10+i)+':00',
+  patient_name:'Example '+i,phone_e164:'+910000000000',booking_ref:'TEST'+i,
+  source:'marketplace',location_name:'Example Dental',consultation_mode:'in_person'
+}));
+const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});
+try {
+  for(const width of [360,320,412]) for(const dentist of [true,false]){
+    const role=dentist?'dentist':'clinic-admin';
+    const page=await browser.newPage({viewport:{width,height:740},isMobile:true,serviceWorkers:'block',reducedMotion:'reduce'});
+    page.setDefaultTimeout(10000);
+    const errors=[];
+    let mode='normal', currentRole=role, reads=0;
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.addInitScript(()=>{
+      window.Capacitor={Plugins:{App:{addListener(n,fn){if(n==='backButton')window.backPress=fn;},
+        minimizeApp(){window.minimized=true;}}}};
+    });
+    await page.route('**/*',route=>{
+      const req=route.request();
+      const url=new URL(req.url());
+      const path=url.pathname;
+      if(url.origin!==origin)return route.abort();
+      if(path==='/api/auth/refresh')return route.fulfill({json:{user:{email:'staff@example.test',id:'fixture',role:currentRole,clinicId:currentRole==='clinic-admin'?'clinic':null},accessToken:'fixture',expiresIn:3600}});
+      if(req.method()!=='GET'){errors.push(path);return route.abort();}
+      if(path.endsWith('/video/waiting'))return route.fulfill({json:mode==='waiting'?[{appointmentId:'visit0',connectionId:'fixture',time:'10:00'}]:[]});
+      if(path==='/api/providers/me')return route.fulfill({json:{verificationStatus:'verified',locations:[]}});
+      if(path==='/api/clinics/current')return route.fulfill({json:{id:'clinic',clinicId:'clinic',name:'Example Dental',plan:'free',subscriptionStatus:'active'}});
+      if(path==='/api/providers/me/appointments'||path==='/api/clinics/current/appointments'){
+        reads++;
+        if(dentist!==path.startsWith('/api/providers/'))errors.push('wrong role');
+        if(mode==='error')return route.fulfill({status:503,json:{message:'Fixture error'}});
+        const pending=url.searchParams.get('view')==='pending';
+        return route.fulfill({json:mode==='empty'?[]:records.filter(v=>!pending||v.status==='pending')});
+      }
+      if(path.startsWith('/api/'))return route.fulfill({json:[]});
+      const file=resolve(root,req.isNavigationRequest()?'index.html':path.slice(1));
+      return file.startsWith(root+sep)&&existsSync(file)?route.fulfill({path:file}):route.abort();
+    });
+    await page.goto(origin+(dentist?'/professional/workspace':'/business/clinic/dashboard'));
+    const target=dentist?page.getByRole('button',{name:'Confirm',exact:true}).first():page.getByRole('button',{name:'View appointment details for Example 1'}).first();
+    await target.waitFor();
+    await page.evaluate(()=>document.fonts.ready);
+    console.log(width,role,'action', (await target.boundingBox()).y,errors);
+    const primary=dentist?target:page.locator('.review-request button');
+    const box=await primary.boundingBox();
+    assert.ok(box.height>=44 && box.y+box.height<=670);
+    console.log('Primary action y',box.y);
+    if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'-'+role+'-'+width+'.png'});
+    const back=()=>page.evaluate(()=>window.backPress({canGoBack:true}));
+    const button=name=>page.getByRole('button',{name,exact:true});
+    const alerts=page.locator('.app-alert-options summary');
+    await alerts.press('Enter');
+    await page.locator('.app-alert-options button').first().waitFor();
+    await back();
+    assert.ok(await alerts.evaluate(el=>!el.parentElement.open && document.activeElement===el));
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    if(dentist){
+      const cards=page.locator('.professional-visit-card');
+      assert.deepEqual(await cards.locator('h2').allTextContents(),['Example 1','Example 0','Example 2','Example 3']);
+      const card=cards.first();
+      await card.locator('summary').press('Enter');
+      await card.getByText('TEST1').waitFor();
+      await back();
+      await card.getByText('TEST1').waitFor({state:'hidden'});
+      const decline=card.getByRole('button',{name:'Decline',exact:true});
+      await decline.press('Enter');
+      await page.waitForFunction(()=>document.activeElement.tagName==='TEXTAREA');
+      assert.ok(await button('Decline request').isDisabled());
+      await back();
+      await page.waitForFunction(()=>document.activeElement.hasAttribute('data-open-decline'));
+      await decline.click();
+      await card.locator('textarea').fill('Fixture only');
+      await back();
+      assert.equal(await card.locator('textarea').inputValue(),'Fixture only');
+      await button('Keep appointment').press('Enter');
+      await decline.waitFor();
+      await button('Pending').press('Enter');
+      await page.waitForFunction(()=>document.querySelectorAll('.professional-visit-card').length===2);
+      mode='error';
+      await button('Refresh').click();
+      await page.getByText('Fixture error').waitFor();
+      mode='empty';
+      await button('Refresh').click();
+      await page.getByText('No pending requests').waitFor();
+      mode='normal';
+      await button('Upcoming').click();
+      await target.waitFor();
+    }else{
+      const review=page.locator('.review-request button');
+      await review.press('Enter');
+      const drawer=page.getByRole('dialog',{name:'Appointment details'});
+      await drawer.getByText('Example 1').first().waitFor();
+      await drawer.getByRole('button',{name:'Confirm appointment'}).waitFor();
+      await back();
+      await drawer.waitFor({state:'hidden'});
+      const filter=page.locator('[aria-controls="appointment-filters"]');
+      await filter.click();
+      await page.locator('#appointment-filters').waitFor();
+      await back();
+      await page.locator('#appointment-filters').waitFor({state:'hidden'});
+      await page.locator('.dashboard-views button').nth(1).press('Enter');
+      await page.waitForFunction(()=>document.querySelectorAll('.mobile-visit').length===2);
+      mode='error';
+      await button('Refresh appointments').click();
+      await page.getByText(/Appointments couldn’t sync/).waitFor();
+      mode='empty';
+      await button('Refresh appointments').click();
+      await page.getByText('No requests need confirmation').waitFor();
+      mode='normal';
+      await button('Refresh appointments').click();
+      await target.waitFor();
+    }
+    if(width===360){
+      mode='waiting';
+      await page.reload();
+      await page.getByText('Patient waiting',{exact:true}).waitFor();
+      await button('Dismiss').click();
+      await target.waitFor();
+      const previous=reads;
+      currentRole='patient';
+      await page.reload();
+      await page.waitForURL(u=>!u.pathname.includes(dentist?'/professional/workspace':'/business/clinic/dashboard'));
+      assert.equal(reads,previous);
+      assert.equal(await target.count(),0);
+    }
+    assert.deepEqual(errors,[]);
+    assert.ok(!await page.evaluate(()=>window.minimized));
+    console.log('PASS',role,width,'keyboard, Back, pending, error, empty, retry, no mutations');
+    await page.close();
+  }
+}finally{await browser.close();}

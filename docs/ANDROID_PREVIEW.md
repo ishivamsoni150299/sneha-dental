@@ -1,12 +1,12 @@
 # MyDentalPlatform Android phone preview
 
-This is a private sideload build of the shared Angular 20 app, package `com.mydentalplatform.preview`, version 1.5-preview (6). It uses Capacitor 7 and the existing Spring endpoints. The Android project lives on `android/test-apk` and requires no web or API deployment. The website build still uses its own index.
+This is a private sideload build of the shared Angular 20 app, package `com.mydentalplatform.preview`, version 1.6-preview (7). It uses Capacitor 7 and the existing Spring endpoints. The Android project lives on `android/test-apk` and requires no web or API deployment. The website build still uses its own index.
 
 ## Install on a test phone
 
 1. Update Android System WebView and Chrome. The manifest allows API 23 or later. Use a recent Android version with a current WebView for Angular, secure cookies and WebRTC.
-2. Download the APK directly from your private saved files. Compare its SHA-256 with the supplied checksum, for example with `sha256sum MyDentalPlatform-1.5-preview.apk` on a computer.
-3. Open the file in Files. If prompted, temporarily allow that app to install unknown apps. Tap Update over any earlier preview, or Install on a new phone. If Android refuses the update, stop and keep the existing install. Turn that permission back off after installation or cancellation. Keep Play Protect enabled. On a development device, `adb install -r MyDentalPlatform-1.5-preview.apk` is an alternative.
+2. Download the APK directly from your private saved files. Compare its SHA-256 with the supplied checksum, for example with `sha256sum MyDentalPlatform-1.6-preview.apk` on a computer.
+3. Open the file in Files. If prompted, temporarily allow that app to install unknown apps. Tap Update over any earlier preview, or Install on a new phone. If Android refuses the update, stop and keep the existing install. Turn that permission back off after installation or cancellation. Keep Play Protect enabled. On a development device, `adb install -r MyDentalPlatform-1.6-preview.apk` is an alternative.
 4. Open MyDentalPlatform. Check the directory, profile, keyboard, Back and offline indicator. Location is optional. Decline camera and microphone unless testing a permitted call. Stop before submitting forms, requesting codes, starting calls or entering booking flows that can create holds.
 
 **The installed app uses live services.** Synthetic fixtures exist only in automated tests. Use no real patient information. Do not use this preview for clinical care. The non-debuggable build uses a local Android debug signing key for testing. It has no store listing or automatic updates. A later build signed with another key requires uninstalling the preview first, which clears local app data.
@@ -31,6 +31,7 @@ CHROME_BIN=/usr/bin/chromium node scripts/android-smoke.mjs "$out/assets/public"
 CHROME_BIN=/usr/bin/chromium node scripts/android-booking.mjs "$out/assets/public"
 CHROME_BIN=/usr/bin/chromium node scripts/android-video.mjs "$out/assets/public"
 CHROME_BIN=/usr/bin/chromium node scripts/android-visits.mjs "$out/assets/public"
+CHROME_BIN=/usr/bin/chromium node scripts/android-workspaces.mjs "$out/assets/public"
 ```
 
 ## Integration and test boundaries
@@ -81,3 +82,13 @@ CHROME_BIN=/usr/bin/chromium node scripts/android-visits.mjs "$out/assets/public
 - scripts/android-visits.mjs intercepts every request. The account fixtures cover confirmed video, pending clinic, completed, same-day cancellation restriction, keyboard and simulated Back, refresh errors with retained cards, initial error and retry, empty state, and a work account with no patient session fetch. No real record, appointment change, call, payment, message or private service was used.
 - No connected Android device or KVM. Native WebView startup, physical Back, keyboard, camera and microphone grants remain unverified. Next review dentist and clinic dashboard actions with synthetic fixtures.
 - Final build passed 430 Angular tests, lint, extracted patient, video, booking and search tests, asset smoke, ZIP integrity, alignment and APK v1/v2 signature verification. Native origin test task was up to date. Version code 6 retains the same certificate.
+
+## 1.6 dentist and clinic daily appointments
+
+- The dentist Upcoming view groups the returned visits by date, with pending first within each date, then by time. In the fixture today's confirmed appointments now precede the later pending request. Pending across dates and Past visits are still separate views. The 200-record limit remains.
+- At 360×740 the first dentist Confirm button moved from y506 to y379 CSS px. The first confirmed visit and its check-in action also fit above navigation. Clinic Review request moved from y389 to y329. The pending card started at y753 before and y623 after. The example name and pending status fit now, while its lower controls still require scrolling. Reviewing the request still takes one tap and does not confirm it.
+- Both screens group sound and notification preferences under Call alerts, adding one tap to reach settings. Waiting patients and permission or connection errors remain visible outside that disclosure. No notification or sound was enabled by the tests. Clinic date, pending counts and search remain available.
+- Simulated Android Back closes alert preferences, dentist details, empty decline forms and clinic filters or detail dialogs. With a typed reason, Back focuses Keep appointment so the dentist chooses whether to discard it. Existing safeguards and status transitions remain in place.
+- Fixture runs from extracted assets at 320, 360 and 412 × 740 covered both roles, pending lists, keyboard, simulated Back, load errors, empty state and recovery. At 360 px both showed a synthetic waiting alert and blocked a patient session from reading the staff list. All requests were intercepted. No status changes, calls, messages, payments or real records.
+- No attached device or KVM. Test WebView, keyboard, large text, physical Back and native notification support on isolated devices before wider use. Next assess long queues beyond the dentist list cap, restoring context after opening details, and making clinic filters easier to inspect on small screens.
+- Final build passed 430 Angular tests, lint, all five extracted app suites, asset smoke, ZIP integrity, alignment and APK v1/v2 signature verification. Native origin test task was up to date. Version code 7 retains the original certificate.

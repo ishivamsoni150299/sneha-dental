@@ -38,14 +38,27 @@ app?.addListener('backButton', ({ canGoBack }) => {
     if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close();
     return;
   }
-  const menu = document.querySelector('details[open] > summary[aria-haspopup="menu"], .patient-visits-heading details[open] > summary');
+  const menu = document.querySelector('details[open] > summary[aria-haspopup="menu"], .patient-visits-heading details[open] > summary, .professional-account[open] > summary, .app-alert-options[open] > summary');
   if (menu) {
     menu.parentElement.open = false;
     menu.focus();
     return;
   }
+  const keep = document.querySelector('.professional-visit-card [data-keep-visit]');
+  if (keep) {
+    // A typed reason should only be discarded by an explicit choice.
+    if (keep.closest('article').querySelector('textarea')?.value) keep.focus();
+    else keep.click();
+    return;
+  }
+  const filters = document.querySelector('.clinic-dashboard [aria-controls="appointment-filters"][aria-expanded="true"]');
+  if (filters) {
+    filters.click();
+    filters.focus();
+    return;
+  }
   if (dismissVisitPanel()) return;
-  const visit = document.querySelector('.patient-visit-card details[open] > summary');
+  const visit = document.querySelector('.patient-visit-card details[open] > summary, .professional-visit-card details[open] > summary');
   if (visit) {
     visit.parentElement.open = false;
     visit.focus();
