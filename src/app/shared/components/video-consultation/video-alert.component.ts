@@ -5,17 +5,18 @@ import { VideoConsultationComponent } from './video-consultation.component';
 @Component({
   selector: 'app-video-alert', standalone: true, imports: [VideoConsultationComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: ['.compact-alerts button { min-height: 44px; padding-inline: .25rem; font-size: .8125rem; }'],
   template: `
-    <div class="flex flex-wrap items-center justify-end gap-2">
+    <div class="flex flex-wrap items-center justify-end gap-2" [class.compact-alerts]="compact()">
       @if (failed()) { <span role="status" class="ui-caption">Call alerts unavailable. Retrying…</span> }
       @if (soundError()) { <span role="alert" class="ui-caption">Sound blocked. Check browser audio settings.</span> }
       <button type="button" class="ui-btn ui-btn-ghost" [attr.aria-pressed]="sound()" (click)="toggleSound()">
         <i class="ph" [class.ph-bell]="sound()" [class.ph-bell-slash]="!sound()" aria-hidden="true"></i>
-        {{ sound() ? 'Mute call alerts' : 'Enable call sound' }}
+        {{ compact() ? 'Call sound: ' + (sound() ? 'on' : 'off') : sound() ? 'Mute call alerts' : 'Enable call sound' }}
       </button>
       @if (supportsNotifications) {
         <button type="button" class="ui-btn ui-btn-ghost" [attr.aria-pressed]="notifications()" (click)="toggleNotifications()">
-          {{ notifications() ? 'Disable desktop alerts' : 'Enable desktop alerts' }}
+          {{ compact() ? 'Desktop alerts: ' + (notifications() ? 'on' : 'off') : notifications() ? 'Disable desktop alerts' : 'Enable desktop alerts' }}
         </button>
       }
       @if (notificationError()) { <span role="alert" class="ui-caption">{{ notificationError() }}</span> }
@@ -30,6 +31,7 @@ import { VideoConsultationComponent } from './video-consultation.component';
   `,
 })
 export class VideoAlertComponent {
+  readonly compact = input(false);
   readonly dentist = input(false);
   readonly waiting = signal<WaitingCall | null>(null);
   readonly failed = signal(false);

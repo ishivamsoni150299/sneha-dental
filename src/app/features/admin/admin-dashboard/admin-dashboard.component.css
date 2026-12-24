@@ -23,6 +23,8 @@
 .dashboard-views button.selected strong { color: var(--ui-primary-hover); }
 .queue-heading { font-size: 1rem; font-weight: 700; }
 .dashboard-queue.ui-card { padding: 0; }
+.review-request { padding: 0 1.25rem .75rem; }
+.review-request button { min-height: 44px; white-space: normal; }
 .queue-empty { padding-inline: 1.25rem; }
 .dashboard-queue table td { vertical-align: middle; }
 .dashboard-queue table td p { font-size: .8125rem; line-height: 1.5; }
@@ -38,7 +40,7 @@
 .visit-source { font-size: .75rem; color: var(--ui-ink-muted); }
 .visit-actions { display: flex; gap: .5rem; margin-top: 1rem; }
 .visit-actions button { min-height: 44px; }
-.visit-actions button:first-child:not(:last-child) { background: var(--ui-primary); color: var(--ui-surface); }
+.visit-actions:empty { display: none; }
 .visit-closed { background: var(--ui-surface-muted); }
 .dashboard-report { padding: 1.25rem; }
 .dashboard-report summary { min-height: 44px; font-weight: 600; cursor: pointer; }
@@ -49,6 +51,8 @@
 .clinic-dashboard :is(button, a, summary, input, select):focus-visible { outline: 3px solid var(--ui-focus); outline-offset: 3px; }
 @media (max-width: 767px) {
   .clinic-dashboard.admin-page { padding: 1rem .875rem 1.5rem; }
+  .review-request { padding-inline: .875rem; }
+  .review-request button { width: 100%; padding-inline: .5rem; }
   .clinic-dashboard > :not([hidden]) ~ :not([hidden]) { margin-top: .875rem; }
   .clinic-dashboard .admin-page-title { font-size: 1.25rem; }
   .clinic-dashboard .admin-page-subtitle { margin-top: .25rem; font-size: .8125rem; }

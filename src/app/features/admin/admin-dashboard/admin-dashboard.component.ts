@@ -1,6 +1,6 @@
 import {
   Component, signal, computed, ChangeDetectionStrategy,
-  inject, OnInit, OnDestroy,
+  inject, OnInit, OnDestroy, afterNextRender, ElementRef, Injector, viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DecimalPipe } from '@angular/common';
@@ -147,6 +147,19 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
 
   // ── Section & Enquiries state ────────────────────────────────────────────
   activeSection   = signal<'appointments' | 'enquiries'>('appointments');
+  private readonly injector = inject(Injector);
+  private readonly queueHeading = viewChild<ElementRef<HTMLElement>>('queueHeading');
+
+  returnToToday(): void {
+    this.activeSection.set('appointments');
+    this.selectView('today');
+    this.showFilters.set(false);
+    afterNextRender(() => {
+      const heading = this.queueHeading()?.nativeElement;
+      heading?.focus({ preventScroll: true });
+      heading?.scrollIntoView({ block: 'center' });
+    }, { injector: this.injector });
+  }
   contacts        = signal<ContactMessage[]>([]);
   loadingContacts = signal(false);
   unreadContactsCount = computed(() => this.contacts().filter(c => c.status === 'unread').length);
@@ -154,6 +167,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   // ── Core state ───────────────────────────────────────────────────────────
   appointments    = signal<Appointment[]>([]);
   loading         = signal(true);
+  readonly syncFailed = signal(false);
   activeTab       = signal<FilterTab>('today');
   readonly viewLabel = computed(() => ({ today: "Today's visits", pending: 'Needs confirmation', all: 'All visits', confirmed: 'Confirmed visits', checked_in: 'Arrived patients', completed: 'Completed visits' }[this.activeTab()]));
 
@@ -193,7 +207,9 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     paymentMethod: '' as PaymentMethod | '',
   });
 
-  today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+  private readonly clinicDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' });
+  private readonly currentDay = signal(this.clinicDate.format(new Date()));
+  get today(): string { return this.currentDay(); }
   private errorTimer:   ReturnType<typeof setTimeout> | null = null;
   private successTimer: ReturnType<typeof setTimeout> | null = null;
   private unsubscribeAppointments: (() => void) | null = null;
@@ -204,8 +220,8 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   }
 
   get todayFormatted(): string {
-    return new Date().toLocaleDateString('en-IN', {
-      weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+    return new Date(this.today).toLocaleDateString('en-IN', {
+      weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata',
     });
   }
 
@@ -271,6 +287,16 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
       .filter(a => a.date === this.today)
       .sort((a, b) => this.timeToMinutes(a.time) - this.timeToMinutes(b.time)),
   );
+
+  readonly todayQueue = computed(() => {
+    const visits = this.todayAppointmentsList();
+    const pending = visits.filter(visit => visit.status === 'pending');
+    return {
+      pending: pending.length,
+      confirmed: visits.filter(visit => visit.status === 'confirmed').length,
+      first: pending[0],
+    };
+  });
 
   paidRevenue = computed(() =>
     this.appointments().reduce((sum, appt) =>
@@ -461,11 +487,13 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     this.loading.set(true);
     this.unsubscribeAppointments = this.appointmentService.subscribeToAppointments(
       (appointments) => {
+        this.currentDay.set(this.clinicDate.format(new Date()));
+        this.syncFailed.set(false);
         this.appointments.set(appointments);
         this.loading.set(false);
       },
       () => {
-        this.setError('Real-time sync failed. Reload to retry.');
+        this.syncFailed.set(true);
         this.loading.set(false);
       },
     );

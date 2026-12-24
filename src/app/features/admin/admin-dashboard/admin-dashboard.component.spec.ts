@@ -31,6 +31,34 @@ describe('Clinic appointment scheduling', () => {
   });
   afterEach(() => component.ngOnDestroy());
 
+  it('returns from enquiries to the unfiltered schedule when Appointments is selected again', () => {
+    component.activeSection.set('enquiries');
+    component.activeTab.set('pending');
+    component.showFilters.set(true);
+    component.searchQuery.set('Test');
+    component.returnToToday();
+    expect(component.activeSection()).toBe('appointments');
+    expect(component.activeTab()).toBe('today');
+    expect(component.hasActiveFilters()).toBeFalse();
+    expect(component.showFilters()).toBeFalse();
+  });
+
+  it('separates today from all pending dates and advances only after a status change', () => {
+    const scheduled = { ...appointment, date: component.today };
+    const first = { ...scheduled, id: 'first', status: 'pending' as const, time: '10:00' };
+    const later = { ...first, id: 'later', time: '14:00' };
+    component.appointments.set([later, { ...first, id: 'future', date: '2099-10-10' }, scheduled, first]);
+    expect(component.counts().pending).toBe(3);
+    expect(component.todayQueue()).toEqual({pending: 2, confirmed: 1, first});
+    component.openDetail(component.todayQueue().first);
+    expect(component.detailAppt()).toEqual(first);
+    expect(appointments.setStatus).not.toHaveBeenCalled();
+    component.appointments.set([later, scheduled, { ...first, status: 'confirmed' }]);
+    expect(component.todayQueue()).toEqual({pending: 1, confirmed: 2, first: later});
+    component.appointments.set([scheduled]);
+    expect(component.todayQueue().first).toBeUndefined();
+  });
+
   it('prevents competing appointment updates until the current action finishes', async () => {
     let finish!: () => void;
     appointments.setStatus.and.returnValue(new Promise<void>(resolve => { finish = resolve; }));

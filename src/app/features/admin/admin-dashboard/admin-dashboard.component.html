@@ -410,9 +410,9 @@
     <!-- Top bar -->
 
     <main class="admin-page clinic-dashboard flex-1 space-y-5">
-      <app-video-alert />
+      <app-video-alert [compact]="true" />
       <div class="clinic-appointments-heading flex flex-wrap items-center justify-between gap-3">
-        <div><h1 class="admin-page-title">Clinic dashboard</h1><p class="admin-page-subtitle">{{ todayFormatted }}@if (!loading() && counts().pending) { · {{ counts().pending }} awaiting confirmation}</p></div>
+        <div><h1 class="admin-page-title">Clinic dashboard</h1><p class="admin-page-subtitle">{{ todayFormatted }} · IST</p></div>
         <button type="button" (click)="loadAppointments()" [disabled]="loading()" aria-label="Refresh appointments" class="ui-btn ui-btn-secondary ui-btn-sm">Refresh</button>
       </div>
       <nav class="dashboard-sections" aria-label="Appointment sections">
@@ -446,10 +446,13 @@
       }
 
       @if (activeSection() === 'appointments') {
+      @if (syncFailed() && !loading()) {
+        <p role="alert" class="ui-alert ui-alert-danger">Appointments couldn’t sync. Refresh to check the latest requests.</p>
+      }
       <nav class="dashboard-views" aria-label="Appointment views">
         @for (view of [{id:'today',label:'Today',count:counts().today},{id:'pending',label:'Needs confirmation',count:counts().pending},{id:'all',label:'All visits',count:counts().all}]; track view.id) {
-          <button type="button" (click)="selectView($any(view.id))" [attr.aria-label]="view.label + ' · ' + (loading() ? 'Loading' : view.count)" [attr.aria-pressed]="activeTab() === view.id" [class.selected]="activeTab() === view.id">
-            <span>{{ view.id === 'pending' ? 'Pending' : view.label }}</span><strong>{{ loading() ? '–' : view.count }}</strong>
+          <button type="button" (click)="selectView($any(view.id))" [attr.aria-label]="(view.id === 'pending' ? 'Pending, all dates' : view.label) + ' · ' + (loading() ? 'Loading' : syncFailed() ? 'Unavailable' : view.count)" [attr.aria-pressed]="activeTab() === view.id" [class.selected]="activeTab() === view.id">
+            <span>{{ view.id === 'pending' ? 'Pending' : view.label }}</span><strong>{{ loading() || syncFailed() ? '–' : view.count }}</strong>
           </button>
         }
       </nav>
@@ -461,7 +464,13 @@
         <div class="border-b border-gray-50">
           <!-- Row 1: title + search toggle + export -->
           <div class="flex items-center gap-3 px-5 pt-4 pb-3 flex-wrap">
-            <h2 class="queue-heading mr-auto">{{ viewLabel() }}</h2>
+            <div class="mr-auto">
+              <h2 #queueHeading tabindex="-1" class="queue-heading">{{ viewLabel() }}</h2>
+              @if (activeTab() === 'pending' && !dateFrom() && !dateTo()) { <p class="ui-caption">All dates</p> }
+              @if (activeTab() === 'today' && !hasActiveFilters() && !loading() && !syncFailed()) {
+                <p class="ui-caption">{{ todayQueue().pending }} pending · {{ todayQueue().confirmed }} confirmed</p>
+              }
+            </div>
 
             <!-- Search toggle -->
             <button (click)="showFilters.set(!showFilters())" [attr.aria-expanded]="showFilters()" aria-controls="appointment-filters"
@@ -472,13 +481,22 @@
               <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/>
               </svg>
-              Filters & export
+              Filters<span class="hidden sm:inline">&amp; export</span>
               @if (hasActiveFilters()) { <span class="w-1.5 h-1.5 bg-blue-500 rounded-full"></span> }
             </button>
 
           </div>
 
-          <label class="block px-5 pb-3"><span class="ui-label">Search appointments<span class="sr-only"> by name, phone or reference</span></span><input type="search" placeholder="Name, phone or reference" [ngModel]="searchQuery()" (ngModelChange)="searchQuery.set($event)" class="ui-field"></label>
+          @if (activeTab() === 'today' && !hasActiveFilters() && !loading() && !syncFailed()) {
+            @if (todayQueue().first; as request) {
+              <div class="review-request">
+                <button class="ui-btn ui-btn-primary" type="button" [disabled]="!!updatingId()" (click)="openDetail(request)">
+                  Review request · {{ formatSlotDisplay(request.time) }} IST
+                </button>
+              </div>
+            }
+          }
+          <label class="block px-5 pb-3"><span class="sr-only">Search appointments by name, phone or reference</span><input type="search" placeholder="Name, phone or reference" [ngModel]="searchQuery()" (ngModelChange)="searchQuery.set($event)" class="ui-field"></label>
           <!-- Date filters (expandable) -->
           @if (showFilters()) {
             <div id="appointment-filters" class="px-5 pb-4 space-y-3 border-t border-gray-50 pt-3">
@@ -537,7 +555,8 @@
 
         <!-- Loading skeleton -->
         @if (loading()) {
-          <div class="px-5 py-6 space-y-4">
+          <div role="status" class="px-5 py-6 space-y-4">
+            <span class="sr-only">Loading appointments…</span>
             @for (i of [1,2,3,4]; track i) {
               <div class="flex items-center gap-4 animate-pulse">
                 <div class="w-9 h-9 bg-ui-canvas-subtle rounded-full flex-shrink-0"></div>
@@ -554,7 +573,7 @@
         }
 
         <!-- Empty state -->
-        @if (!loading() && filteredAppointments().length === 0) {
+        @if (!loading() && !syncFailed() && filteredAppointments().length === 0) {
           <div class="queue-empty py-16 text-center">
             <div class="w-14 h-14 bg-ui-muted rounded-2xl flex items-center justify-center mx-auto mb-3">
               @if (hasActiveFilters()) {
@@ -696,8 +715,11 @@
             @for (appt of filteredAppointments(); track appt.id) {
               <article class="mobile-visit" [class.visit-closed]="isTerminal(appt)">
                 <!-- Tap row to open detail -->
-                <button type="button" class="mobile-visit-summary" (click)="openDetail(appt)" [attr.aria-label]="'View appointment details for ' + appt.name">
-                  <span class="visit-time">{{ formatSlotDisplay(appt.time) }} <span>IST · {{ formatDate(appt.date) }}</span></span>
+                <button type="button" class="mobile-visit-summary" (click)="openDetail(appt)" [attr.aria-label]="'View appointment details for ' + appt.name + ', ' + statusLabel(appt.status) + ', ' + formatDate(appt.date) + ', ' + formatSlotDisplay(appt.time) + ' IST, ' + appt.service">
+                  <span class="flex items-center justify-between gap-2">
+                    <span class="visit-time">{{ formatSlotDisplay(appt.time) }} <span>IST · {{ formatDate(appt.date) }}</span></span>
+                    <span class="ui-link text-sm">Details ›</span>
+                  </span>
                   <span class="visit-identity">
                       <span class="visit-name">{{ appt.name }}</span>
                       <span class="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full flex-shrink-0"
@@ -714,7 +736,7 @@
                 <div class="visit-actions">
                   @if (appt.status === 'pending') {
                     <button (click)="confirm(appt)" [disabled]="updatingId() === appt.id"
-                            class="flex-1 inline-flex items-center justify-center gap-2 bg-green-600 hover:bg-green-700 text-white text-sm py-2.5 rounded-xl font-semibold disabled:opacity-60 disabled:cursor-not-allowed">
+                            class="ui-btn ui-btn-secondary flex-1">
                       @if (updatingId() === appt.id) {
                         <span class="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin"></span>
                       }
@@ -723,7 +745,7 @@
                   }
                   @if (appt.status === 'confirmed') {
                     <button (click)="markArrived(appt)" [disabled]="updatingId() === appt.id"
-                            class="flex-1 inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-sm py-2.5 rounded-xl font-semibold disabled:opacity-60 disabled:cursor-not-allowed">
+                            class="ui-btn ui-btn-secondary flex-1">
                       @if (updatingId() === appt.id) {
                         <span class="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin"></span>
                       }
@@ -732,17 +754,13 @@
                   }
                   @if (appt.status === 'checked_in') {
                     <button (click)="markCompleted(appt)" [disabled]="updatingId() === appt.id"
-                            class="flex-1 inline-flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2.5 rounded-xl font-semibold disabled:opacity-60 disabled:cursor-not-allowed">
+                            class="ui-btn ui-btn-secondary flex-1">
                       @if (updatingId() === appt.id) {
                         <span class="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin"></span>
                       }
                       Complete visit
                     </button>
                   }
-                  <button (click)="openDetail(appt)"
-                          class="border border-ui-line text-gray-500 hover:bg-ui-muted text-sm py-2.5 px-4 rounded-xl font-semibold">
-                    Details
-                  </button>
                 </div>
               </article>
             }

@@ -8,6 +8,7 @@ import { ClinicAccountMenuComponent } from '../clinic-account-menu/clinic-accoun
   standalone: true,
   imports: [RouterLink, RouterLinkActive, RouterOutlet, ClinicAccountMenuComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: ['.clinic-desktop-navigation .ui-nav-link { min-height: 44px; }'],
   template: `
     <div class="clinic-admin-shell">
       <header class="admin-topbar">
@@ -21,16 +22,16 @@ import { ClinicAccountMenuComponent } from '../clinic-account-menu/clinic-accoun
         <nav class="admin-topbar-inner clinic-desktop-navigation flex-wrap justify-start pb-3" aria-label="Clinic workspace">
           @for (item of sections; track item.path) {
             <a [routerLink]="item.path" routerLinkActive="ui-nav-link-active" ariaCurrentWhenActive="page"
-               class="ui-nav-link">{{ item.label }}</a>
+               (click)="onSectionClick($event, item.path, outlet)" class="ui-nav-link">{{ item.label }}</a>
           }
         </nav>
       </header>
-      <div class="clinic-workspace-content"><router-outlet /></div>
+      <div class="clinic-workspace-content"><router-outlet #outlet="outlet" /></div>
       <nav class="platform-mobile-nav md:hidden" aria-label="Clinic workspace">
         <div class="grid h-16 grid-cols-4">
           @for (item of sections; track item.path) {
             <a [routerLink]="item.path" routerLinkActive="ui-nav-link-active" ariaCurrentWhenActive="page"
-               class="ui-nav-link flex-col justify-center gap-1 rounded-none text-xs">
+               (click)="onSectionClick($event, item.path, outlet)" class="ui-nav-link flex-col justify-center gap-1 rounded-none text-xs">
               <svg aria-hidden="true" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path [attr.d]="item.icon" stroke-linecap="round" stroke-linejoin="round" /></svg>{{ item.label }}
             </a>
           }
@@ -40,6 +41,14 @@ import { ClinicAccountMenuComponent } from '../clinic-account-menu/clinic-accoun
   `,
 })
 export class ClinicWorkspaceComponent {
+  // Angular skips same-URL navigation when the dashboard is showing enquiries or another view.
+  onSectionClick(event: MouseEvent, path: string, outlet: RouterOutlet): void {
+    if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    if (path !== '/business/clinic/dashboard' || !outlet.isActivated) return;
+    const page = outlet.component;
+    if ('returnToToday' in page && typeof page.returnToToday === 'function') page.returnToToday();
+  }
+
   readonly clinic = inject(ClinicConfigService);
   readonly sections = [
     { path: '/business/clinic/dashboard', label: 'Appointments', icon: 'M8 3v4m8-4v4M3 10h18M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z' },
