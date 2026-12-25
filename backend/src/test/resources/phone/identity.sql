@@ -25,3 +25,10 @@ create table phone_change_receipt (
  id uuid primary key, actor uuid not null, family uuid not null, previous uuid,
  destination bytea not null, resulting_version uuid not null, accepted_at timestamptz default clock_timestamp()
 );
+-- Test harness only. No destination, credential or code in job metadata.
+create table fixture_dispatch (
+  job uuid primary key, tries integer not null default 0,
+  available_at timestamptz not null default clock_timestamp(),
+  deadline timestamptz not null default clock_timestamp()+interval '5 minutes',
+  outcome text
+);

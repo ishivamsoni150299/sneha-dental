@@ -55,7 +55,7 @@ class JdbcPhoneIdentityStoreTest {
     @AfterAll void stop() throws Exception { if (pg != null) pg.close(); }
 
     @BeforeEach void isolate() {
-        db.execute("truncate phone_change_receipt, phone_login_binding, phone_enrollment_proof, phone_login_event, refresh_tokens, users");
+        db.execute("truncate fixture_dispatch, phone_change_receipt, phone_login_binding, phone_enrollment_proof, phone_login_event, refresh_tokens, users");
         account(actor, family, "patient");
     }
 
@@ -335,5 +335,101 @@ class JdbcPhoneIdentityStoreTest {
         assertFalse(changes.apply("fresh",true,original.version(),next,UUID.randomUUID()));
         assertTrue(two.lookup(next).isEmpty());
         assertEquals(original,two.lookup(mine).orElseThrow());
+    }
+
+    @Test void dispatchRetriesOncePerLeaseAndRejectsStaleJobs() {
+        assertTrue(one.enroll(actor,family,proof(actor,family),phone));
+        var enabled=new PhoneLoginCapability(true,true,true,true,true,true,true);
+        var gate=new java.util.concurrent.atomic.AtomicReference<>(enabled);
+        var audit=new java.util.ArrayList<FixtureDispatch.Result>();
+        var sent=new java.util.ArrayList<UUID>();
+        var queue=new FixtureDispatch(db,gate::get,job->{
+            sent.add(job);
+            return sent.size()==1 ? FixtureDispatch.Result.RETRY : FixtureDispatch.Result.ACCEPTED;
+        },audit::add);
+        var unknown=UUID.randomUUID();
+        queue.enqueue(unknown);
+        queue.run(unknown);
+        assertTrue(sent.isEmpty());
+        var job=UUID.randomUUID();
+        var binding=one.reserve(phone,job,clientId).orElseThrow();
+        queue.enqueue(job);
+        queue.run(job);
+        queue.enqueue(job);
+        queue.run(job);
+        assertEquals(1,sent.size());
+        assertTrue(two.claim(phone,job,clientId,attempt).isEmpty());
+        db.update("update fixture_dispatch set available_at=now() where job=?",job);
+        queue.run(job);
+        queue.run(job);
+        assertEquals(java.util.List.of(job,job),sent);
+        assertTrue(two.claim(phone,job,clientId,attempt).isPresent());
+        for (String reason:java.util.List.of("expiry","disabled","suspended")) {
+            var stale=UUID.randomUUID();
+            one.reserve(phone,stale,clientId).orElseThrow();
+            queue.enqueue(stale);
+            if (reason.equals("expiry")) db.update("update fixture_dispatch set deadline=now() where job=?",stale);
+            if (reason.equals("disabled")) gate.set(PhoneLoginCapability.OFF);
+            if (reason.equals("suspended")) assertTrue(two.quarantine(actor,family,binding.version()));
+            queue.run(stale);
+            gate.set(enabled);
+            queue.run(stale);
+            assertTrue(one.claim(phone,stale,clientId,attempt).isEmpty());
+        }
+        assertEquals(2,sent.size());
+        assertEquals("[DROPPED, RETRY, ACCEPTED, DROPPED, DROPPED, DROPPED]",audit.toString());
+    }
+
+    @Test void lateAcceptanceAndProviderExceptionsNeverUnlockOrLeak() {
+        assertTrue(one.enroll(actor,family,proof(actor,family),phone));
+        var ready=new PhoneLoginCapability(true,true,true,true,true,true,true);
+        var audit=new java.util.ArrayList<FixtureDispatch.Result>();
+        var queue=new FixtureDispatch(db,()->ready,job->{
+            if (audit.isEmpty()) throw new IllegalStateException("sensitive provider response");
+            two.quarantine(actor,family,two.lookup(phone).orElseThrow().version());
+            return FixtureDispatch.Result.ACCEPTED;
+        },audit::add);
+        for (int i=0;i<2;i++) {
+            var job=UUID.randomUUID();
+            one.reserve(phone,job,clientId).orElseThrow();
+            queue.enqueue(job);
+            queue.run(job);
+            assertTrue(one.claim(phone,job,clientId,attempt).isEmpty());
+        }
+        assertEquals("[FAILED, DROPPED]",audit.toString());
+    }
+
+    @Test void concurrentDeliveryUsesOneLeaseAndStopsAfterThreeAttempts() throws Exception {
+        assertTrue(one.enroll(actor,family,proof(actor,family),phone));
+        var ready=new PhoneLoginCapability(true,true,true,true,true,true,true);
+        var calls=new java.util.concurrent.atomic.AtomicInteger();
+        var events=new java.util.concurrent.ConcurrentLinkedQueue<FixtureDispatch.Result>();
+        var queue=new FixtureDispatch(db,()->ready,job->{
+            calls.incrementAndGet();
+            return FixtureDispatch.Result.RETRY;
+        },events::add);
+        var job=UUID.randomUUID();
+        one.reserve(phone,job,clientId).orElseThrow();
+        queue.enqueue(job);
+        try (var workers=Executors.newFixedThreadPool(2)) {
+            var start=new CyclicBarrier(2);
+            java.util.concurrent.Callable<Void> claim=()->{
+                start.await(5,TimeUnit.SECONDS);
+                queue.run(job);
+                return null;
+            };
+            var a=workers.submit(claim);
+            var b=workers.submit(claim);
+            a.get(10,TimeUnit.SECONDS);
+            b.get(10,TimeUnit.SECONDS);
+        }
+        assertEquals(1,calls.get());
+        for (int i=0;i<4;i++) {
+            db.update("update fixture_dispatch set available_at=now() where job=?",job);
+            queue.run(job);
+        }
+        assertEquals(3,calls.get());
+        assertEquals("[RETRY, RETRY, FAILED]",events.toString());
+        assertTrue(two.claim(phone,job,clientId,attempt).isEmpty());
     }
 }
