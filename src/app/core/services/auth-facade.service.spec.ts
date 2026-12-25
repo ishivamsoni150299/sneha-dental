@@ -51,6 +51,31 @@ describe('AuthFacade', () => {
     expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps recovery failures neutral and does not retry any rejected request', async () => {
+    fetchSpy.calls.reset();
+    for (const status of [400, 404, 429]) {
+      fetchSpy.and.resolveTo(new Response(JSON.stringify({ detail: 'Private fixture detail' }), { status }));
+      await expectAsync(service.confirmPasswordReset('example@example.test', 'fixture', 'fixture-password'))
+        .toBeRejectedWith(jasmine.objectContaining({
+          code: status === 429 ? 'auth/too-many-requests' : 'auth/invalid-action-code',
+          message: status === 429 ? 'Too many attempts. Wait before trying again.' :
+            'Check the email and recovery code. The code may be invalid or already used.',
+        }));
+    }
+    expect(fetchSpy).toHaveBeenCalledTimes(3);
+  });
+
+  it('discards a generated code if the account changes before the response arrives', async () => {
+    service.currentUser.set({ uid: 'first' } as PlatformUser);
+    spyOn(service, 'getFreshIdToken').and.resolveTo('fixture');
+    fetchSpy.and.callFake(async () => {
+      service.currentUser.set({ uid: 'second' } as PlatformUser);
+      return new Response(JSON.stringify({ recoveryCode: 'private-fixture' }));
+    });
+    await expectAsync(service.generateRecoveryCode('fixture-password'))
+      .toBeRejectedWith(jasmine.objectContaining({ code: 'auth/session-expired' }));
+  });
+
   it('derives authentication from the current user signal', () => {
     service.currentUser.set({ uid: 'clinic-owner' } as PlatformUser);
     expect(service.isAuthenticated).toBeTrue();

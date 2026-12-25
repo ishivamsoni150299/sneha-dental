@@ -76,15 +76,26 @@ export class AuthFacade {
   }
 
   async generateRecoveryCode(password: string): Promise<string> {
+    const generation = this.sessionGeneration;
+    const owner = this.currentUser()?.uid;
+    const checkSession = () => {
+      if (generation !== this.sessionGeneration || owner !== this.currentUser()?.uid) {
+        throw this.authError('auth/session-expired', 'Sign in again.');
+      }
+    };
     const token = await this.getFreshIdToken();
+    checkSession();
     const response = await fetch('/api/auth/recovery-code', { method: 'POST', credentials: 'include',
       signal: AbortSignal.timeout(30_000),
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ password }) });
     if (response.status === 401) {
       throw this.authError('auth/invalid-credential', 'Check your password or sign in again.');
     }
+    if (response.status === 429) throw this.authError('auth/too-many-requests', 'Too many attempts. Wait before trying again.');
+    if (!response.ok) throw new Error('Could not generate a recovery code. Try again later.');
     const data = await response.json();
-    if (!response.ok) throw new Error(data.message || data.detail || 'Could not generate a recovery code.');
+    checkSession();
+    if (typeof data?.recoveryCode !== 'string' || !data.recoveryCode) throw new Error('Could not confirm the new code.');
     return data.recoveryCode;
   }
 
@@ -202,10 +213,11 @@ export class AuthFacade {
       throw this.authError('auth/network-request-failed', 'Check your internet connection and try again.');
     }
     if (response.ok) return;
-    const data = await response.json().catch(() => ({})) as { detail?: string; message?: string };
-    const code = response.status === 429 ? 'auth/too-many-requests' :
-      response.status === 503 ? 'auth/provider-disabled' : 'auth/invalid-action-code';
-    throw this.authError(code, data.detail ?? data.message ?? 'Password reset failed.');
+    // Recovery failures must never display arbitrary server details or identify an account.
+    if (response.status === 429) throw this.authError('auth/too-many-requests', 'Too many attempts. Wait before trying again.');
+    if (response.status >= 500) throw this.authError(response.status === 503 ? 'auth/provider-disabled' : 'auth/network-request-failed',
+      'Recovery is temporarily unavailable. Try again later.');
+    throw this.authError('auth/invalid-action-code', 'Check the email and recovery code. The code may be invalid or already used.');
   }
 
   private applySession(response: AuthResponse): AuthRole {

@@ -44,6 +44,12 @@ app?.addListener('backButton', ({ canGoBack }) => {
     menu.focus();
     return;
   }
+  const help = document.querySelector('app-account-recovery details[data-recovery-help][open] > summary');
+  if (help) {
+    help.parentElement.open = false;
+    help.focus();
+    return;
+  }
   const keep = document.querySelector('.professional-visit-card [data-keep-visit]');
   if (keep) {
     // A typed reason should only be discarded by an explicit choice.

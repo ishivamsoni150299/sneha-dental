@@ -741,7 +741,11 @@ export class AdminSettingsComponent implements OnInit, OnDestroy {
     }
   }
 
+  readonly socialFailed = signal(false);
+
   async saveSocial() {
+    if (this.savingSocial()) return;
+    this.socialFailed.set(false);
     this.socialForm.markAllAsTouched();
     if (this.socialForm.invalid || !this.guardClinicId()) return;
 
@@ -767,7 +771,7 @@ export class AdminSettingsComponent implements OnInit, OnDestroy {
       this.clearDirty('social');
       this.showToast('Social links and analytics saved.', 'success');
     } catch {
-      this.showToast('Failed to save social settings.', 'error');
+      this.socialFailed.set(true);
     } finally {
       this.savingSocial.set(false);
     }

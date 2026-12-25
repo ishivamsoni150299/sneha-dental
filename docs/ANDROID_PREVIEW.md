@@ -1,12 +1,12 @@
 # MyDentalPlatform Android phone preview
 
-This is a private sideload build of the shared Angular 20 app, package `com.mydentalplatform.preview`, version 1.16-preview (17). It uses Capacitor 7 and the existing Spring endpoints. The Android project lives on `android/test-apk` and requires no web or API deployment. The website build still uses its own index.
+This is a private sideload build of the shared Angular 20 app, package `com.mydentalplatform.preview`, version 1.17-preview (18). It uses Capacitor 7 and the existing Spring endpoints. The Android project lives on `android/test-apk` and requires no web or API deployment. The website build still uses its own index.
 
 ## Install on a test phone
 
 1. Update Android System WebView and Chrome. The manifest allows API 23 or later. Use a recent Android version with a current WebView for Angular, secure cookies and WebRTC.
-2. Download the APK directly from your private saved files. Compare its SHA-256 with the supplied checksum, for example with `sha256sum MyDentalPlatform-1.16-preview.apk` on a computer.
-3. Open the file in Files. If prompted, temporarily allow that app to install unknown apps. Tap Update over any earlier preview, or Install on a new phone. If Android refuses the update, stop and keep the existing install. Turn that permission back off after installation or cancellation. Keep Play Protect enabled. On a development device, `adb install -r MyDentalPlatform-1.16-preview.apk` is an alternative.
+2. Download the APK directly from your private saved files. Compare its SHA-256 with the supplied checksum, for example with `sha256sum MyDentalPlatform-1.17-preview.apk` on a computer.
+3. Open the file in Files. If prompted, temporarily allow that app to install unknown apps. Tap Update over any earlier preview, or Install on a new phone. If Android refuses the update, stop and keep the existing install. Turn that permission back off after installation or cancellation. Keep Play Protect enabled. On a development device, `adb install -r MyDentalPlatform-1.17-preview.apk` is an alternative.
 4. Open MyDentalPlatform. Check the directory, profile, keyboard, Back and offline indicator. Location is optional. Decline camera and microphone unless testing a permitted call. Stop before submitting forms, requesting codes, starting calls or entering booking flows that can create holds.
 
 **The installed app uses live services.** Synthetic fixtures exist only in automated tests. Use no real patient information. Do not use this preview for clinical care. The non-debuggable build uses a local Android debug signing key for testing. It has no store listing or automatic updates. A later build signed with another key requires uninstalling the preview first, which clears local app data.
@@ -44,6 +44,8 @@ CHROME_BIN=/usr/bin/chromium node scripts/android-contact.mjs "$out/assets/publi
 NORMAL_TEXT=1 CHROME_BIN=/usr/bin/chromium node scripts/android-contact.mjs "$out/assets/public"
 CHROME_BIN=/usr/bin/chromium node scripts/android-branding.mjs "$out/assets/public"
 NORMAL_TEXT=1 CHROME_BIN=/usr/bin/chromium node scripts/android-branding.mjs "$out/assets/public"
+CHROME_BIN=/usr/bin/chromium node scripts/android-recovery.mjs "$out/assets/public"
+NORMAL_TEXT=1 CHROME_BIN=/usr/bin/chromium node scripts/android-recovery.mjs "$out/assets/public"
 ```
 
 ## Integration and test boundaries
@@ -267,3 +269,18 @@ The full Angular route inventory remains in USER_JOURNEY_IMPROVEMENTS.md. This l
 Validation passed ESLint, 430 Angular tests, Gradle assembly and preview unit task, shell smoke, 67 sequential Chromium scenario groups on extracted APK assets, ZIP integrity, alignment and v1/v2 signatures. The eight new runs cover 320/360/412 × 740 and 844 × 390 at normal and doubled root size, keyboard, Back, invalid file type, corrupt raster, synthetic PNG preview, cancel and reselect, saving controls, failed and identical retried payloads for logo, theme and testimonials, and Mili return. Oversize rejection ran at 320 and Free plan restrictions at 360. Logo error contrast measured 5.36:1 and the save action 5.17:1. The signature matches 1.15. APK SHA-256 4cf205c95b344b7403e96c1b8752d3369d898f7655912a00b40bb014fd12fda8.
 
 No connected device or KVM. Chromium's file chooser and simulated Back do not verify Android's document provider, URI access, physical upgrade, system font scaling, keyboard, TalkBack, hardware Back or media permissions. SVG, GIF, WebP and JPEG decoding were not exercised. No real testimonial, image upload or publishing request was sent.
+
+## 1.17 account recovery and clinic social links
+
+Compare 1.16 (65ca517, left) with 1.17 (right). Rows show the start of account recovery, the reset action, signed-in code generation before entry, a rejected Facebook URL and the settings save action. Each pair uses the same viewport and task. The four PNGs use 200% root font size. The ZIP contains standard text comparisons.
+
+- At 320 × 740 with enlarged text the first email field moved from y605 to y430 and Reset password from y1581 to y1189. The four required fields and single submission remain. Optional help collapses on simulated Android Back and returns focus. Navigation stays in flow.
+- A synthetic failed reset previously displayed the server's arbitrary detail. Invalid attempts now get the same local guidance on 400 and 404. Throttling and outages have separate guidance. No automatic retries, new credential storage, OTP changes or rate-limit changes. Changing email clears the code and both passwords. Account changes clear standalone forms and generated codes, and generation checks the session before sending and on receipt.
+- At the same size the Facebook input grew from 78 to 234 px and the save button shrank vertically from 240 to 96 px. One save still applies all links and analytics. Invalid URLs and analytics IDs block submission. The fields stay readable while saving. After an interrupted save the inline alert stays available and one manual retry reuses the edits.
+- Inventory since 1.16 covers /account/recovery and /business/clinic/settings?tab=social. Next check business forgot/reset-password screens, interrupted session return, clinic expired-plan recovery and platform-admin verification and patient-request dialogs. Keep native autofill and keyboard checks separate.
+
+At standard 320 px the first input moved from y297 to y236 and reset from y691 to y621. The Facebook field grew from 198 to 262 px. At 844 × 390 with doubled root size the email field moved from y730 to y487 and still requires scrolling. In the eight intercepted runs (320/360/412 × 740 and 844 × 390, both text sizes), measured contrast was 6.14:1 for reset, 5.17:1 for saving links and 5.86:1 for invalid URL text. Keyboard submission, error focus, dismissed code, help Back, patient exclusion from clinic settings, section Back with edits, invalid analytics ID, invalid scheme, credentials in URL, pending save, simulated 503 and identical retry were exercised.
+
+These checks use Chromium against extracted assets and a simulated Capacitor callback. No device connected or KVM available. Physical upgrade, Android system text scaling, TalkBack, hardware Back, autofill, keyboard, live sessions, OTP delivery and backend throttling remain unverified. Only intercepted synthetic requests were used.
+
+ESLint, 432 Angular tests, Gradle assembly and preview unit task, shell smoke, 75 sequential Chromium scenario groups, ZIP integrity, alignment and v1/v2 signatures passed. Certificate matches 1.16. SHA-256 7fecae9a300d681c434499151a33fab2694b5ad24030310e50fc772bec0562af.
