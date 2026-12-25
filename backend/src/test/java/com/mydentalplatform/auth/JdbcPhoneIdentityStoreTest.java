@@ -303,4 +303,37 @@ class JdbcPhoneIdentityStoreTest {
         assertFalse(one.enroll(other.actor(),other.family(),proof(other.actor(),other.family()),phone));
         assertFalse(one.enroll(actor,family,proof(actor,family),phone));
     }
+    @Test void occupiedDestinationRollsBackAndRoleOrSessionLossDuringProofStopsWrite() {
+        var session=new PatientPhoneChanges.Session(actor,family);
+        var other=UUID.randomUUID();
+        var otherFamily=UUID.randomUUID();
+        account(other,otherFamily,"patient");
+        assertTrue(one.enroll(other,otherFamily,proof(other,otherFamily),phone));
+        var passwords=mock(org.springframework.security.crypto.password.PasswordEncoder.class);
+        when(passwords.matches("fresh","fixture")).thenReturn(true);
+        var ready=new PhoneLoginCapability(true,true,true,true,true,true,true);
+        var proofs=mock(PatientPhoneChanges.Proofs.class);
+        var changes=new PatientPhoneChanges(db,manager,one,passwords,()->session,()->ready,proofs);
+        when(proofs.verifiedAt(any(),any(),any())).thenAnswer(call->java.time.Instant.now());
+        String mine="+919000000009";
+        assertTrue(changes.apply("fresh",true,null,mine,UUID.randomUUID()));
+        var original=one.lookup(mine).orElseThrow();
+        assertFalse(changes.apply("fresh",true,original.version(),phone,UUID.randomUUID()));
+        assertEquals(original,two.lookup(mine).orElseThrow());
+        assertEquals(other,two.lookup(phone).orElseThrow().userId());
+        String next="+919000000008";
+        when(proofs.verifiedAt(any(),any(),any())).thenAnswer(call->{
+            db.update("update users set role='dentist' where id=?",actor);
+            return java.time.Instant.now();
+        });
+        assertFalse(changes.apply("fresh",true,original.version(),next,UUID.randomUUID()));
+        db.update("update users set role='patient' where id=?",actor);
+        doAnswer(call->{
+            db.update("update refresh_tokens set revoked_at=now() where family_id=?",family);
+            return java.time.Instant.now();
+        }).when(proofs).verifiedAt(any(),any(),any());
+        assertFalse(changes.apply("fresh",true,original.version(),next,UUID.randomUUID()));
+        assertTrue(two.lookup(next).isEmpty());
+        assertEquals(original,two.lookup(mine).orElseThrow());
+    }
 }
