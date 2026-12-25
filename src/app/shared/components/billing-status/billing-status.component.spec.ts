@@ -38,4 +38,25 @@ describe('BillingStatusComponent', () => {
     expect(fixture.nativeElement.querySelector('a')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('button').disabled).toBeFalse();
   });
+  it('distinguishes expired and cancelled plans without presenting stale results after failed checks', async () => {
+    billing.currentSubscription.and.resolveTo({ plan: 'pro', status: 'expired' });
+    const fixture = TestBed.createComponent(BillingStatusComponent);
+    fixture.componentRef.setInput('renewal', true);
+    fixture.detectChanges();
+    await fixture.whenStable(); fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Subscription expired');
+    expect(fixture.nativeElement.textContent).not.toContain('awaiting confirmation');
+    billing.refreshSubscription.and.rejectWith(new Error('Private provider detail'));
+    fixture.componentInstance.refresh();
+    await fixture.whenStable(); fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Status unavailable');
+    expect(fixture.nativeElement.textContent).not.toContain('Private provider detail');
+    expect(fixture.nativeElement.querySelector('[role=status]')).toBeNull();
+    expect(clinic.updateConfig).toHaveBeenCalledTimes(1);
+    billing.refreshSubscription.and.resolveTo({ plan: 'trial', status: 'cancelled' });
+    fixture.componentInstance.refresh();
+    await fixture.whenStable(); fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Subscription cancelled');
+    expect(fixture.nativeElement.textContent).not.toContain('Free plan is active');
+  });
 });

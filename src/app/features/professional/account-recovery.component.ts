@@ -13,6 +13,7 @@ import { AuthFacade } from '../../core/services/auth-facade.service';
       <div class="space-y-4">
         <p class="ui-body">Use your saved recovery code. We’ll check the time again after you sign in.</p>
         <ng-container *ngTemplateOutlet="resetFields" />
+        <ng-container *ngTemplateOutlet="recoveryHelp" />
         <button type="button" class="ui-btn ui-btn-ghost ui-btn-block" [disabled]="busy()" (click)="returnToLogin.emit({email: form.controls.email.value, updated: false})">Back to sign in</button>
       </div>
     } @else {
@@ -22,7 +23,7 @@ import { AuthFacade } from '../../core/services/auth-facade.service';
           <a routerLink="/account" class="ui-btn ui-btn-ghost justify-self-start">Back to sign in</a>
         }
         <div class="space-y-3"><h1 class="ui-heading ui-heading-interface">{{ workspaceUnavailable ? 'Workspace unavailable' : auth.currentUser() ? 'Recovery code' : 'Account recovery' }}</h1>
-          @if (auth.ready() && !auth.currentUser() && !message()) { <p class="ui-body">Use the recovery code you saved at signup.</p> }</div>
+          @if (auth.ready() && !auth.currentUser() && !message()) { <ng-container *ngTemplateOutlet="recoveryHelp" /> }</div>
         @if (workspaceUnavailable) { <p role="alert" class="ui-alert ui-alert-danger">Your clinic workspace could not be loaded. Try again, or sign out and contact support.</p> }
         @if (!auth.ready()) {
           <p role="status" class="ui-body">Checking your session…</p>
@@ -54,6 +55,12 @@ import { AuthFacade } from '../../core/services/auth-facade.service';
       </section>
     </div>
     }
+    <ng-template #recoveryHelp>
+          <details data-recovery-help><summary class="ui-btn ui-btn-ghost cursor-pointer">Lost your recovery code?</summary>
+            <p class="ui-body mt-2">Account support can guide you through identity verification. Do not send your password or recovery code.</p>
+            <a class="ui-btn ui-btn-secondary mt-3" href="mailto:support@mydentalplatform.com">Contact account support</a>
+          </details>
+    </ng-template>
     <ng-template #resetFields>
           <form [formGroup]="form" (ngSubmit)="reset()" class="space-y-4">
             <label class="ui-label">Email address<input type="email" autocomplete="username" formControlName="email" [readOnly]="busy()" [attr.aria-invalid]="form.controls.email.touched && form.controls.email.invalid" [attr.aria-describedby]="form.controls.email.touched && form.controls.email.invalid ? 'recovery-email-error' : null" class="ui-field mt-2 text-base"></label>
@@ -66,10 +73,7 @@ import { AuthFacade } from '../../core/services/auth-facade.service';
             @if (form.controls.confirm.touched && (form.controls.confirm.invalid || form.controls.confirm.value !== form.controls.password.value)) { <p id="recovery-confirm-error" class="ui-error">Enter the same password in both fields.</p> }
             <button [disabled]="busy()" class="ui-btn ui-btn-primary ui-btn-block">{{ busy() ? 'Resetting…' : 'Reset password' }}</button>
           </form>
-          <details data-recovery-help><summary class="ui-btn ui-btn-ghost cursor-pointer">Lost your recovery code?</summary>
-            <p class="ui-body mt-2">Account support can guide you through identity verification. Do not send your password or recovery code.</p>
-            <a class="ui-btn ui-btn-secondary mt-3" href="mailto:support@mydentalplatform.com">Contact account support</a>
-          </details>
+
         @if (error()) { <p role="alert" tabindex="-1" class="ui-alert ui-alert-danger text-sm">{{ error() }}</p> }
     </ng-template>
   `,
@@ -159,7 +163,11 @@ export class AccountRecoveryComponent implements OnInit {
     this.message.set('');
     this.form.markAllAsTouched();
     const v = this.form.getRawValue();
-    if (this.form.invalid || v.password !== v.confirm) { this.error.set('Enter your email, saved code and matching passwords of 8–72 characters.'); return; }
+    if (this.form.invalid || v.password !== v.confirm) {
+      this.error.set('');
+      this.focusAfterRender('input[aria-invalid="true"]');
+      return;
+    }
     this.busy.set(true); this.error.set('');
     try {
       await this.auth.confirmPasswordReset(v.email.trim(), v.code.trim(), v.password);

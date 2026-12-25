@@ -1,12 +1,12 @@
 # MyDentalPlatform Android phone preview
 
-This is a private sideload build of the shared Angular 20 app, package `com.mydentalplatform.preview`, version 1.17-preview (18). It uses Capacitor 7 and the existing Spring endpoints. The Android project lives on `android/test-apk` and requires no web or API deployment. The website build still uses its own index.
+This is a private sideload build of the shared Angular 20 app, package `com.mydentalplatform.preview`, version 1.18-preview (19). It uses Capacitor 7 and the existing Spring endpoints. The Android project lives on `android/test-apk` and requires no web or API deployment. The website build still uses its own index.
 
 ## Install on a test phone
 
 1. Update Android System WebView and Chrome. The manifest allows API 23 or later. Use a recent Android version with a current WebView for Angular, secure cookies and WebRTC.
-2. Download the APK directly from your private saved files. Compare its SHA-256 with the supplied checksum, for example with `sha256sum MyDentalPlatform-1.17-preview.apk` on a computer.
-3. Open the file in Files. If prompted, temporarily allow that app to install unknown apps. Tap Update over any earlier preview, or Install on a new phone. If Android refuses the update, stop and keep the existing install. Turn that permission back off after installation or cancellation. Keep Play Protect enabled. On a development device, `adb install -r MyDentalPlatform-1.17-preview.apk` is an alternative.
+2. Download the APK directly from your private saved files. Compare its SHA-256 with the supplied checksum, for example with `sha256sum MyDentalPlatform-1.18-preview.apk` on a computer.
+3. Open the file in Files. If prompted, temporarily allow that app to install unknown apps. Tap Update over any earlier preview, or Install on a new phone. If Android refuses the update, stop and keep the existing install. Turn that permission back off after installation or cancellation. Keep Play Protect enabled. On a development device, `adb install -r MyDentalPlatform-1.18-preview.apk` is an alternative.
 4. Open MyDentalPlatform. Check the directory, profile, keyboard, Back and offline indicator. Location is optional. Decline camera and microphone unless testing a permitted call. Stop before submitting forms, requesting codes, starting calls or entering booking flows that can create holds.
 
 **The installed app uses live services.** Synthetic fixtures exist only in automated tests. Use no real patient information. Do not use this preview for clinical care. The non-debuggable build uses a local Android debug signing key for testing. It has no store listing or automatic updates. A later build signed with another key requires uninstalling the preview first, which clears local app data.
@@ -46,6 +46,8 @@ CHROME_BIN=/usr/bin/chromium node scripts/android-branding.mjs "$out/assets/publ
 NORMAL_TEXT=1 CHROME_BIN=/usr/bin/chromium node scripts/android-branding.mjs "$out/assets/public"
 CHROME_BIN=/usr/bin/chromium node scripts/android-recovery.mjs "$out/assets/public"
 NORMAL_TEXT=1 CHROME_BIN=/usr/bin/chromium node scripts/android-recovery.mjs "$out/assets/public"
+CHROME_BIN=/usr/bin/chromium node scripts/android-renewal.mjs "$out/assets/public"
+NORMAL_TEXT=1 CHROME_BIN=/usr/bin/chromium node scripts/android-renewal.mjs "$out/assets/public"
 ```
 
 ## Integration and test boundaries
@@ -284,3 +286,26 @@ At standard 320 px the first input moved from y297 to y236 and reset from y691 t
 These checks use Chromium against extracted assets and a simulated Capacitor callback. No device connected or KVM available. Physical upgrade, Android system text scaling, TalkBack, hardware Back, autofill, keyboard, live sessions, OTP delivery and backend throttling remain unverified. Only intercepted synthetic requests were used.
 
 ESLint, 432 Angular tests, Gradle assembly and preview unit task, shell smoke, 75 sequential Chromium scenario groups, ZIP integrity, alignment and v1/v2 signatures passed. Certificate matches 1.16. SHA-256 7fecae9a300d681c434499151a33fab2694b5ad24030310e50fc772bec0562af.
+
+## 1.18 business recovery and the clinic renewal gate
+
+The left side of each comparison is the extracted 1.17 APK (d995601). The right side is 1.18. Rows show invalid recovery submission, the expired clinic landing view, status check, failed refresh, Basic and Pro. PNGs use doubled CSS root font size. The ZIP contains standard text at the same viewports.
+
+- Both /business/forgot-password and /business/reset-password redirect to /account/recovery. The old standalone password email components are not the routed screens. Legacy parameters including token and email were carried into the address without being consumed. Both aliases now open the clean saved-code route. Lost-code help comes before the fields and closes with simulated Back. Invalid submission focuses the first invalid input with its own hint. Four fields, one submit, no new request or automatic retry.
+- Expired clinic dashboard entry still runs the original role and subscription guard. On /business/clinic/expired the status now comes before the offers. Previously the screen described even expired plans as pending and could present a cancelled Free plan as active. A failed check hides stale status, focuses the error and offers the existing one-action retry. The component retains existing payment links, pricing and confirmation requirements. No checkout was created.
+- The fixture intercepts requests and exercises keyboard input, recovery help Back and focus, blocked patient access, an expired Pro plan, a failed refresh, cancelled status, then an active response and return to the guarded dashboard. No real messages, accounts, payments or production data were involved.
+- Next Android checks for /business/dentists/verification include queue filters, independent versus affiliated profiles, long evidence labels, keyboard and Back in decision and deletion dialogs, cancellation and focus return. For /business/patient-requests check long lists, failed status changes, safe retry without accidental contact and stale responses after account changes. Use synthetic records and preserve all role and evidence requirements.
+- No connected device or KVM. Chromium with a simulated Capacitor callback does not establish physical upgrade, TalkBack, Android font scaling, IME, autofill, hardware Back, app links or actual provider return behavior. Checkout navigation, live subscription changes and live authentication are outside this test.
+
+Position of Check payment status in CSS pixels from the top of the initial viewport, rounded. A short scroll remains in enlarged landscape. The action still requires one tap and never starts checkout.
+
+| Viewport | Standard 1.17 → 1.18 | Doubled 1.17 → 1.18 |
+|---|---|---|
+| 320 × 740 | 1066 → 230 | 2757 → 454 |
+| 360 × 740 | 1066 → 230 | 2717 → 414 |
+| 412 × 740 | 992 → 230 | 2544 → 397 |
+| 844 × 390 | 763 → 230 | 1583 → 405 |
+
+The 320 px doubled-text check measured contrast of 16.57:1 for status check, 5.17:1 for Basic, 6.70:1 for Pro and 5.86:1 for the error. Both monthly prices were asserted, ₹999 and ₹2,499. All eight new scenario groups passed.
+
+Passed ESLint, 433 Angular tests, Gradle preview assembly and unit task, shell smoke, all 83 Chromium scenarios, archive integrity, alignment and v1/v2 signatures. Certificate matches 1.17. SHA-256 7263af483a6be5c3f66283ef4ca4d9cca121f23a1c88b83786b7cd04dc7c6a02.

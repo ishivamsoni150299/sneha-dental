@@ -531,3 +531,20 @@ app-account-recovery .account-page [tabindex="-1"]:focus { outline:2px solid var
 .clinic-social .flex > .w-8 { display:none; }
 .clinic-social .text-gray-400, .clinic-social .text-amber-600, .clinic-social .ui-helper { color:var(--ui-ink-soft); font-size:.8125rem; }
 .clinic-social [role=alert] { color:var(--ui-danger); line-height:1.4; }
+
+/* The clinic renewal gate also runs outside the settings workspace. */
+app-admin-expired .admin-topbar { position:relative; }
+app-admin-expired .admin-topbar-inner { height:auto; padding:10px 14px; flex-wrap:wrap; gap:6px; }
+app-admin-expired main { padding:12px 16px 32px; align-items:flex-start; overflow-wrap:anywhere; }
+app-admin-expired main > div { min-width:0; display:grid; gap:12px; grid-template-columns:minmax(0,1fr); }
+app-admin-expired main .grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)); }
+app-admin-expired main .grid > div, app-admin-expired app-billing-status section { min-width:0; padding:14px; }
+app-admin-expired main .grid .text-2xl { font-size:1rem; line-height:1.25; }
+app-admin-expired :is(button,.ui-btn) { height:auto; min-height:46px; padding:10px; white-space:normal; }
+app-admin-expired app-billing-status .ui-btn { width:100%; }
+app-admin-expired main .text-gray-400 { color:var(--ui-ink-soft); }
+app-admin-expired main a[href^="mailto"] { color:var(--ui-primary); text-decoration:underline; }
+app-admin-expired [tabindex="-1"]:focus { outline:2px solid var(--ui-primary); outline-offset:3px; }
+app-admin-expired .clinic-admin-shell main .ui-heading { font-size:1.125rem; line-height:1.25; }
+app-admin-expired .clinic-admin-shell app-billing-status .ui-card { padding:12px; }
+app-admin-expired .clinic-admin-shell app-billing-status button { font-size:.875rem; }

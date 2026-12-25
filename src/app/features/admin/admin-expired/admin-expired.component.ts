@@ -1,5 +1,5 @@
 import { BillingStatusComponent } from '../../../shared/components/billing-status/billing-status.component';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { formatPlatformPlanPrice } from '../../../core/config/clinic.config';
 import { AuthFacade } from '../../../core/services/auth-facade.service';
@@ -31,23 +31,13 @@ import { ClinicConfigService } from '../../../core/services/clinic-config.servic
         </div>
       </header>
 
-      <main class="flex flex-1 items-center justify-center px-4 py-16">
+      <main class="flex flex-1 items-start justify-center">
         <div class="w-full max-w-xl text-center">
-          <div class="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-amber-100">
-            <svg class="h-10 w-10 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/>
-            </svg>
-          </div>
-
-          <h1 class="mb-2 text-2xl font-extrabold text-ui-ink">
-            Your subscription has ended
-          </h1>
-          <p class="mb-2 text-sm text-gray-500">
-            {{ clinicName }} · {{ statusLabel }}
-          </p>
-          <p class="mx-auto mb-8 max-w-sm text-sm leading-relaxed text-gray-500">
-            Choose a monthly plan to renew your clinic subscription. Access is restored after payment confirmation.
-          </p>
+          <h1 class="ui-heading ui-heading-interface">Clinic plan</h1>
+          <p class="ui-body">{{ clinicName }}</p>
+          <app-billing-status [renewal]="true" [checkoutUrl]="checkoutUrl()" (statusChange)="onPaymentStatus($event.status)" />
+          <h2 class="ui-heading ui-heading-interface">Monthly plans</h2>
+          <p class="ui-body">Access resumes after payment confirmation.</p>
 
           <div class="mb-6 grid gap-3 text-left sm:grid-cols-2">
             <div class="admin-panel p-5 transition-colors hover:border-blue-300">
@@ -74,9 +64,6 @@ import { ClinicConfigService } from '../../../core/services/clinic-config.servic
             </div>
 
             <div class="relative overflow-hidden rounded-lg border-2 border-blue-600 bg-blue-600 p-5 text-white">
-              <div class="absolute -top-3 left-4">
-                <span class="rounded-full bg-amber-400 px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-wide text-amber-900">Most Popular</span>
-              </div>
               <p class="mb-0.5 mt-1 font-bold">Pro</p>
               <p class="mb-1 text-2xl font-extrabold">{{ proPrice }}</p>
               <ul class="space-y-1.5 text-xs opacity-90">
@@ -99,16 +86,13 @@ import { ClinicConfigService } from '../../../core/services/clinic-config.servic
             </div>
           </div>
 
-          <app-billing-status [checkoutUrl]="checkoutUrl()" (statusChange)="onPaymentStatus($event.status)" />
+
           @if (checkoutError()) {
-            <p role="alert" class="mb-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-left text-sm text-red-700">
+            <p tabindex="-1" role="alert" class="mb-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-left text-sm text-red-700">
               {{ checkoutError() }}
             </p>
           }
 
-          <p class="mb-3 text-xs text-gray-500">
-            Use the secure payment link above. Your website reactivates after payment confirmation.
-          </p>
           <p class="text-xs text-gray-400">
             Questions? Email
             <a href="mailto:support@mydentalplatform.com" class="text-blue-500 hover:underline">support&#64;mydentalplatform.com</a>
@@ -141,15 +125,8 @@ export class AdminExpiredComponent {
     return formatPlatformPlanPrice('pro', 'monthly');
   }
 
-  get statusLabel(): string {
-    const status = this.clinicCfg.config.subscriptionStatus;
-    if (status === 'cancelled') return 'Subscription cancelled';
-    if (status === 'expired') return 'Subscription expired';
-
-    return this.clinicCfg.config.subscriptionPlan === 'trial'
-      ? 'Free account cancelled'
-      : 'Subscription expired';
-  }
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   async reactivate(plan: BillingPlan): Promise<void> {
     if (this.upgrading()) return;
@@ -170,6 +147,8 @@ export class AdminExpiredComponent {
       this.checkoutError.set(error instanceof Error ? error.message : 'Could not open checkout. Please try again.');
     } finally {
       this.upgrading.set(null);
+      const target = this.checkoutError() ? 'main > div > [role=alert]' : 'app-billing-status a';
+      afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(target)?.focus(), { injector: this.injector });
     }
   }
 

@@ -26,8 +26,9 @@ export function accountDestination(role: AuthRole, returnUrl: string | null = nu
 export const accountRedirect: RedirectFunction = ({ queryParams }) =>
   inject(Router).createUrlTree(['/account'], { queryParams });
 
-export const recoveryRedirect: RedirectFunction = ({ queryParams }) =>
-  inject(Router).createUrlTree(['/account/recovery'], { queryParams });
+// The saved-code form does not consume legacy email links or workspace flags.
+export const recoveryRedirect: RedirectFunction = () =>
+  inject(Router).createUrlTree(['/account/recovery']);
 
 export const dentistSignupRedirect: RedirectFunction = ({ queryParams }) =>
   inject(Router).createUrlTree(['/account'], { queryParams: { ...queryParams, mode: 'signup', type: 'dentist' } });

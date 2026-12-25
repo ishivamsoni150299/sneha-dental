@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, output, signal, inject, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, input, output, signal, inject, OnInit } from '@angular/core';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { BillingService, SubscriptionStatus } from '../../../core/services/billing.service';
 import { ClinicConfigService } from '../../../core/services/clinic-config.service';
@@ -12,15 +12,17 @@ import { ClinicConfigService } from '../../../core/services/clinic-config.servic
     <section class="ui-card p-5 space-y-3 text-left" aria-label="Payment status">
       <h3 class="text-base font-bold text-ui-ink">Payment status</h3>
       @if (loading()) { <p role="status" class="ui-helper">Checking your subscription…</p> }
-      @if (error()) { <p role="alert" class="ui-error">{{ error() }}</p> }
-      @if (status(); as current) {
-        <p role="status" class="text-sm text-ui-ink-soft">
-          @if (current.status === 'active') { Your paid plan is active. }
+      @if (error()) { <p tabindex="-1" role="alert" class="ui-error">{{ error() }}</p> }
+      @if ((!renewal() || (!loading() && !error())) && status(); as current) {
+        <p tabindex="-1" role="status" class="text-sm text-ui-ink-soft">
+          @if (current.status === 'cancelled') { Subscription cancelled. }
+          @else if (current.status === 'expired') { Subscription expired. }
+          @else if (current.status === 'active') { Your paid plan is active. }
           @else if (current.plan === 'trial') { Your Free plan is active. }
           @else { Payment or renewal is awaiting confirmation. Paid features activate after verification. }
         </p>
         @if (current.currentPeriodEnd) {
-          <p class="ui-helper">Current period ends {{ current.currentPeriodEnd | date:'mediumDate':'+0530' }}.</p>
+          <p class="ui-helper">Plan period end {{ current.currentPeriodEnd | date:'mediumDate':'+0530' }}.</p>
         }
         @if (current.providerStatus === 'creating') {
           <p class="ui-helper">Checkout creation is awaiting confirmation. Contact billing support before making another payment.</p>
@@ -48,6 +50,9 @@ import { ClinicConfigService } from '../../../core/services/clinic-config.servic
 export class BillingStatusComponent implements OnInit {
   private readonly billing = inject(BillingService);
   private readonly clinic = inject(ClinicConfigService);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  readonly renewal = input(false);
   readonly checkoutUrl = input<string | null>(null);
   readonly statusChange = output<SubscriptionStatus>();
   readonly status = signal<SubscriptionStatus | null>(null);
@@ -69,7 +74,12 @@ export class BillingStatusComponent implements OnInit {
       });
       this.statusChange.emit(status);
     } catch (error) {
-      this.error.set(error instanceof Error ? error.message : 'Could not check payment status.');
-    } finally { this.loading.set(false); }
+      this.error.set(this.renewal() ? 'Status unavailable. Check again before paying.' : error instanceof Error ? error.message : 'Could not check payment status.');
+    } finally {
+      this.loading.set(false);
+      if (refresh && this.renewal()) {
+        afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('[role=alert], [role=status]')?.focus(), { injector: this.injector });
+      }
+    }
   }
 }
