@@ -23,6 +23,10 @@ export class PlatformHeaderComponent {
   readonly android = this.document.documentElement.hasAttribute('data-mdp-android');
   private readonly router = inject(Router);
   private readonly location = inject(Location);
+  readonly teams = [
+    {type:'dentist', label:'For dentists', path:'/professional', workspace:'/professional/workspace', login:'Sign in as a dentist', register:'Join as a dentist'},
+    {type:'clinic', label:'For clinics', path:'/business', workspace:'/business/clinic/dashboard', login:'Sign in to a clinic', register:'Register a clinic'}
+  ];
   readonly screen = signal('');
 
   back(): void {
@@ -31,7 +35,7 @@ export class PlatformHeaderComponent {
     const nav = this.router.lastSuccessfulNavigation;
     const from = nav?.previousNavigation?.finalUrl?.root.children['primary']?.segments[0]?.path;
     if (nav?.trigger === 'imperative' && !nav.extras.replaceUrl && !nav.extras.skipLocationChange &&
-        (from === 'dentists' || from === 'book' || from === 'appointments' || from === 'dentist')) {
+        (this.teams.some(team => team.path === nav.previousNavigation?.finalUrl?.toString()) || from === 'dentists' || from === 'book' || from === 'appointments' || from === 'dentist')) {
       this.location.back();
     } else {
       void this.router.navigateByUrl('/dentists', { replaceUrl: true });
@@ -42,7 +46,13 @@ export class PlatformHeaderComponent {
     this.router.events.pipe(takeUntilDestroyed()).subscribe(event => {
       if (this.android && event instanceof NavigationEnd) {
         const path = event.urlAfterRedirects.split(/[?#]/)[0];
-        this.screen.set(/^\/dentist\/[^/]+$/.test(path) ? 'Dentist profile' : path === '/account' && this.router.parseUrl(event.urlAfterRedirects).queryParams['mode'] !== 'signup' ? 'Account' : '');
+        const team = this.teams.find(item => item.path === path);
+        const query = this.router.parseUrl(event.urlAfterRedirects).queryParams;
+        const destination = this.teams.find(item => item.workspace === query['returnUrl']);
+        if (team) this.screen.set(team.label);
+        else if (/^\/dentist\/[^/]+$/.test(path)) this.screen.set('Dentist profile');
+        else if (path === '/account' && query['mode'] !== 'signup') this.screen.set(destination?.label ?? 'Account');
+        else this.screen.set('');
       }
       if (event instanceof NavigationStart) this.closeMenu();
     });

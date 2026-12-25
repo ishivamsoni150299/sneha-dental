@@ -707,3 +707,48 @@ html[data-mdp-android] app-password-login #auth-password + button { position:sta
 html[data-mdp-android] .patient-visit-card summary { min-height:48px; }
 html[data-mdp-android] .patient-visit-card details { margin-top:0; }
 html[data-mdp-android] .patient-visit-card details[open] { scroll-margin-block:8px 88px; }
+
+/* Keep staff entry points together without changing the account routes. */
+html[data-mdp-android] .platform-header-menu {
+  max-height:94dvh; padding-bottom:8px; overflow-wrap:anywhere;
+}
+html[data-mdp-android] .platform-header-menu .ui-mobile-sheet-header { padding:4px 14px; }
+html[data-mdp-android] .platform-header-menu .ui-mobile-sheet-links { padding:4px 14px; }
+html[data-mdp-android] .platform-header-menu .ui-btn {
+  height:auto; min-height:48px; min-width:48px; padding:8px; white-space:normal;
+}
+html[data-mdp-android] .platform-header-menu .team-links {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));
+  gap:0 6px; padding:4px 0 8px; border-top:1px solid var(--ui-line);
+}
+html[data-mdp-android] .team-links .team-heading { grid-column:1/-1; font-size:1rem; }
+html[data-mdp-android] .team-links .ui-btn:not(.team-heading) {
+  justify-content:center; text-align:center; color:var(--ui-primary);
+}
+html[data-mdp-android] .platform-header-menu > div:last-child { grid-template-columns:1fr 1fr; }
+@media (max-width:767px) {
+  html[data-mdp-android] app-professional-entry section { padding:16px; overflow-wrap:anywhere; }
+  html[data-mdp-android] app-professional-entry .ui-eyebrow { display:none; }
+  html[data-mdp-android] app-professional-entry h1 { margin:0; font-size:1.45rem; line-height:1.2; }
+  html[data-mdp-android] app-professional-entry section > .ui-body { margin-top:10px; }
+  html[data-mdp-android] app-professional-entry section > div {
+    margin-top:16px; display:grid; gap:8px; grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));
+  }
+  html[data-mdp-android] app-professional-entry :is(.ui-btn,.ui-link) {
+    min-width:0; min-height:48px; white-space:normal; text-align:center; height:auto; padding:10px;
+  }
+  html[data-mdp-android] app-professional-entry ol {
+    display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr)); gap:10px; margin-top:20px;
+  }
+  html[data-mdp-android] app-professional-entry li { padding:14px; }
+}
+html[data-mdp-android] app-professional-entry .ui-body { font-size:.9375rem; line-height:1.5; }
+html[data-mdp-android] app-professional-entry .ui-link { display:inline-flex; align-items:center; }
+@media (orientation:landscape) and (min-width:600px) {
+  html[data-mdp-android] .platform-header-menu { width:min(96vw,720px); container-type:inline-size; }
+  @container (min-width:34rem) {
+    html[data-mdp-android] .platform-header-menu nav.ui-mobile-sheet-links {
+      grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:12px;
+    }
+  }
+}

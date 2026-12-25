@@ -372,3 +372,18 @@ The test-only delivery harness and provider acceptance checklist are described i
 At 200% a timing-sensitive focus check initially left Join below the fixed tabs. The shell now brings offscreen visit controls into view. The test waits for reflow after text changes and verifies Tab from details to Join. The settled baseline also passed this focus step. The third comparison row shows keyboard focus at doubled text. Long content can still require manual scrolling.
 
 ESLint, 437 Angular tests, 32 focused Java tests, Gradle assembly and preview unit task, shell integrity, 36 final packaged browser groups, ZIP, alignment and original v1/v2 certificate checks passed. SHA-256 59041d86ac4d55e9100860e664640aee8ad4a796f22371385633ca9dc390d3a3.
+
+### Android 1.24-preview · versionCode 25
+
+The signed-out menu now groups information, workspace sign-in and registration by team. Opening the intended workspace sign-in from discovery takes two taps (Menu, then the team's Sign in) instead of three (Menu, team page, sign-in). Registration remains two taps. The shortcut targets the same account page with the same return route. Existing role guards decide the destination. A signed-in patient sees Account security and no staff sign-in shortcut. No identity, OTP, provider or rollout change.
+
+The public /professional and /business entry pages use the contextual Android toolbar, simpler spacing and wrapping 48 px actions. The clinic review instructions refer to clinic details and hours. Dentist verification instructions remain on the dentist page. Launch branding, discovery and offline retry already exist and were retained. The menu adapts to short landscape viewports and enlarged text. Comparison images show 1.23 on the left, 1.24 on the right. Rows cover Menu, dentist entry, clinic entry and enlarged entry. Measurements are CSS pixels and simulated device signals in Chromium with intercepted data.
+
+#### Remaining page checks
+
+* Public clinic pages still need a dedicated Android pass for /services, /gallery, /testimonials, /contact, /appointment/confirmed and /my-appointment, including host context and Mili overlap.
+* Staff dashboard navigation was outside this public-entry pass. Check shared-device logout and return from clinic patient records, the dentist photo picker and video-test return on hardware.
+* Platform-admin review detail, patient requests, analytics, revenue and lead editor flows still need separate Android keyboard, enlarged-text and focus checks. See USER_JOURNEY_IMPROVEMENTS.md for the full web route inventory.
+* Verify signed update, cold launch, TalkBack order, system font scaling, keyboard and gesture navigation on iQOO. Rotate while the menu is open, select a staff sign-in shortcut and press hardware Back without submitting credentials. Hardware, actual inset handling, real system connectivity and live sessions were not tested here.
+
+The first Angular run hit a memory limit. A sequential single-worker rerun passed all 437 tests. ESLint, production shell check, Gradle preview assembly and unit task, ZIP integrity, alignment and v1/v2 signature checks passed. The final APK passed 40 intercepted browser scenario groups plus four launch checks. The 1.23 launch comparison also passed at all widths. At 320 px the dentist sign-in action moved from y388 to y301 and the clinic sign-in action from y365 to y250. Both grew from 44 to 48 CSS pixels high. With simulated disconnection and reduced motion the launch fixture retained the typed city on reconnect. SHA-256 a660042b7c0161d8805eaf4b31ab5cee40e2074ca7477e21d7ba87d6b3fb81e2.

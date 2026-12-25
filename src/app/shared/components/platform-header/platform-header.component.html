@@ -29,17 +29,25 @@
   </header>
   @if (menuOpen()) {
   <dialog appModal (dismissed)="closeMenu()" id="platform-mobile-menu" class="ui-mobile-sheet platform-header-menu" aria-labelledby="mobile-menu-title">
-    <div class="ui-mobile-sheet-header"><h2 id="mobile-menu-title" class="ui-title">Explore My Dental Platform</h2><button type="button" class="ui-btn ui-btn-ghost ui-btn-icon" aria-label="Close navigation menu" (click)="closeMenu()"><i class="ph ph-x" aria-hidden="true"></i></button></div>
+    <div class="ui-mobile-sheet-header"><h2 id="mobile-menu-title" class="ui-title">{{ android ? 'Menu' : 'Explore My Dental Platform' }}</h2><button type="button" class="ui-btn ui-btn-ghost ui-btn-icon" aria-label="Close navigation menu" (click)="closeMenu()"><i class="ph ph-x" aria-hidden="true"></i></button></div>
     <nav aria-label="More destinations" class="ui-mobile-sheet-links">
       <a routerLink="/mili" (click)="closeMenu()" class="ui-btn ui-btn-ghost">Mili home<i class="ph ph-caret-right" aria-hidden="true"></i></a>
       <a routerLink="/dentists" (click)="closeMenu()" class="ui-btn ui-btn-ghost">Find a dentist<i class="ph ph-caret-right" aria-hidden="true"></i></a>
       <a [routerLink]="auth.role() && auth.role() !== 'patient' ? '/workspace' : '/appointments'" (click)="closeMenu()" class="ui-btn ui-btn-ghost">{{ auth.role() && auth.role() !== 'patient' ? 'My workspace' : 'My appointments' }}<i class="ph ph-caret-right" aria-hidden="true"></i></a>
       <a [routerLink]="auth.role() ? '/account/recovery' : '/account'" (click)="closeMenu()" class="ui-btn ui-btn-ghost">{{ auth.role() ? 'Account security' : 'Sign in or create an account' }}<i class="ph ph-caret-right" aria-hidden="true"></i></a>
+      @if (android) {
+        @for (team of teams; track team.type) {
+          <div class="team-links" role="group" [attr.aria-label]="team.label">
+            <a [routerLink]="team.path" class="ui-btn ui-btn-ghost team-heading">{{ team.label }}<i class="ph ph-caret-right" aria-hidden="true"></i></a>
+            @if (!auth.role()) {
+              <a routerLink="/account" [queryParams]="{returnUrl: team.workspace}" class="ui-btn ui-btn-secondary" [attr.aria-label]="team.login">Sign in</a>
+            }
+            <a routerLink="/account" [queryParams]="{mode: 'signup', type: team.type}" class="ui-btn ui-btn-ghost">{{ team.register }}</a>
+          </div>
+        }
+      } @else {
       <a routerLink="/professional" (click)="closeMenu()" class="ui-btn ui-btn-ghost">For dentists<i class="ph ph-caret-right" aria-hidden="true"></i></a>
       <a routerLink="/business" (click)="closeMenu()" class="ui-btn ui-btn-ghost">For clinics<i class="ph ph-caret-right" aria-hidden="true"></i></a>
-      @if (android) {
-        <a routerLink="/account" [queryParams]="{mode: 'signup', type: 'dentist'}" class="ui-btn ui-btn-ghost">Join as a dentist</a>
-        <a routerLink="/account" [queryParams]="{mode: 'signup', type: 'clinic'}" class="ui-btn ui-btn-ghost">Register a clinic</a>
       }
     </nav>
     <div class="ui-mobile-sheet-links"><a routerLink="/business/privacy" (click)="closeMenu()" class="ui-btn ui-btn-ghost">Privacy</a><a routerLink="/business/terms" (click)="closeMenu()" class="ui-btn ui-btn-ghost">Terms</a></div>

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { DOCUMENT, ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
 @Component({
@@ -15,7 +15,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
       </div>
       <ol class="mt-10 grid gap-5 sm:grid-cols-3">
         <li class="ui-card p-5"><h2 class="font-semibold">1. Create your account</h2><p class="ui-body mt-2">Use email and password and save your recovery code.</p></li>
-        <li class="ui-card p-5"><h2 class="font-semibold">2. Complete verification</h2><p class="ui-body mt-2">Provide your council registration and practice details for review. Unverified profiles are not listed.</p></li>
+        <li class="ui-card p-5"><h2 class="font-semibold">2. Complete verification</h2><p class="ui-body mt-2">{{ androidClinic ? 'Add your clinic details and opening hours for review. Unverified clinics are not listed.' : 'Provide your council registration and practice details for review. Unverified profiles are not listed.' }}</p></li>
         <li class="ui-card p-5"><h2 class="font-semibold">3. Publish real availability</h2><p class="ui-body mt-2">Set fees and appointment times. Review and confirm patient requests in your workspace.</p></li>
       </ol>
       <p class="ui-body mt-8">{{ clinic ? 'Practising independently?' : 'Managing a clinic team?' }} <a class="ui-link" [routerLink]="clinic ? '/professional' : '/business'">{{ clinic ? 'For dentists' : 'For clinics' }}</a></p>
@@ -24,4 +24,5 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 })
 export class ProfessionalEntryComponent {
   readonly clinic = inject(ActivatedRoute).snapshot.data['audience'] === 'clinic';
+  readonly androidClinic = this.clinic && inject(DOCUMENT).documentElement.hasAttribute('data-mdp-android');
 }
