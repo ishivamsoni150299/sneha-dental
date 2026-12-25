@@ -1,12 +1,12 @@
 # MyDentalPlatform Android phone preview
 
-This is a private sideload build of the shared Angular 20 app, package `com.mydentalplatform.preview`, version 1.14-preview (15). It uses Capacitor 7 and the existing Spring endpoints. The Android project lives on `android/test-apk` and requires no web or API deployment. The website build still uses its own index.
+This is a private sideload build of the shared Angular 20 app, package `com.mydentalplatform.preview`, version 1.15-preview (16). It uses Capacitor 7 and the existing Spring endpoints. The Android project lives on `android/test-apk` and requires no web or API deployment. The website build still uses its own index.
 
 ## Install on a test phone
 
 1. Update Android System WebView and Chrome. The manifest allows API 23 or later. Use a recent Android version with a current WebView for Angular, secure cookies and WebRTC.
-2. Download the APK directly from your private saved files. Compare its SHA-256 with the supplied checksum, for example with `sha256sum MyDentalPlatform-1.14-preview.apk` on a computer.
-3. Open the file in Files. If prompted, temporarily allow that app to install unknown apps. Tap Update over any earlier preview, or Install on a new phone. If Android refuses the update, stop and keep the existing install. Turn that permission back off after installation or cancellation. Keep Play Protect enabled. On a development device, `adb install -r MyDentalPlatform-1.14-preview.apk` is an alternative.
+2. Download the APK directly from your private saved files. Compare its SHA-256 with the supplied checksum, for example with `sha256sum MyDentalPlatform-1.15-preview.apk` on a computer.
+3. Open the file in Files. If prompted, temporarily allow that app to install unknown apps. Tap Update over any earlier preview, or Install on a new phone. If Android refuses the update, stop and keep the existing install. Turn that permission back off after installation or cancellation. Keep Play Protect enabled. On a development device, `adb install -r MyDentalPlatform-1.15-preview.apk` is an alternative.
 4. Open MyDentalPlatform. Check the directory, profile, keyboard, Back and offline indicator. Location is optional. Decline camera and microphone unless testing a permitted call. Stop before submitting forms, requesting codes, starting calls or entering booking flows that can create holds.
 
 **The installed app uses live services.** Synthetic fixtures exist only in automated tests. Use no real patient information. Do not use this preview for clinical care. The non-debuggable build uses a local Android debug signing key for testing. It has no store listing or automatic updates. A later build signed with another key requires uninstalling the preview first, which clears local app data.
@@ -40,6 +40,8 @@ CHROME_BIN=/usr/bin/chromium node scripts/android-editors.mjs "$out/assets/publi
 NORMAL_TEXT=1 CHROME_BIN=/usr/bin/chromium node scripts/android-editors.mjs "$out/assets/public"
 CHROME_BIN=/usr/bin/chromium node scripts/android-clinic-options.mjs "$out/assets/public"
 NORMAL_TEXT=1 CHROME_BIN=/usr/bin/chromium node scripts/android-clinic-options.mjs "$out/assets/public"
+CHROME_BIN=/usr/bin/chromium node scripts/android-contact.mjs "$out/assets/public"
+NORMAL_TEXT=1 CHROME_BIN=/usr/bin/chromium node scripts/android-contact.mjs "$out/assets/public"
 ```
 
 ## Integration and test boundaries
@@ -225,3 +227,15 @@ Compare 1.13 (00d8e0d, left) to 1.14 (right) in the saved images. Rows show hour
 Validation passed ESLint, 430 Angular tests with two workers, Gradle assembly and preview unit task, shell smoke, 51 Chromium scenario groups against matching extracted APK assets, ZIP integrity, alignment and v1/v2 signatures. The earlier concurrent Angular run was killed. The final run was separate. The row-removal test waits for Angular to detach each removed input before asserting zero remain. APK SHA-256 0cf8301d31ea94e9495a4a8154535336e8c0a01988d588f7ec1301439321346e. Signing certificate matches 1.13.
 
 No connected device or KVM. Physical installation, WebView font scaling, TalkBack, keyboard, hardware Back and camera/mic behavior remain unverified. Next investigate the floating Mili control overlapping text near the bottom of the 844 px landscape viewport, then audit large-text contact and plan screens. Long free-text values can still scroll inside their inputs. The wrapping preview below the narrow row shows the complete text.
+
+## 1.15 Mili access, clinic contact and plan readability
+
+Images compare 1.14 (f331a92, left) with 1.15 (right) at 200% CSS root font size. Rows show the invalid phone field, Pro comparison price, payment status and video introduction. Portrait height is 740 CSS pixels, landscape 390. The separate navigation strip shows Mili entry at each size. All account, contact and payment states are intercepted fixtures.
+
+- At 844 × 390 the fixed Mili launcher covered the end of the video introduction and floated over plan details. Clinic workspace now has an inline Mili home link in its wide navigation. One activation still opens Mili once the header is visible. Scroll back to the header to reach it from lower down. On narrower screens the existing two actions remain Account → Mili home. The account menu stays within the viewport and scrolls. Back closes it and returns focus to Account.
+- Submitting a two-character phone number previously focused the field but displayed no reason. The existing pattern error now appears next to it. The phone, address and city controls link to their own validation errors. Required fields and the accepted pattern are unchanged. At 320, the enlarged phone input grew from 198 to 234 CSS pixels wide.
+- The plan comparison now adapts to available text width. The current badge no longer squeezes the price. The Pro card previously split ₹2,499/month across four lines at 844. Free remains ₹0 forever, Basic ₹999/month and Pro ₹2,499/month. An active Pro clinic sees “Switch to Basic” instead of “Upgrade to Basic”. Actions, eligibility, renewal terms, payment checks and confirmation logic remain unchanged.
+
+Validation passed ESLint, 430 Angular tests, preview assembly and Gradle unit task, shell smoke, 59 sequential Chromium scenario groups on extracted APK assets, ZIP integrity, alignment and v1/v2 signatures. New fixtures cover default and doubled root text at 320, 360, 412 and 844 px, keyboard, Back, 503 contact retry with the same payload, exact price strings and one-line card prices. At 360 they also check pending and failed payment status reads and patient redirection with no billing read. No payment actions were invoked. At doubled text the phone error contrast was at least 5.44:1 and the three card prices were at least 6.14:1. The original signing certificate matches 1.14. APK SHA-256 80b88a01c85608486337f8effbccc5e854e43beda365768760ff0f49241cd89c.
+
+No connected device or KVM. Physical upgrade, Android font scaling, TalkBack, native keyboard, gestures, permissions and hardware Back remain unverified. Next audit the clinic branding, logo upload and testimonial editors with large text and interrupted saves, plus Mili overlap outside clinic workspaces. No checkout, plan changes or live account activity were tested.

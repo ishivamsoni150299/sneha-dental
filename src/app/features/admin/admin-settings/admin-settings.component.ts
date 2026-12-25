@@ -314,6 +314,7 @@ export class AdminSettingsComponent implements OnInit, OnDestroy {
   }
 
   upgradeButtonLabel(plan: BillingPlan): string {
+    if (this.android && this.isPro && plan === 'starter') return `Switch to ${PLATFORM_PLANS[plan].label} - ${this.planPrice(plan)}`;
     const prefix = this.isPending && this.plan === plan ? 'Complete' : 'Upgrade to';
     return `${prefix} ${PLATFORM_PLANS[plan].label} - ${this.planPrice(plan)}`;
   }
@@ -594,6 +595,10 @@ export class AdminSettingsComponent implements OnInit, OnDestroy {
     } finally {
       this.savingInfo.set(false);
     }
+  }
+
+  get contactPhoneError(): boolean {
+    return this.hasError(this.contactForm, 'phone') || this.hasError(this.contactForm, 'phone', 'pattern');
   }
 
   async saveContact() {

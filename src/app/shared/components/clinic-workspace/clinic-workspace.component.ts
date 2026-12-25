@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { DOCUMENT, ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { ClinicConfigService } from '../../../core/services/clinic-config.service';
 import { ClinicAccountMenuComponent } from '../clinic-account-menu/clinic-account-menu.component';
@@ -23,6 +23,9 @@ import { ClinicAccountMenuComponent } from '../clinic-account-menu/clinic-accoun
           @for (item of sections; track item.path) {
             <a [routerLink]="item.path" routerLinkActive="ui-nav-link-active" ariaCurrentWhenActive="page"
                (click)="onSectionClick($event, item.path, outlet)" class="ui-nav-link">{{ item.label }}</a>
+          }
+          @if (android) {
+            <a routerLink="/mili" class="ui-nav-link clinic-mili">Mili home</a>
           }
         </nav>
       </header>
@@ -49,6 +52,7 @@ export class ClinicWorkspaceComponent {
     if ('returnToToday' in page && typeof page.returnToToday === 'function') page.returnToToday();
   }
 
+  readonly android = !!inject(DOCUMENT).documentElement.dataset['mdpAndroid'];
   readonly clinic = inject(ClinicConfigService);
   readonly sections = [
     { path: '/business/clinic/dashboard', label: 'Appointments', icon: 'M8 3v4m8-4v4M3 10h18M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z' },

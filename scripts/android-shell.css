@@ -429,3 +429,38 @@ app-video-settings input[type=checkbox] { flex:none; width:24px; height:24px; }
 app-video-settings form > label { gap:10px; min-height:48px; }
 app-video-settings section button { min-height:46px; height:auto; white-space:normal; padding:10px 12px; }
 app-video-settings section .bg-amber-50 { padding:12px; }
+
+/* Clinic staff reach Mili from the navigation or account menu, outside the form. */
+html[data-mdp-android]:has(app-clinic-workspace) .mili-launcher { display:none !important; }
+.clinic-admin-shell .clinic-mili { color:var(--ui-ink); background:var(--ui-primary-soft); }
+.clinic-admin-shell .admin-topbar-inner:first-child { position:relative; }
+.clinic-admin-shell app-clinic-account-menu details { position:static; }
+.clinic-admin-shell app-clinic-account-menu [role=menu] {
+  right:12px; max-width:calc(100vw - 24px); max-height:60dvh; overflow-y:auto; padding:8px;
+}
+.clinic-admin-shell app-clinic-account-menu [role=menuitem] {
+  white-space:normal; min-height:44px; height:auto; padding:8px; overflow-wrap:anywhere;
+}
+.clinic-settings-shell .clinic-contact, .clinic-settings-shell app-billing-status section,
+.clinic-plan > div:not(.plan-options), .clinic-plan .plan-options > div { padding:14px; }
+.clinic-contact > div:first-child, .clinic-plan > div:first-child { flex-wrap:wrap; gap:8px; }
+.clinic-contact input { min-width:0; padding:10px; min-height:46px; }
+.clinic-contact .text-gray-400, .clinic-contact .text-amber-600 { font-size:.75rem; color:var(--ui-ink-soft); }
+.clinic-contact [role=alert] { font-size:.8125rem; color:var(--ui-danger); }
+.clinic-contact [role=alert] svg { display:none; }
+.clinic-contact button, .clinic-plan button, .clinic-settings-shell app-billing-status :is(button,a.ui-btn) {
+  white-space:normal; height:auto; max-width:100%; min-height:46px; padding:10px 12px;
+}
+.clinic-plan .plan-options { grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr)); gap:14px; }
+.clinic-plan .plan-options > div > .justify-between { flex-direction:column; gap:8px; }
+.clinic-plan .plan-options .text-2xl { font-size:1rem; line-height:1.4; white-space:nowrap; }
+.clinic-plan .plan-options :is(.text-gray-400,.text-gray-500) { color:var(--ui-ink-soft); }
+.clinic-plan .plan-options .text-purple-600 { color:#7e22ce; }
+.clinic-plan .plan-options .text-blue-600 { color:var(--ui-primary); }
+.clinic-plan .plan-options .rounded-full { font-size:.7rem; padding:4px 8px; }
+.clinic-plan .plan-options li { gap:6px; }
+.clinic-plan .plan-options li svg { width:16px; height:16px; }
+.clinic-plan > div:first-child .text-lg { font-size:1rem; line-height:1.4; }
+@media (max-height:450px) {
+  app-clinic-workspace .admin-topbar { position:relative; }
+}
