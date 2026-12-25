@@ -37,6 +37,7 @@ document.addEventListener('keydown', event => {
 
 const app = window.Capacitor?.Plugins?.App;
 app?.addListener('backButton', ({ canGoBack }) => {
+  if (document.querySelector(".staff-exit")) { app.minimizeApp(); return; }
   const video = document.querySelector('app-native-video-room');
   if (video) {
     video.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', cancelable: true}));
@@ -78,6 +79,8 @@ app?.addListener('backButton', ({ canGoBack }) => {
     return;
   }
   if (dismissVisitPanel()) return;
+  const review = document.activeElement?.closest(".review-entry[open]") || document.querySelector(".review-entry[open]");
+  if (review) { review.open=false; review.querySelector("summary").focus(); return; }
   const visit = document.activeElement?.closest('.patient-visit-card details[open]')?.querySelector('summary') ||
     Array.from(document.querySelectorAll('.patient-visit-card details[open]'))
       .sort((a,b) => Number(b.dataset.visitSequence) - Number(a.dataset.visitSequence))[0]?.querySelector('summary') ||
@@ -131,4 +134,12 @@ document.addEventListener('focusin', event => {
       window.scrollBy({top:rect.top - Math.max(4,(bottom-rect.height)/2),behavior:'instant'});
     }
   });
+});
+
+// A page restored from history must recheck the session and any unfinished exit.
+window.addEventListener('pagehide', event => {
+  if (event.persisted) document.documentElement.style.visibility = 'hidden';
+});
+window.addEventListener('pageshow', event => {
+  if (event.persisted) location.reload();
 });

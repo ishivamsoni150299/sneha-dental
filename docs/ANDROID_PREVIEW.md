@@ -403,3 +403,15 @@ Evidence rows compare 1.24 left with 1.25 right for public profile, doubled text
 - Verify the upgrade, hardware Back, TalkBack, system text scaling, gesture insets, keyboard and WebView lifecycle on an actual device. Browser tests simulate the bridge and font changes with synthetic data only.
 
 Validation passed ESLint, all 437 Angular tests, Gradle preview assembly and unit task, shell integrity, 48 packaged Chromium scenario groups and nine host route checks. The initial guest lookup assertion was corrected to match the existing redirect. ZIP integrity, alignment and v1/v2 signing passed with the 1.24 certificate. SHA-256 88afd517e46b9232e7a0100b3780f3b4fc28eef9289e9d2b24c540ed1d91d17e.
+
+### Android 1.26-preview · versionCode 27
+
+An interrupted logout previously left the admin form and rejection draft readable. The synthetic server's unchanged session could be restored on reload. Staff exit now removes the routed workspace, clears local identity and blocks access until a non-redirected 204 from the existing logout endpoint. A failed request, timeout, lost response or unexpected response keeps the exit panel in place. Back minimizes while locked. Retry is explicit and serialized. Once confirmed, the app replaces the document before fresh sign-in. History cache restoration triggers a reload.
+
+The only new persistent state is a one-character pending flag. A reserved zero supports a same-size write when storage fills. Inaccessible storage at startup blocks restoration. If storage access changes mid-session and writing fails, an in-memory lock remains and the app warns against closing it. No client-only implementation proves revocation after app data deletion, storage corruption, process failure before persistence, or a server reporting success without revoking a session. Do not hand over the phone until the account screen returns. No backend, provider or OTP rollout changes.
+
+Pending dentist applications now open individually. One additional tap reveals the complete evidence, reason and original decisions. Back and Escape collapse the application without submitting. A draft stays within the active review component while collapsing. No approval, rejection or delete was submitted. The synthetic failure test uses a blank rejection reason to check validation. Testing covers simulated Back, not operating-system snapshots or process death.
+
+Still open are physical iQOO tests for interrupted connectivity, process restart, Back cache and recents previews, plus TalkBack and IME behavior. Admin analytics, revenue and lead editors remain separate checks. Phone OTP scope is patient-only, with activation still gated separately.
+
+ESLint, 440 Angular tests, signed Gradle preview assembly and unit task, shell integrity, ZIP, alignment, v1/v2 signatures and 52 packaged browser scenarios passed. Second review at 320/360/412/740 moved from y=1141/1045/970/775 to 340 CSS px. Initial bundle warning 11.82 kB above the 1.10 MB target. Images compare 1.25 left and 1.26 right, with failed sign-out, queue, and doubled-text queue. APK SHA-256 212154212683677543322b381cacdfaf4d7b8f2396e375be580543517bdbda4c.

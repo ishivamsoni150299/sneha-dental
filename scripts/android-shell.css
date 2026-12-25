@@ -823,3 +823,30 @@ html[data-mdp-android] .clinic-account-sheet .ui-btn {
     }
   }
 }
+
+html[data-mdp-android] .staff-exit {
+  max-width:28rem; margin:8vh auto; display:grid; gap:16px; padding:20px; overflow-wrap:anywhere;
+}
+html[data-mdp-android] .staff-exit button { min-height:48px; height:auto; white-space:normal; }
+html[data-mdp-android] app-dentist-verification { display:block; overflow-wrap:anywhere; }
+html[data-mdp-android] .platform-admin-shell main:has(app-dentist-verification) { padding-top:12px; }
+html[data-mdp-android] app-dentist-verification > div:first-child { gap:6px; }
+html[data-mdp-android] app-dentist-verification h1 { font-size:1.25rem; }
+html[data-mdp-android] app-dentist-verification [aria-label="Dentist management"] {
+  margin-top:8px; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr)); padding-bottom:4px;
+}
+html[data-mdp-android] app-dentist-verification :is(button,.ui-tab) {
+  white-space:normal; min-height:48px; height:auto; padding:8px 12px; min-width:0; max-width:100%; overflow-wrap:anywhere;
+}
+html[data-mdp-android] app-dentist-verification article:has(.review-entry) { margin-top:8px; padding:0 12px; }
+.review-entry summary {
+  min-height:48px; display:flex; align-items:center; justify-content:space-between; gap:8px;
+  padding-block:12px; list-style:none; cursor:pointer; scroll-margin-block:6rem;
+}
+.review-entry summary::-webkit-details-marker { display:none; }
+.review-entry summary:focus-visible { outline:2px solid var(--ui-primary); outline-offset:2px; }
+.review-entry[open] summary i { transform:rotate(180deg); }
+.review-entry[open] { padding-bottom:14px; }
+.review-entry .ui-caption { font-size:.875rem; }
+.review-entry textarea { min-width:0; width:100%; }
+.review-entry div:has(> button) > button { flex:1 1 12rem; }

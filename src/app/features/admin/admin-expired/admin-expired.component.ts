@@ -157,7 +157,7 @@ export class AdminExpiredComponent {
   }
 
   async logout(): Promise<void> {
-    await this.auth.logout();
+    if (await this.auth.logout(true) === 'staff-exit') return;
     void this.router.navigate(['/business/login']);
   }
 }

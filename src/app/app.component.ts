@@ -1,3 +1,4 @@
+import { AndroidStaffExit } from './core/services/android-staff-exit.service';
 import { Component, HostListener, signal, inject } from '@angular/core';
 import { focusFirstInvalidControl } from './shared/utils/form-focus';
 import { RouterOutlet } from '@angular/router';
@@ -12,7 +13,21 @@ import { PlatformAgentComponent } from './shared/components/platform-agent/platf
   standalone: true,
   imports: [RouterOutlet, PlatformAgentComponent],
   template: `
-    <button type="button" class="ui-skip" (click)="skipToContent()">Skip to main content</button>
+    @if (staffExit.locked()) {
+      <main class="staff-exit" aria-labelledby="exit-title">
+        <h1 id="exit-title" class="ui-heading ui-heading-interface">Workspace locked</h1>
+        @if (staffExit.busy()) {
+          <p role="status">Signing out…</p>
+        } @else {
+          <p role="alert">Sign-out isn’t confirmed. Keep this device with you. Check your connection and try again before handing it over.</p>
+          @if (staffExit.storageFailed()) {
+            <p>Storage unavailable. Keep the app open until sign-out finishes.</p>
+          }
+          <button type="button" class="ui-btn ui-btn-primary" (click)="staffExit.retry()">Retry sign-out</button>
+        }
+      </main>
+    } @else {
+    <button type="button" class="ui-skip"  (click)="skipToContent()">Skip to main content</button>
     <!-- Route progress bar -->
     @if (navigating()) {
       <div role="status" class="route-progress fixed top-0 left-0 right-0 z-[9999] h-0.5 overflow-hidden">
@@ -32,6 +47,7 @@ import { PlatformAgentComponent } from './shared/components/platform-agent/platf
 
     <router-outlet />
     <app-platform-agent [mainPage]="miliPage()" />
+    }
   `,
   styles: [`
     @keyframes route-progress {
@@ -44,6 +60,7 @@ import { PlatformAgentComponent } from './shared/components/platform-agent/platf
   `]
 })
 export class AppComponent {
+  readonly staffExit = inject(AndroidStaffExit);
   readonly navigating = signal(false);
   readonly miliPage = signal(false);
   readonly failedNavigation = signal<string | null>(null);

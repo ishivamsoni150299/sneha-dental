@@ -1,3 +1,4 @@
+import { AndroidStaffExit } from './android-staff-exit.service';
 import { Injectable, PLATFORM_ID, inject, signal } from '@angular/core';
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { ClinicConfigService } from './clinic-config.service';
@@ -37,6 +38,7 @@ export class AuthFacade {
   private refreshRequest: Promise<string> | null = null;
   private sessionGeneration = 0;
   private readonly android = inject(DOCUMENT).documentElement.hasAttribute('data-mdp-android');
+  private readonly exit = inject(AndroidStaffExit);
   private readonly phoneEnabled = signal(false);
   readonly phoneLoginEnabled = this.phoneEnabled.asReadonly();
 
@@ -46,7 +48,7 @@ export class AuthFacade {
   readonly authReady = new Promise<void>(resolve => { this.resolveReady = resolve; });
 
   constructor() {
-    if (isPlatformBrowser(this.platformId)) void this.restoreSession();
+    if (isPlatformBrowser(this.platformId) && !this.exit.locked()) void this.restoreSession();
     else this.finishReady();
   }
 
@@ -146,6 +148,7 @@ export class AuthFacade {
   }
 
   async getFreshIdToken(forceRefresh = false): Promise<string> {
+    if (this.exit.locked()) throw this.authError('auth/session-expired', 'Sign out first.');
     await this.authReady;
     if (!forceRefresh && this.accessToken && Date.now() < this.accessTokenExpiresAt - 30_000) return this.accessToken;
     return this.refreshSession();
@@ -161,8 +164,14 @@ export class AuthFacade {
     }
   }
 
-  async logout(): Promise<void> {
+  async logout(staffWorkspace = false): Promise<void | 'staff-exit'> {
     this.sessionGeneration++;
+    if (this.android && (staffWorkspace || this.exit.locked() || ['dentist','clinic-admin','platform-admin'].includes(this.role() ?? ''))) {
+      this.exit.start(this.refreshRequest);
+      this.clearSession();
+      this.clinicConfig.resetToPlatformTheme();
+      return 'staff-exit';
+    }
     await this.refreshRequest?.catch(() => undefined);
     try {
       await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
@@ -209,6 +218,7 @@ export class AuthFacade {
   }
 
   private async authRequest(path: string, body?: object): Promise<AuthResponse> {
+    if (this.exit.locked()) throw this.authError('auth/session-expired', 'Sign out first.');
     const signup = path.endsWith('/signup');
     const unconfirmed = () => this.authError('auth/signup-unconfirmed',
       'We couldn’t confirm whether your account was created. Try signing in with the same email and password before creating another account.');
@@ -263,6 +273,7 @@ export class AuthFacade {
   }
 
   private applySession(response: AuthResponse): AuthRole {
+    if (this.exit.locked()) throw this.authError('auth/session-expired', 'Sign out first.');
     this.accessToken = response.accessToken;
     this.accessTokenExpiresAt = Date.now() + response.expiresIn * 1000;
     this.currentUser.set({

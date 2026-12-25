@@ -133,7 +133,7 @@ export class AccountRecoveryComponent implements OnInit {
     this.busy.set(true);
     this.error.set('');
     try {
-      await this.auth.logout();
+      if (await this.auth.logout() === 'staff-exit') return;
       await this.router.navigateByUrl('/account', { replaceUrl: true });
     } catch { this.error.set('Could not finish signing out. Try again.'); }
     finally { this.busy.set(false); }

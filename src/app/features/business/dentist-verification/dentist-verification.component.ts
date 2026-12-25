@@ -1,5 +1,5 @@
-import { ChangeDetectionStrategy, Component, inject, signal, type OnInit } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, DOCUMENT, Component, inject, signal, type OnInit } from '@angular/core';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { AuthenticatedApiService } from '../../../core/services/authenticated-api.service';
 import { ModalDirective } from '../../../shared/directives/modal.directive';
 
@@ -15,16 +15,16 @@ interface Submission {
 }
 
 @Component({
-  selector: 'app-dentist-verification', standalone: true, imports: [DatePipe, ModalDirective],
+  selector: 'app-dentist-verification', standalone: true, imports: [DatePipe, ModalDirective, NgTemplateOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="flex flex-wrap items-center justify-between gap-4">
-      <div><h1 class="ui-heading ui-heading-interface">Dentists</h1>
-      <p class="ui-body mt-1">Review applications or manage independent profiles.</p></div>
+      <div><h1 class="ui-heading ui-heading-interface">{{ android ? 'Dentist reviews' : 'Dentists' }}</h1>
+      @if (!android) { <p class="ui-body mt-1">Review applications or manage independent profiles.</p> }</div>
       <button class="ui-btn ui-btn-secondary" (click)="load()" [disabled]="loading() || busy() !== null">Refresh</button>
     </div>
     <div class="mt-5 flex flex-wrap gap-2 border-b border-ui-line pb-3" role="group" aria-label="Dentist management">
-      @for (tab of ['Awaiting verification', 'Independent profiles']; track tab; let i = $index) {
+      @for (tab of (android ? ['Pending', 'Profiles'] : ['Awaiting verification', 'Independent profiles']); track tab; let i = $index) {
         <button class="ui-tab min-h-11" [class.ui-tab-active]="independent() === (i === 1)"
                 [attr.aria-pressed]="independent() === (i === 1)" [disabled]="loading() || !!busy()"
                 (click)="switchView(i === 1)">{{ tab }}</button>
@@ -76,10 +76,29 @@ interface Submission {
       }
     }
     @else {
+      @if (android && submissions().length) {
+        <p class="ui-body mt-3">{{ submissions().length }} awaiting verification</p>
+      }
       @for (dentist of submissions(); track dentist.id) {
         <article class="ui-card mt-4 p-4 [overflow-wrap:anywhere] sm:p-6" [attr.aria-busy]="busy() === dentist.id">
+          @if (android) {
+            <details class="review-entry" #panel (keydown.escape)="closeReview(panel)">
+              <summary>
+                <span><strong>{{ dentist.full_name }}</strong>
+                  <span class="ui-caption block">{{ dentist.qualification || 'Qualification not provided' }}</span>
+                  <span class="ui-caption block">Updated {{ dentist.updated_at | date:'mediumDate' }}</span>
+                </span>
+                <i class="ph ph-caret-down" aria-hidden="true"></i>
+              </summary>
+              <p class="ui-caption">Last updated {{ dentist.updated_at | date:'medium' }}</p>
+              <ng-container [ngTemplateOutlet]="evidence" />
+            </details>
+          } @else {
           <h2 class="ui-heading ui-heading-interface capitalize">{{ dentist.full_name }}</h2>
           <p class="ui-caption mt-1">Last updated {{ dentist.updated_at | date:'medium' }}</p>
+            <ng-container [ngTemplateOutlet]="evidence" />
+          }
+          <ng-template #evidence>
           <dl class="mt-4 grid gap-4 text-sm sm:grid-cols-2">
             <div><dt class="text-gray-500">Contact</dt><dd>{{ dentist.email || 'No email' }} · {{ dentist.phone_e164 || 'No phone' }}</dd></div>
             <div><dt class="ui-caption">Qualifications and speciality</dt><dd>{{ dentist.qualification || 'Qualification not provided' }} · {{ dentist.speciality || 'Speciality not provided' }} · {{ dentist.experience_years == null ? 'Experience not provided' : dentist.experience_years + ' years' }}</dd></div>
@@ -94,12 +113,20 @@ interface Submission {
             <button class="ui-btn ui-btn-primary" [disabled]="busy() !== null" (click)="review(dentist, 'verify', '')">Approve and publish</button>
             <button class="ui-btn ui-btn-secondary" [disabled]="busy() !== null" (click)="review(dentist, 'reject', reason.value); ifEmptyFocus(reason)">Reject</button>
           </div>
+          </ng-template>
         </article>
       } @empty { @if (!error()) { <p role="status" class="ui-body mt-6">No dentists awaiting verification.</p> } }
     }
   `,
 })
 export class DentistVerificationComponent implements OnInit {
+  readonly android = inject(DOCUMENT).documentElement.hasAttribute('data-mdp-android');
+
+  closeReview(panel: HTMLDetailsElement): void {
+    panel.open = false;
+    panel.querySelector('summary')?.focus();
+  }
+
   private readonly api = inject(AuthenticatedApiService);
   readonly independent = signal(false);
   readonly profiles = signal<IndependentProfile[]>([]);

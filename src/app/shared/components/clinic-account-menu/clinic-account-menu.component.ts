@@ -27,7 +27,7 @@ export class ClinicAccountMenuComponent {
     if (this.signingOut()) return;
     this.signingOut.set(true);
     try {
-      await this.auth.logout();
+      if (await this.auth.logout(true) === 'staff-exit') return;
       await this.router.navigate(['/account'], { replaceUrl: true });
     } finally {
       this.signingOut.set(false);

@@ -39,7 +39,7 @@ export class BusinessShellComponent {
   closeMenu(): void { this.menuOpen.set(false); }
 
   async logout(): Promise<void> {
-    await this.auth.logout();
+    if (await this.auth.logout(true) === 'staff-exit') return;
     await this.router.navigate(['/platform/login'], { replaceUrl: true });
   }
 }

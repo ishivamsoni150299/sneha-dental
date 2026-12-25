@@ -447,7 +447,7 @@ export class ProfessionalWorkspaceComponent implements OnInit {
     this.message.set('Practice saved. Set your weekly hours next.');
     await this.loadPractices();
   }
-  async logout(): Promise<void> { await this.auth.logout(); location.assign('/professional'); }
+  async logout(): Promise<void> { if (await this.auth.logout(true) === 'staff-exit') return; location.assign('/professional'); }
   private async request<T>(url: string, body?: object): Promise<T> {
     const response = await this.api.fetch(url, body ? { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
     const data = await response.json().catch(() => ({})) as { message?: string; detail?: string };
