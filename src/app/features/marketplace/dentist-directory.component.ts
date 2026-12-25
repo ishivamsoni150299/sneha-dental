@@ -52,6 +52,31 @@ export class DentistDirectoryComponent implements OnInit {
 
   private readonly document = inject(DOCUMENT);
   readonly androidApp = this.isBrowser && this.document.documentElement.dataset['mdpAndroid'] === 'true';
+  readonly tip = signal(0);
+  readonly careTips = [
+    ['Search by area or treatment', 'Compare fees and times', 'Check the clinic address'],
+    ['Pick a time that suits you', 'Check your camera and mic', 'Join from Visits']
+  ];
+  private startPoint?: PointerEvent;
+
+  beginSwipe(event: PointerEvent): void {
+    this.startPoint = event.isPrimary ? event : undefined;
+  }
+
+  finishSwipe(event: PointerEvent): void {
+    const start = this.startPoint;
+    this.startPoint = undefined;
+    if (!start || start.pointerId !== event.pointerId) return;
+    const dx = event.clientX - start.clientX;
+    if (Math.abs(dx) > Math.max(36, Math.abs(event.clientY - start.clientY) * 1.5)) {
+      this.moveTip(dx < 0 ? 1 : -1);
+    }
+  }
+
+  moveTip(step: number): void {
+    this.tip.update(index => (index + step + this.careTips[0].length) % this.careTips[0].length);
+  }
+
   readonly offline = signal(this.androidApp && !navigator.onLine);
   private retryOnReconnect = false;
   private readonly reducedMotion = this.isBrowser && window.matchMedia('(prefers-reduced-motion: reduce)').matches;

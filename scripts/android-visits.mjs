@@ -116,6 +116,8 @@ try {
     const back=()=>page.evaluate(()=>window.backPress({canGoBack:true}));
     const button=name=>first.getByRole('button',{name,exact:true});
     const cancel=button('Cancel'), change=button('Change time');
+    // After resetting 200% text, wait for normal-size reflow before measuring.
+    if(width!==740) await page.waitForFunction(el=>el.getBoundingClientRect().bottom<=document.querySelector(".patient-tab-bar").getBoundingClientRect().top,await cancel.elementHandle(),{timeout:2000});
     const box=await cancel.boundingBox();
     console.log(width,'cancel',box,await tabs.boundingBox());
     assert.ok(box.height>=44 && (width===740 || box.y+box.height<=(await page.locator('.patient-tab-bar').boundingBox()).y));
