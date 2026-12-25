@@ -350,3 +350,13 @@ The comparison images use extracted APK assets on synthetic routes. Rows compare
 Validation passed ESLint, 437 Angular tests, Gradle preview assembly and unit task, ZIP integrity, alignment, v1/v2 signatures with the 1.20 certificate and shell smoke. On final extracted assets 31 prior groups and four new fixture journeys passed, including keyboard, expiry, wrong role, cooldown, fallback and unselected consent. 27 focused Java tests passed. APK SHA-256 a2a7f5483595c1f7a0bc937eb75ec8f996965669a96e1df991966b6a45309274.
 
 Use manual entry first. The manifest requests no SMS permissions. Restrict any approved pilot to existing, independently verified patient bindings. No new accounts or staff sign-in through phone. See ANDROID_PHONE_IDENTITY.md for rollout gates.
+
+### Android 1.22-preview · versionCode 23
+
+On signed-in patient visits the app menu, title and account controls share one toolbar. The Mili tab still opens home. Account actions expand in the layout instead of covering appointment details. The patient label, cancellation and change confirmations, existing sign-in, bottom tabs and role checks remain in place.
+
+Comparison images show 1.21 on the left and 1.22 on the right. Top rows use normal text and bottom rows use 200% root text with Account open. Across 320, 360 and 412 × 740 and 740 × 360, appointment time moved from y264 to y211 in CSS pixels. The video action moved from y449 to y396 on the narrowest phone and y421 to y368 otherwise. Landscape still requires scrolling to join. Visits is one tap, Account opens in one tap and account recovery takes two via that menu or one via Security. No new motion.
+
+Only isolated test PostgreSQL uses the new phone change code. See ANDROID_PHONE_IDENTITY.md for gates. No pilot or SMS capability is enabled. No physical device or KVM was present. Browser checks use extracted APK assets, intercepted responses, simulated Back and CSS text scaling. Native installation, hardware navigation, keyboard, TalkBack, system font scaling and live sessions remain unverified.
+
+Verified ESLint, 437 Angular tests, 29 focused Java tests, Gradle assembly and preview unit task, application shell, 36 packaged browser groups, ZIP integrity, alignment, signing v1 and v2, and certificate continuity. SHA-256 c97a0db778607e37a9b6e37b80de5335b7a8dedd16ea7d77045ce7b15faa5c8f.

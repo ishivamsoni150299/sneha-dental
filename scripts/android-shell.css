@@ -661,3 +661,25 @@ html[data-mdp-android] .video-signin app-password-login :is(input,button) { min-
 html[data-mdp-android] app-password-login .relative:has(#auth-password) { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px; align-items:end; }
 html[data-mdp-android] app-password-login #auth-password { padding-right:10px; min-width:0; }
 html[data-mdp-android] app-password-login #auth-password + button { position:static; height:auto; min-width:48px; padding:6px; }
+
+/* The visits toolbar owns the screen title. Keep Explore first in keyboard order. */
+@media (max-width:767px) {
+  html[data-mdp-android] .marketplace-shell:has(.patient-visits-heading details) .marketplace-header {
+    position:absolute; width:48px; backdrop-filter:none; inset:8px auto auto 8px; padding:0; min-height:48px; border:0; background:transparent;
+  }
+  html[data-mdp-android] .marketplace-shell:has(.patient-visits-heading details) .marketplace-header > :not(.mobile-menu-button) { display:none; }
+  html[data-mdp-android] .marketplace-shell:has(.patient-visits-heading details) .mobile-menu-button { min-width:48px; }
+  html[data-mdp-android] .patient-visits-heading:has(details) > div {
+    padding-inline-start:56px; align-items:center; gap:4px; min-height:48px;
+  }
+  html[data-mdp-android] .patient-visits-heading summary { min-height:48px; padding-inline:8px; }
+  html[data-mdp-android] .patient-visits-heading h1 { font-size:1.25rem; }
+  html[data-mdp-android] .patient-visits-heading details[open] > div { position:static; width:calc(100% + 56px); margin-left:-56px; padding:6px; }
+  html[data-mdp-android] .patient-visits-heading details[open] > div .ui-btn { padding-inline:6px; min-height:48px; }
+  html[data-mdp-android] .patient-visits-heading details[open] { flex:1 1 100%; }
+  html[data-mdp-android] .patient-visits-heading details[open] summary { margin-left:auto; width:fit-content; }
+  html[data-mdp-android] .patient-visits-heading details { min-width:0; }
+  html[data-mdp-android] .patient-visits-heading .ui-btn,
+  html[data-mdp-android] .patient-visits-toolbar .ui-btn,
+  html[data-mdp-android] .patient-visit-card .ui-btn { height:auto; white-space:normal; overflow-wrap:anywhere; }
+}

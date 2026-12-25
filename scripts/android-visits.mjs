@@ -15,8 +15,8 @@ const records=[{...visit,id:'v3',status:'completed',date:date(-2),clinicName:'Pa
   {...visit,id:'v2',status:'pending',date:date(5),clinicName:'Later Clinic',consultationMode:'in_person'},visit];
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});
 try {
-  for(const width of [360,320,412]){
-    const page=await browser.newPage({viewport:{width,height:740},serviceWorkers:'block',isMobile:true,reducedMotion:'reduce'});
+  for(const width of [360,320,412,740]){
+    const page=await browser.newPage({viewport:{width,height:width===740?360:740},serviceWorkers:'block',isMobile:true,reducedMotion:'reduce'});
     page.setDefaultTimeout(9000);
     let mode='visits',role='patient',sessions=0;
     const errors=[];
@@ -48,6 +48,31 @@ try {
     await join.waitFor();
     console.log(width,'time', (await first.locator('.patient-visit-time').boundingBox()).y,'join',(await join.boundingBox()).y);
     if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'-'+width+'.png'});
+    const menu=page.getByRole('button',{name:'Open navigation menu'});
+    const account=page.locator('.patient-visits-heading summary');
+    for(const target of [menu,account,join]){
+      const box=await target.boundingBox();
+      assert.ok(box.height>=44 && box.width>=44);
+    }
+    await menu.press('Enter');
+    await page.locator('#platform-mobile-menu').waitFor();
+    await page.evaluate(()=>window.backPress({canGoBack:true}));
+    await page.locator('#platform-mobile-menu').waitFor({state:'detached'});
+    await page.evaluate(()=>document.documentElement.style.fontSize='200%');
+    await account.press('Enter');
+    await page.getByRole('button',{name:'Sign out',exact:true}).waitFor();
+    if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'-large-'+width+'.png'});
+    console.log(width,'large',await page.evaluate(()=>document.documentElement.scrollWidth));
+    if(!process.env.BASELINE){
+      const title=await page.locator('.patient-visits-heading h1').boundingBox();
+      const explore=await menu.boundingBox();
+      assert.ok(explore.x+explore.width<=title.x);
+    }
+    if(!process.env.BASELINE)assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    await page.evaluate(()=>window.backPress({canGoBack:true}));
+    assert.ok(await account.evaluate(el=>!el.parentElement.open && document.activeElement===el));
+    await page.evaluate(()=>{document.documentElement.style.fontSize='';window.scrollTo(0,0);});
+    if(process.env.BASELINE){await page.close();continue;}
     assert.match(await first.innerText(),/Example Dental/);
     assert.match(await first.innerText(),/Confirmed/);
     assert.match(await cards.nth(1).innerText(),/Awaiting clinic/);
@@ -58,7 +83,7 @@ try {
     const button=name=>first.getByRole('button',{name,exact:true});
     const cancel=button('Cancel'), change=button('Change time');
     const box=await cancel.boundingBox();
-    assert.ok(box.height>=44 && box.y+box.height<=(await page.locator('.patient-tab-bar').boundingBox()).y);
+    assert.ok(box.height>=44 && (width===740 || box.y+box.height<=(await page.locator('.patient-tab-bar').boundingBox()).y));
     await first.locator('summary').press('Enter');
     await first.getByText('FIXTURE-01').waitFor();
     await back();
