@@ -55,7 +55,7 @@ class JdbcPhoneIdentityStoreTest {
     @AfterAll void stop() throws Exception { if (pg != null) pg.close(); }
 
     @BeforeEach void isolate() {
-        db.execute("truncate fixture_dispatch, phone_change_receipt, phone_login_binding, phone_enrollment_proof, phone_login_event, refresh_tokens, users");
+        db.execute("truncate fixture_registration, fixture_dispatch, phone_change_receipt, phone_login_binding, phone_enrollment_proof, phone_login_event, refresh_tokens, users");
         account(actor, family, "patient");
     }
 
@@ -431,5 +431,66 @@ class JdbcPhoneIdentityStoreTest {
         assertEquals(3,calls.get());
         assertEquals("[RETRY, RETRY, FAILED]",events.toString());
         assertTrue(two.claim(phone,job,clientId,attempt).isEmpty());
+    }
+
+    @Test void registrationRequiresFreshIndependentProofAndConsent() {
+        var provider = mock(FixtureRegistration.Provider.class);
+        var ready = new java.util.concurrent.atomic.AtomicBoolean(false);
+        var signup = new FixtureRegistration(db,manager,one,provider,ready::get);
+        var receipt = UUID.randomUUID();
+        String destination = "+919000000009";
+        assertFalse(signup.complete(clientId,receipt,destination,"patient-v1"));
+        ready.set(true);
+        assertFalse(signup.complete(clientId,receipt,destination,null));
+        verifyNoInteractions(provider);
+        when(provider.registrationVerifiedAt(receipt,clientId,destination))
+            .thenReturn(java.time.Instant.now().minusSeconds(301),java.time.Instant.now().plusSeconds(60))
+            .thenAnswer(invocation -> { ready.set(false); return java.time.Instant.now(); });
+        assertFalse(signup.complete(UUID.randomUUID(),receipt,destination,"patient-v1"));
+        assertFalse(signup.complete(clientId,receipt,destination,"patient-v1"));
+        assertFalse(signup.complete(clientId,receipt,destination,"patient-v1"));
+        assertFalse(signup.complete(clientId,receipt,destination,"patient-v1"));
+        assertEquals(1,db.queryForObject("select count(*) from users",Integer.class));
+        assertTrue(one.lookup(destination).isEmpty());
+    }
+
+    @Test void registrationCannotClaimExistingContactStaffOrQuarantinedBinding() {
+        var provider = mock(FixtureRegistration.Provider.class);
+        when(provider.registrationVerifiedAt(any(),any(),any())).thenReturn(java.time.Instant.now());
+        var signup = new FixtureRegistration(db,manager,one,provider,()->true);
+        assertFalse(signup.complete(clientId,UUID.randomUUID(),phone,"patient-v1"));
+        assertTrue(one.enroll(actor,family,proof(actor,family),phone));
+        var binding=one.lookup(phone).orElseThrow();
+        db.update("update users set phone_e164=null where id=?",actor);
+        db.update("update phone_login_binding set revoked_at=now()");
+        assertFalse(signup.complete(clientId,UUID.randomUUID(),phone,"patient-v1"));
+        db.update("update users set role='platform_admin', phone_e164='+919000000009'");
+        assertFalse(signup.complete(clientId,UUID.randomUUID(),"9000000009","patient-v1"));
+        assertEquals(binding.version(),db.queryForObject("select version from phone_login_binding",UUID.class));
+        assertEquals(1,db.queryForObject("select count(*) from users where password_hash='fixture'",Integer.class));
+        assertEquals(0,db.queryForObject("select count(*) from fixture_registration",Integer.class));
+    }
+
+    @Test void concurrentRegistrationCreatesOnlyOneNewPatientAndNoSession() throws Exception {
+        var provider = mock(FixtureRegistration.Provider.class);
+        var receipt = UUID.randomUUID();
+        var barrier = new CyclicBarrier(2);
+        when(provider.registrationVerifiedAt(any(),any(),any())).thenAnswer(invocation -> {
+            barrier.await(5,TimeUnit.SECONDS);
+            return java.time.Instant.now();
+        });
+        var signup = new FixtureRegistration(db,manager,one,provider,()->true);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var a=pool.submit(()->signup.complete(clientId,receipt,"9000000009","patient-v1"));
+            var b=pool.submit(()->signup.complete(clientId,UUID.randomUUID(),"9000000009","patient-v1"));
+            assertNotEquals(a.get(10,TimeUnit.SECONDS),b.get(10,TimeUnit.SECONDS));
+        }
+        var used=db.queryForObject("select receipt from fixture_registration",UUID.class);
+        doReturn(java.time.Instant.now()).when(provider).registrationVerifiedAt(any(),any(),any());
+        assertFalse(signup.complete(clientId,used,"9000000008","patient-v1"));
+        assertEquals(1,db.queryForObject("select count(*) from users where role='patient' and clinic_id is null and password_hash is null and phone_verified",Integer.class));
+        assertEquals(2,db.queryForObject("select count(*) from users",Integer.class));
+        assertEquals(1,db.queryForObject("select count(*) from refresh_tokens",Integer.class));
+        assertTrue(one.reserve("9000000009",UUID.randomUUID(),clientId).isEmpty());
     }
 }

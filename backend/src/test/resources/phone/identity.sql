@@ -32,3 +32,14 @@ create table fixture_dispatch (
   deadline timestamptz not null default clock_timestamp()+interval '5 minutes',
   outcome text
 );
+
+-- Separate proof provenance for synthetic passwordless registration.
+create unique index fixture_phone on users(phone_e164) where phone_e164 is not null;
+create table fixture_registration (
+ receipt uuid primary key, patient uuid unique not null references users(id),
+ client uuid not null, verified_at timestamptz not null, consent_version text not null,
+ accepted_at timestamptz not null default clock_timestamp()
+);
+alter table phone_login_binding alter column proof_id drop not null,
+ add column registration uuid unique references fixture_registration(receipt),
+ add constraint exactly_one_proof check (num_nonnulls(proof_id,registration)=1);
