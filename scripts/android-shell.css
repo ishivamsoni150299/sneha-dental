@@ -606,3 +606,41 @@ html[data-mdp-android][data-ime] :is(.platform-mobile-nav,.professional-workspac
 @media (prefers-reduced-motion:reduce) {
   html[data-mdp-android] :is(.platform-mobile-nav,.professional-workspace-tabs,.patient-tab-bar) :is(a,button) { transition:none; }
 }
+
+/* MainActivity applies physical insets. Keep a single compact toolbar inside them. */
+html[data-mdp-android] .marketplace-header :is([data-screen-back],.screen-title) { display:none; }
+@media (max-width:767px) {
+  html[data-mdp-android] .marketplace-header {
+    padding:4px 12px; gap:8px; height:auto; min-height:56px; background:var(--ui-surface);
+    box-shadow:none; border-bottom:1px solid var(--ui-line);
+  }
+  html[data-mdp-android] .marketplace-header :is([data-screen-back],.mobile-menu-button) {
+    display:inline-flex; flex:none; width:48px; height:48px; min-height:48px; padding:0; font-size:24px;
+  }
+  html[data-mdp-android] .marketplace-header .screen-title {
+    display:block; font-size:1rem; font-weight:700; line-height:1.2; overflow-wrap:anywhere;
+  }
+  html[data-mdp-android] .marketplace-header:has([data-screen-back]) .wordmark,
+  html[data-mdp-android] .marketplace-shell > footer,
+  html[data-mdp-android] .marketplace-shell:has([data-screen-back]) app-dentist-profile a.ui-link[href="/dentists"]:has(+ [aria-labelledby="dentist-name"]) { display:none; }
+  html[data-mdp-android] .marketplace-shell:not(:has(.booking-checkout, app-account-recovery)) > main { padding-bottom:122px; }
+  html[data-mdp-android] app-login .account-page { padding:16px; }
+  html[data-mdp-android] app-login .ui-auth-card { padding:0; border:0; box-shadow:none; gap:14px; overflow-wrap:anywhere; }
+  html[data-mdp-android] app-login .ui-auth-card :is(input:not([type=checkbox],[type=radio]),button) { min-height:48px; }
+  html[data-mdp-android] .android-home .consultation-switch .ui-btn,
+  html[data-mdp-android] .android-home .nearby-action { min-height:48px; }
+  html[data-mdp-android][data-ime] .marketplace-header { position:relative; }
+}
+@media (max-height:450px) {
+  html[data-mdp-android] .marketplace-header { position:relative; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  html[data-mdp-android] #marketplace-content > router-outlet + :is(app-login,app-dentist-profile,app-dentist-directory) {
+    display:block; animation:mdp-enter 160ms ease-out;
+  }
+  @keyframes mdp-enter { from { opacity:.75; translate:0 5px; } to { opacity:1; translate:0 0; } }
+}
+@media (max-height:450px) and (max-width:767px) {
+  html[data-mdp-android] .marketplace-shell:has([data-screen-back]) .patient-tab-bar { position:static; }
+  html[data-mdp-android] .marketplace-shell:has([data-screen-back]) > main#marketplace-content { padding-bottom:16px; }
+}

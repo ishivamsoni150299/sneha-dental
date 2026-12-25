@@ -1,12 +1,12 @@
 # MyDentalPlatform Android phone preview
 
-This is a private sideload build of the shared Angular 20 app, package `com.mydentalplatform.preview`, version 1.19-preview (20). It uses Capacitor 7 and the existing Spring endpoints. The Android project lives on `android/test-apk` and requires no web or API deployment. The website build still uses its own index.
+This is a private sideload build of the shared Angular 20 app, package `com.mydentalplatform.preview`, version 1.20-preview (21). It uses Capacitor 7 and the existing Spring endpoints. The Android project lives on `android/test-apk` and requires no web or API deployment. The website build still uses its own index.
 
 ## Install on a test phone
 
 1. Update Android System WebView and Chrome. The manifest allows API 23 or later. Use a recent Android version with a current WebView for Angular, secure cookies and WebRTC.
-2. Download the APK directly from your private saved files. Compare its SHA-256 with the supplied checksum, for example with `sha256sum MyDentalPlatform-1.19-preview.apk` on a computer.
-3. Open the file in Files. If prompted, temporarily allow that app to install unknown apps. Tap Update over any earlier preview, or Install on a new phone. If Android refuses the update, stop and keep the existing install. Turn that permission back off after installation or cancellation. Keep Play Protect enabled. On a development device, `adb install -r MyDentalPlatform-1.19-preview.apk` is an alternative.
+2. Download the APK directly from your private saved files. Compare its SHA-256 with the supplied checksum, for example with `sha256sum MyDentalPlatform-1.20-preview.apk` on a computer.
+3. Open the file in Files. If prompted, temporarily allow that app to install unknown apps. Tap Update over any earlier preview, or Install on a new phone. If Android refuses the update, stop and keep the existing install. Turn that permission back off after installation or cancellation. Keep Play Protect enabled. On a development device, `adb install -r MyDentalPlatform-1.20-preview.apk` is an alternative.
 4. Open MyDentalPlatform. Check the directory, profile, keyboard, Back and offline indicator. Location is optional. Decline camera and microphone unless testing a permitted call. Stop before submitting forms, requesting codes, starting calls or entering booking flows that can create holds.
 
 **The installed app uses live services.** Synthetic fixtures exist only in automated tests. Use no real patient information. Do not use this preview for clinical care. The non-debuggable build uses a local Android debug signing key for testing. It has no store listing or automatic updates. A later build signed with another key requires uninstalling the preview first, which clears local app data.
@@ -49,6 +49,7 @@ NORMAL_TEXT=1 CHROME_BIN=/usr/bin/chromium node scripts/android-recovery.mjs "$o
 CHROME_BIN=/usr/bin/chromium node scripts/android-renewal.mjs "$out/assets/public"
 NORMAL_TEXT=1 CHROME_BIN=/usr/bin/chromium node scripts/android-renewal.mjs "$out/assets/public"
 CHROME_BIN=/usr/bin/chromium node scripts/android-navigation.mjs "$out/assets/public"
+CHROME_BIN=/usr/bin/chromium node scripts/android-patient-shell.mjs "$out/assets/public"
 ```
 
 ## Integration and test boundaries
@@ -322,3 +323,14 @@ Compare 1.18 at left and 1.19 at right. Rows are patient, dentist, clinic and pl
 - This APK continues the existing login method. The phone identity service is isolated backend work and is not enabled in this build. See ANDROID_PHONE_IDENTITY.md.
 
 Passed ESLint, 433 Angular tests, Gradle assembly and preview unit task, application shell smoke, 83 prior scenarios and four new navigation groups. The package passed archive integrity, alignment and v1/v2 signature checks with the 1.18 certificate. SHA-256 8a91ad7bff2239adbafee84693da795511d2a61d6b82d08e5a84ecd68aa1a395.
+
+## 1.20 patient screen navigation
+
+The comparison images show 1.19 on the left and 1.20 on the right. Rows show cold web-bundle entry at /, video discovery, the selected dentist and sign-in. All API results and identities are synthetic. The public APK uses existing services and retains working authentication. No phone capability or demo credentials are advertised.
+
+- One header supplies context and Back on the dentist profile and account screen. It uses the previous in-app list when available, with a directory fallback for direct entry. The redundant All dentists row and website footer no longer compete with primary actions. Privacy, terms and both professional registration links are available through the menu. Those links now take two taps instead of scrolling to the footer and tapping once.
+- The path to a video profile remains two taps, Video consultation then dentist. Another tap still starts booking. The consultation action moved from y319 to y273 at 320 px, 320 to 273 at 360, 300 to 253 at 412 and 318 to 271 at 740 × 360. The displayed fee and video limitations are preserved. In short landscape, profile and login tabs scroll with the page so they cannot cover the primary action. Sign-in still opens in one tap and the submit target grew from 44 to 48 px.
+- Profile and account entry motion runs for 160 ms only when reduced motion is off. Android still supplies safe insets. The keyboard signal frees the toolbar from its sticky position and hides tabs. Menu Back still closes the active dialog. This is the shared Angular UI running in Capacitor.
+- No connected Android device or KVM. Chromium checks exercise simulated Back and IME flags, keyboard focus, CSS motion preferences and fixture navigation. They cannot confirm native cold start, TalkBack, Android system bars, real hardware keyboard, physical upgrade or provider sessions. Next recheck larger system font scales on the patient profile, booking and login, including keyboard entry in landscape.
+
+Validation passed ESLint, 433 Angular tests, Android assembly and preview unit task, archive integrity, alignment, v1/v2 signatures and application shell smoke. On final extracted assets 27 existing browser groups and four new patient journeys passed, including top and bottom hit tests on the profile action. This was a focused regression run. APK SHA-256 8b2c6003cc2001c378596978b90dfd72b889f3966d453e3b8674000215b73626.

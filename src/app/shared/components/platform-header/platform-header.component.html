@@ -1,4 +1,10 @@
   <header class="marketplace-header">
+    @if (screen()) {
+      <button data-screen-back type="button" class="ui-btn ui-btn-ghost" aria-label="Back" (click)="back()">
+        <i class="ph ph-arrow-left" aria-hidden="true"></i>
+      </button>
+      <span class="screen-title">{{ screen() }}</span>
+    }
     <a class="wordmark" routerLink="/mili" aria-label="My Dental Platform home">
       <app-platform-brand size="lg" />
     </a>
@@ -31,6 +37,10 @@
       <a [routerLink]="auth.role() ? '/account/recovery' : '/account'" (click)="closeMenu()" class="ui-btn ui-btn-ghost">{{ auth.role() ? 'Account security' : 'Sign in or create an account' }}<i class="ph ph-caret-right" aria-hidden="true"></i></a>
       <a routerLink="/professional" (click)="closeMenu()" class="ui-btn ui-btn-ghost">For dentists<i class="ph ph-caret-right" aria-hidden="true"></i></a>
       <a routerLink="/business" (click)="closeMenu()" class="ui-btn ui-btn-ghost">For clinics<i class="ph ph-caret-right" aria-hidden="true"></i></a>
+      @if (android) {
+        <a routerLink="/account" [queryParams]="{mode: 'signup', type: 'dentist'}" class="ui-btn ui-btn-ghost">Join as a dentist</a>
+        <a routerLink="/account" [queryParams]="{mode: 'signup', type: 'clinic'}" class="ui-btn ui-btn-ghost">Register a clinic</a>
+      }
     </nav>
     <div class="ui-mobile-sheet-links"><a routerLink="/business/privacy" (click)="closeMenu()" class="ui-btn ui-btn-ghost">Privacy</a><a routerLink="/business/terms" (click)="closeMenu()" class="ui-btn ui-btn-ghost">Terms</a></div>
   </dialog>

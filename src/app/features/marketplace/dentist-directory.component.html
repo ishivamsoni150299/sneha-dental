@@ -110,7 +110,7 @@
       </div>
     </div>
     @if (videoOnly() && resultCount() > 0 && !loading() && !error()) {
-      <p class="ui-caption mb-2">Join from My appointments once the practice confirms. Some treatments need an in-clinic visit.</p>
+      <p class="ui-caption mb-2">Join from {{ androidApp ? 'Visits' : 'My appointments' }} once the practice confirms. Some treatments need an in-clinic visit.</p>
     }
     <dialog #filtersDialog id="advanced-filters" class="filter-dialog" aria-labelledby="filter-heading" (cancel)="cancelSheet()" (close)="isMobileFilterOpen.set(false)">
       <div class="filter-header"><div><h2 id="filter-heading">Filter results</h2><p>{{ androidApp ? 'Back cancels changes.' : 'Choose only what matters to you. Everything is optional.' }}</p></div><button type="button" (click)="closeFilters()" class="ui-btn ui-btn-ghost ui-btn-icon" aria-label="Close filters"><i class="ph ph-x" aria-hidden="true"></i></button></div>
