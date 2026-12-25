@@ -12,3 +12,10 @@ create table phone_login_binding (
 );
 create table phone_login_event (bucket bytea not null, spent_at timestamptz not null);
 create index phone_login_window on phone_login_event(bucket, spent_at);
+alter table phone_login_binding
+  add column client_key bytea,
+  add column delivered boolean not null default false,
+  add column attempts smallint not null default 0 check(attempts between 0 and 5),
+  add column attempt_id uuid,
+  add column redeemed_at timestamptz;
+create unique index phone_login_challenge on phone_login_binding(challenge) where challenge is not null;

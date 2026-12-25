@@ -29,6 +29,7 @@ class JdbcPhoneIdentityStoreTest {
     private JdbcPhoneIdentityStore one, two;
     private DataSourceTransactionManager manager;
     private final UUID actor = UUID.randomUUID(), family = UUID.randomUUID();
+    private final UUID clientId = UUID.randomUUID(), attempt = UUID.randomUUID();
     private final String phone = "+919000000000";
 
     @BeforeAll void start() throws Exception {
@@ -128,25 +129,31 @@ class JdbcPhoneIdentityStoreTest {
         assertTrue(one.enroll(actor,family,proof(actor,family),phone));
         var first = UUID.randomUUID();
         var second = UUID.randomUUID();
-        var binding = one.reserve(phone,first).orElseThrow();
-        two.reserve(phone,second).orElseThrow();
-        assertThrows(AuthException.class, () -> one.redeem(phone,binding,first,user -> fail()));
-        db.update("update phone_login_binding set revoked_at=now()");
-        assertThrows(AuthException.class, () -> two.redeem(phone,binding,second,user -> fail()));
+        var binding = one.reserve(phone,first,clientId).orElseThrow();
+        two.reserve(phone,second,clientId).orElseThrow();
+        assertThrows(AuthException.class, () -> one.redeem(phone,binding,first,attempt,user -> fail()));
+        two.delivered(second);
+        assertTrue(one.claim(phone,second,clientId,attempt).isPresent());
+        assertFalse(one.quarantine(actor,UUID.randomUUID(),binding.version()));
+        assertTrue(one.quarantine(actor,family,binding.version()));
+        assertFalse(one.enroll(actor,family,proof(actor,family),phone));
+        assertThrows(AuthException.class, () -> two.redeem(phone,binding,second,attempt,user -> fail()));
     }
 
     @Test void issuerAndRedemptionRollbackTogether() {
         assertTrue(one.enroll(actor,family,proof(actor,family),phone));
         var id = UUID.randomUUID();
-        var binding = one.reserve(phone,id).orElseThrow();
-        assertThrows(IllegalStateException.class, () -> one.redeem(phone,binding,id,user -> {
+        var binding = one.reserve(phone,id,clientId).orElseThrow();
+        one.delivered(id);
+        assertTrue(two.claim(phone,id,clientId,attempt).isPresent());
+        assertThrows(IllegalStateException.class, () -> one.redeem(phone,binding,id,attempt,user -> {
             db.update("update refresh_tokens set revoked_at=now()");
             throw new IllegalStateException("fixture rollback");
         }));
         assertEquals(1,db.queryForObject("select count(*) from refresh_tokens where revoked_at is null",Integer.class));
         assertEquals(id, db.queryForObject("select challenge from phone_login_binding",UUID.class));
-        two.redeem(phone,binding,id,user -> new ClinicLoginService.LoginResult("fixture",1,null,user));
-        assertThrows(AuthException.class, () -> one.redeem(phone,binding,id,user -> fail()));
+        two.redeem(phone,binding,id,attempt,user -> new ClinicLoginService.LoginResult("fixture",1,null,user));
+        assertThrows(AuthException.class, () -> one.redeem(phone,binding,id,attempt,user -> fail()));
     }
 
     @Test void separateLoginInstancesShareCooldownAndRecheckRole() {
@@ -161,7 +168,88 @@ class JdbcPhoneIdentityStoreTest {
         verify(provider,times(1)).sendLogin(any(),eq(phone));
         when(provider.approvedLogin(id,phone,"123456")).thenReturn(true);
         db.update("update users set role='platform_admin'");
-        assertThrows(AuthException.class, () -> login.finish(id,client,"123456","fixture"));
+        assertThrows(AuthException.class, () -> login.finish(id,client,phone,"123456","fixture"));
+        verifyNoInteractions(sessions);
+    }
+
+    @Test void restartAndReplayUseSharedChallenge() {
+        assertTrue(one.enroll(actor,family,proof(actor,family),phone));
+        var provider = mock(PhoneIdentityLogin.Provider.class);
+        var issuer = mock(ClinicLoginService.class);
+        var first = new PhoneIdentityLogin(Optional.of(provider),one,issuer,Clock.systemUTC());
+        var id = first.start(phone,clientId);
+        var restarted = new PhoneIdentityLogin(Optional.of(provider),two,issuer,Clock.systemUTC());
+        when(provider.approvedLogin(id,phone,"123456")).thenReturn(true);
+        when(issuer.verifiedLogin(any(),any())).thenAnswer(inv -> new ClinicLoginService.LoginResult(
+            "fixture",60,null,inv.getArgument(0)));
+        assertThrows(AuthException.class, () -> restarted.finish(id,UUID.randomUUID(),phone,"123456","fixture"));
+        assertThrows(AuthException.class, () -> restarted.finish(id,clientId,"9000000001","123456","fixture"));
+        assertEquals(actor,restarted.finish(id,clientId,phone,"123456","fixture").user().id());
+        assertThrows(AuthException.class, () -> first.finish(id,clientId,phone,"123456","fixture"));
+        verify(issuer,times(1)).verifiedLogin(any(),any());
+        assertEquals(1,db.queryForObject("select count(*) from phone_login_binding where redeemed_at is not null and challenge is null",Integer.class));
+    }
+
+    @Test void attemptsPersistAcrossWorkersAndSupersedeLateVerdicts() throws Exception {
+        assertTrue(one.enroll(actor,family,proof(actor,family),phone));
+        var id = UUID.randomUUID();
+        var binding = one.reserve(phone,id,clientId).orElseThrow();
+        assertTrue(two.claim(phone,id,clientId,attempt).isEmpty());
+        one.delivered(id);
+        assertTrue(two.claim(phone,id,clientId,attempt).isPresent());
+        var barrier = new CyclicBarrier(8);
+        try (var workers = Executors.newFixedThreadPool(8)) {
+            var results = new java.util.ArrayList<java.util.concurrent.Future<Boolean>>();
+            for(int i=0;i<8;i++) {
+                var store = i%2==0 ? one : two;
+                results.add(workers.submit(() -> {
+                    barrier.await(10,TimeUnit.SECONDS);
+                    return store.claim(phone,id,clientId,UUID.randomUUID()).isPresent();
+                }));
+            }
+            int count=0;
+            for(var result:results) if(result.get(15,TimeUnit.SECONDS)) count++;
+            assertEquals(4,count);
+        }
+        assertThrows(AuthException.class, () -> one.redeem(phone,binding,id,attempt,user -> fail()));
+        assertEquals(5,db.queryForObject("select attempts from phone_login_binding",Integer.class));
+        var newer = UUID.randomUUID();
+        two.reserve(phone,newer,clientId);
+        two.delivered(newer);
+        db.update("update phone_login_binding set valid_until=now()");
+        assertTrue(one.claim(phone,newer,clientId,attempt).isEmpty());
+    }
+
+    @Test void capabilityDefaultsOffAndRequiresEveryGate() {
+        assertThrows(AuthException.class,PhoneLoginCapability.OFF::requireEnabled);
+        for(int i=0;i<128;i++) {
+            var policy = new PhoneLoginCapability((i&1)>0,(i&2)>0,(i&4)>0,(i&8)>0,(i&16)>0,(i&32)>0,(i&64)>0);
+            assertEquals(i==127,policy.advertisedVersion().isPresent());
+        }
+    }
+
+    @Test void killSwitchIsCheckedOnBothOperationsAndHandlesAreNeutral() {
+        var gates = new java.util.concurrent.atomic.AtomicReference<>(PhoneLoginCapability.OFF);
+        var provider = mock(PhoneIdentityLogin.Provider.class);
+        var sessions = mock(ClinicLoginService.class);
+        var contract = new PhoneLoginContract(gates::get,
+            new PhoneIdentityLogin(Optional.of(provider),one,sessions,Clock.systemUTC()));
+        assertThrows(AuthException.class, () -> contract.start(clientId,phone));
+        verifyNoInteractions(provider);
+        gates.set(new PhoneLoginCapability(true,true,true,true,true,true,true));
+        assertTrue(one.enroll(actor,family,proof(actor,family),phone));
+        var unknown = contract.start(clientId,"9000000001");
+        var known = contract.start(clientId,phone);
+        var throttled = contract.start(clientId,phone);
+        for (var reply : java.util.List.of(unknown,known,throttled)) {
+            assertNotNull(reply.challengeId());
+            assertEquals(300,reply.expiresInSeconds());
+            assertEquals(60,reply.resendAfterSeconds());
+        }
+        verify(provider,times(1)).sendLogin(known.challengeId(),phone);
+        gates.set(PhoneLoginCapability.OFF);
+        assertThrows(AuthException.class, () -> contract.verify(clientId,known.challengeId(),phone,"123456","fixture"));
+        verifyNoMoreInteractions(provider);
         verifyNoInteractions(sessions);
     }
 }

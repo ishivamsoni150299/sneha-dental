@@ -9,8 +9,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Single-process integration for isolated tests. Deliberately not a Spring component or
- * HTTP endpoint. Replace in-memory state and synchronous dispatch before any rollout.
+ * Isolated phone integration with a durable shared-store path. Deliberately not a Spring component or
+ * HTTP endpoint. The map fallback is test-only. Replace synchronous dispatch before rollout.
  * There is no fallback to operator OTP, booking verification or users.phone_e164.
  */
 final class PhoneIdentityLogin {
@@ -30,8 +30,11 @@ final class PhoneIdentityLogin {
     // Shared stores also enforce cross-process budgets and redeem inside the session transaction.
     interface SharedStore extends IdentityStore {
         boolean spend(String key, int max, int seconds);
-        Optional<Binding> reserve(String phone, UUID challenge);
-        ClinicLoginService.LoginResult redeem(String phone, Binding binding, UUID challenge,
+        Optional<Binding> reserve(String phone, UUID challenge, UUID client);
+        void delivered(UUID challenge);
+        Optional<Binding> claim(String phone, UUID challenge, UUID client, UUID attempt);
+        void invalidate(UUID challenge);
+        ClinicLoginService.LoginResult redeem(String phone, Binding binding, UUID challenge, UUID attempt,
             java.util.function.Function<AuthUser, ClinicLoginService.LoginResult> issue);
     }
 
@@ -78,15 +81,40 @@ final class PhoneIdentityLogin {
         pending.values().removeIf(c -> c.phone().equals(phone));
         try {
             var enrolled = identities instanceof SharedStore shared
-                ? shared.reserve(phone, id) : identities.lookup(phone);
+                ? shared.reserve(phone, id, client) : identities.lookup(phone);
             enrolled.ifPresent(binding -> {
                 provider.get().sendLogin(id, phone);
-                pending.put(id, new Challenge(phone, binding, client, now.plus(Duration.ofMinutes(5)), 0));
+                if (identities instanceof SharedStore shared) shared.delivered(id);
+                else pending.put(id, new Challenge(phone, binding, client, now.plus(Duration.ofMinutes(5)), 0));
             });
         } catch (RuntimeException unavailable) {
             pending.remove(id);
         }
         return id;
+    }
+
+    // Shared challenges require the number again in the POST body. No raw phone is stored.
+    ClinicLoginService.LoginResult finish(UUID id, UUID client, String number, String code, String agent) {
+        if (!(identities instanceof SharedStore shared) || client == null || id == null || provider.isEmpty())
+            throw denied();
+        try {
+            String phone = IndianPhoneNumber.parse(number).e164();
+            UUID attempt = UUID.randomUUID();
+            if (!shared.spend("verify:" + client, 20, 900)) throw denied();
+            Binding binding = shared.claim(phone, id, client, attempt).orElseThrow(PhoneIdentityLogin::denied);
+            if (!shared.spend("check:" + phone, 10, 900) || code == null || !code.matches("[0-9]{6}")) throw denied();
+            boolean approved;
+            try {
+                approved = provider.get().approvedLogin(id, phone, code);
+            } catch (RuntimeException outage) {
+                shared.invalidate(id);
+                throw denied();
+            }
+            if (!approved) throw denied();
+            return shared.redeem(phone, binding, id, attempt, user -> issue(user, binding, agent));
+        } catch (RuntimeException failure) {
+            throw denied();
+        }
     }
 
     synchronized ClinicLoginService.LoginResult finish(UUID id, UUID client, String code, String agent) {
@@ -107,20 +135,17 @@ final class PhoneIdentityLogin {
         if (!approved) throw denied();
         pending.remove(id);
         try {
-            if (identities instanceof SharedStore shared) {
-                return shared.redeem(c.phone(), c.binding(), id, user -> issue(user, c, agent));
-            }
+            if (!clock.instant().isBefore(c.expires())) throw denied();
             return issue(identities.currentEligibleOwner(c.phone(), c.binding())
-                .orElseThrow(PhoneIdentityLogin::denied), c, agent);
+                .orElseThrow(PhoneIdentityLogin::denied), c.binding(), agent);
         } catch (RuntimeException unavailable) {
             throw denied();
         }
     }
 
-    private ClinicLoginService.LoginResult issue(AuthUser user, Challenge c, String agent) {
-        if (!c.binding().userId().equals(user.id()) || !user.enabled() || user.passwordMigrationRequired()
-            || user.passwordHash() == null || user.role() != UserRole.PATIENT
-            || !clock.instant().isBefore(c.expires())) throw denied();
+    private ClinicLoginService.LoginResult issue(AuthUser user, Binding binding, String agent) {
+        if (!binding.userId().equals(user.id()) || !user.enabled() || user.passwordMigrationRequired()
+            || user.passwordHash() == null || user.role() != UserRole.PATIENT) throw denied();
         return sessions.verifiedLogin(user, agent);
     }
 
