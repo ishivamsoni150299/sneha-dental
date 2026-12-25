@@ -752,3 +752,74 @@ html[data-mdp-android] app-professional-entry .ui-link { display:inline-flex; al
     }
   }
 }
+
+/* Full account identity belongs inside the explicit account panel. */
+html[data-mdp-android] .clinic-account-trigger {
+  min-height:48px; padding-inline:6px; gap:4px; height:auto; white-space:normal;
+}
+html[data-mdp-android] .clinic-admin-shell .admin-topbar-inner:has(.clinic-account-trigger) {
+  gap:6px; flex-wrap:wrap; padding-block:6px;
+}
+html[data-mdp-android] .admin-topbar-inner:has(.clinic-account-trigger) > a {
+  flex:1 1 8rem; overflow-wrap:anywhere;
+}
+html[data-mdp-android] .admin-topbar-inner:has(.clinic-account-trigger) .admin-page-title { white-space:normal; }
+html[data-mdp-android] .clinic-account-sheet {
+  max-height:94dvh; overflow:auto; padding:0 14px 14px; overflow-wrap:anywhere;
+}
+html[data-mdp-android] .clinic-account-sheet .ui-mobile-sheet-header { padding:4px 0; }
+html[data-mdp-android] .clinic-account-sheet .ui-btn {
+  min-height:48px; min-width:48px; height:auto; white-space:normal; padding:8px;
+}
+.clinic-account-sheet .clinic-account-identity { padding-block:12px; }
+.clinic-account-sheet > button { width:100%; }
+.clinic-account-sheet nav { display:grid; margin-top:10px; }
+.clinic-account-sheet nav a { justify-content:flex-start; }
+@media (max-height:450px) {
+  html[data-mdp-android] .clinic-account-sheet .ui-mobile-sheet-header,
+  html[data-mdp-android] .clinic-admin-shell .admin-topbar:has(.clinic-account-trigger) { position:relative; }
+}
+
+/* A single inline action keeps the clinic and its actual fee in view. */
+@media (max-width:767px) {
+  html[data-mdp-android] .marketplace-shell:has(.profile-overview) .profile-booking-bar,
+  html[data-mdp-android] .marketplace-shell:has(.profile-overview) [aria-label=Breadcrumb] { display:none; }
+  html[data-mdp-android] .marketplace-shell:has(.profile-overview) { padding-bottom:var(--ui-mobile-nav-space); }
+  html[data-mdp-android] .marketplace-shell section.profile-overview > div {
+    padding:12px 16px; gap:8px; grid-template-columns:minmax(0,1fr);
+  }
+  html[data-mdp-android] .profile-overview .profile-media-placeholder { min-height:30px; }
+  html[data-mdp-android] .profile-overview .profile-media > span { padding:4px 8px; max-width:calc(100% - 24px); }
+  html[data-mdp-android] .marketplace-shell section.profile-overview h1 {
+    font-size:1.4rem; margin-top:6px; line-height:1.2;
+  }
+  html[data-mdp-android] .profile-overview h1 + p { margin-top:6px; font-size:1rem; }
+  html[data-mdp-android] .profile-overview .divide-x {
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr)); margin-top:12px;
+  }
+  html[data-mdp-android] .profile-overview .divide-x > div { padding:10px; }
+  html[data-mdp-android] .profile-overview .divide-x + div {
+    display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)); margin-top:12px; gap:8px;
+  }
+  html[data-mdp-android] .marketplace-shell .profile-overview .divide-x + div a {
+    display:inline-flex; min-width:0; height:auto; min-height:48px; flex-wrap:wrap; padding:10px;
+    white-space:normal; text-align:center; overflow-wrap:anywhere;
+  }
+  html[data-mdp-android] app-dentist-profile:has(.profile-overview) { overflow-wrap:anywhere; }
+}
+@media (max-width:767px) and (orientation:landscape) {
+  html[data-mdp-android] .profile-overview { container-type:inline-size; }
+  @container (min-width:36rem) {
+    html[data-mdp-android] .profile-overview .profile-media + div {
+      display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); column-gap:16px;
+      align-content:start; grid-auto-rows:min-content;
+    }
+    html[data-mdp-android] .profile-overview .profile-media + div > * { grid-column:1; }
+    html[data-mdp-android] .profile-overview .profile-media + div > .divide-x {
+      grid-column:2; grid-row:1 / span 2; align-self:start; margin-top:0;
+    }
+    html[data-mdp-android] .profile-overview .profile-media + div > .divide-x + div {
+      grid-column:2; grid-row:3 / span 4; align-self:start;
+    }
+  }
+}

@@ -1,3 +1,29 @@
+@if (sheet()) {
+  <button class="ui-btn ui-btn-ghost clinic-account-trigger" aria-label="Open account menu" aria-haspopup="dialog"
+          [attr.aria-expanded]="open()" (click)="open.set(true)" type="button">Account <i class="ph ph-caret-down" aria-hidden="true"></i></button>
+  @if (open()) {
+    <dialog appModal aria-labelledby="clinic-account-title" class="ui-mobile-sheet clinic-account-sheet" (dismissed)="open.set(false)">
+      <header class="ui-mobile-sheet-header">
+        <h2 id="clinic-account-title" class="ui-title">Account</h2>
+        <button type="button" class="ui-btn ui-btn-ghost" aria-label="Close account menu" (click)="open.set(false)">
+          <i class="ph ph-x" aria-hidden="true"></i>
+        </button>
+      </header>
+      <div class="clinic-account-identity">
+        <strong>{{ clinicName() || 'Clinic workspace' }}</strong>
+        <p class="ui-body">Signed in as {{ email() }}</p>
+      </div>
+      <button type="button" class="ui-btn ui-btn-secondary text-ui-danger" [disabled]="signingOut()" (click)="logout()">
+        {{ signingOut() ? 'Signing out...' : 'Sign out' }}
+      </button>
+      <nav aria-label="Clinic shortcuts">
+        <a routerLink="/business/clinic/settings" (click)="open.set(false)" class="ui-btn ui-btn-ghost">Clinic settings</a>
+        <a routerLink="/business/clinic/reviews" (click)="open.set(false)" class="ui-btn ui-btn-ghost">Patient reviews</a>
+        <a routerLink="/mili" (click)="open.set(false)" class="ui-btn ui-btn-ghost">Mili home</a>
+      </nav>
+    </dialog>
+  }
+} @else {
 <details #accountMenu class="group relative" (keydown.escape)="accountMenu.open = false; accountToggle.focus()">
   <summary
     #accountToggle
@@ -51,3 +77,4 @@
     </button>
   </div>
 </details>
+}

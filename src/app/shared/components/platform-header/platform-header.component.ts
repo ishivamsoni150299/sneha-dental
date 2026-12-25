@@ -50,6 +50,7 @@ export class PlatformHeaderComponent {
         const query = this.router.parseUrl(event.urlAfterRedirects).queryParams;
         const destination = this.teams.find(item => item.workspace === query['returnUrl']);
         if (team) this.screen.set(team.label);
+        else if (/^\/clinic\/[^/]+$/.test(path)) this.screen.set('Clinic profile');
         else if (/^\/dentist\/[^/]+$/.test(path)) this.screen.set('Dentist profile');
         else if (path === '/account' && query['mode'] !== 'signup') this.screen.set(destination?.label ?? 'Account');
         else this.screen.set('');

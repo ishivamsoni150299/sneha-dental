@@ -17,7 +17,7 @@ import { ClinicAccountMenuComponent } from '../clinic-account-menu/clinic-accoun
             <p class="admin-page-title truncate">{{ clinic.config.name || 'Clinic workspace' }}</p>
             <p class="admin-page-subtitle">Clinic workspace</p>
           </a>
-          <app-clinic-account-menu />
+          <app-clinic-account-menu [sheet]="android" [clinicName]="clinic.config.name" />
         </div>
         <nav class="admin-topbar-inner clinic-desktop-navigation flex-wrap justify-start pb-3" aria-label="Clinic workspace">
           @for (item of sections; track item.path) {

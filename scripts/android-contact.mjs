@@ -120,7 +120,7 @@ try {
       assert.equal(await page.locator('.mili-launcher').isVisible(),false);
       const toggle=page.getByLabel('Open account menu');
       await toggle.press('Enter');
-      const link=page.getByRole('menuitem',{name:'Mili home'});
+      const link=page.locator('.clinic-account-sheet').getByRole('link',{name:'Mili home'});
       await link.waitFor();
       await reachable(link);
       await page.evaluate(()=>window.backPress({canGoBack:true}));
