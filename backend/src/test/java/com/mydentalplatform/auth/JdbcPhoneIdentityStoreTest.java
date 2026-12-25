@@ -55,7 +55,7 @@ class JdbcPhoneIdentityStoreTest {
     @AfterAll void stop() throws Exception { if (pg != null) pg.close(); }
 
     @BeforeEach void isolate() {
-        db.execute("truncate phone_login_binding, phone_enrollment_proof, phone_login_event, refresh_tokens, users");
+        db.execute("truncate phone_change_receipt, phone_login_binding, phone_enrollment_proof, phone_login_event, refresh_tokens, users");
         account(actor, family, "patient");
     }
 
@@ -251,5 +251,56 @@ class JdbcPhoneIdentityStoreTest {
         assertThrows(AuthException.class, () -> contract.verify(clientId,known.challengeId(),phone,"123456","fixture"));
         verifyNoMoreInteractions(provider);
         verifyNoInteractions(sessions);
+    }
+    @Test void changeRequiresIndependentScopedProofAndRecoveryCannotTransfer() throws Exception {
+        var session = new PatientPhoneChanges.Session(actor,family);
+        var principal = new java.util.concurrent.atomic.AtomicReference<>(session);
+        var passwords = mock(org.springframework.security.crypto.password.PasswordEncoder.class);
+        when(passwords.matches("fresh","fixture")).thenReturn(true);
+        var proofs = mock(PatientPhoneChanges.Proofs.class);
+        var gate = new java.util.concurrent.atomic.AtomicReference<>(PhoneLoginCapability.OFF);
+        var changes = new PatientPhoneChanges(db,manager,one,passwords,principal::get,gate::get,proofs);
+        UUID id = UUID.randomUUID();
+        assertThrows(AuthException.class,()->changes.apply("fresh",true,null,phone,id));
+        gate.set(new PhoneLoginCapability(true,true,true,true,true,true,true));
+        assertFalse(changes.apply("fresh",true,null,phone,id));
+        when(proofs.verifiedAt(id,new PatientPhoneChanges.Intent(session,null,phone),PatientPhoneChanges.Possession.DESTINATION)).thenReturn(java.time.Instant.now());
+        assertFalse(changes.apply("fresh",false,null,phone,id));
+        assertFalse(changes.apply("bad",true,null,phone,id));
+        var other = new PatientPhoneChanges.Session(UUID.randomUUID(),UUID.randomUUID());
+        account(other.actor(),other.family(),"patient");
+        principal.set(other);
+        assertFalse(changes.apply("fresh",true,null,phone,id));
+        principal.set(session);
+        try (var workers=Executors.newFixedThreadPool(2)) {
+            var start=new CyclicBarrier(2);
+            java.util.concurrent.Callable<Boolean> apply=()->{
+                start.await(5,TimeUnit.SECONDS);
+                return changes.apply("fresh",true,null,phone,id);
+            };
+            var a=workers.submit(apply);
+            var b=workers.submit(apply);
+            assertTrue(a.get(10,TimeUnit.SECONDS));
+            assertTrue(b.get(10,TimeUnit.SECONDS));
+        }
+        assertEquals(1,db.queryForObject("select count(*) from phone_enrollment_proof",Integer.class));
+        UUID version=two.lookup(phone).orElseThrow().version();
+        UUID change=UUID.randomUUID();
+        String next="+919000000001";
+        var intent=new PatientPhoneChanges.Intent(session,version,next);
+        when(proofs.verifiedAt(change,intent,PatientPhoneChanges.Possession.DESTINATION)).thenReturn(java.time.Instant.now());
+        assertFalse(changes.apply("fresh",true,version,next,change));
+        when(proofs.verifiedAt(change,intent,PatientPhoneChanges.Possession.CURRENT))
+            .thenReturn(java.time.Instant.now().minusSeconds(301),java.time.Instant.now());
+        assertFalse(changes.apply("fresh",true,version,next,change));
+        assertTrue(changes.apply("fresh",true,version,next,change));
+        assertTrue(one.lookup(phone).isEmpty());
+        assertFalse(changes.apply("fresh",true,null,phone,id));
+        UUID latest=one.lookup(next).orElseThrow().version();
+        gate.set(PhoneLoginCapability.OFF);
+        assertTrue(changes.suspend("fresh",latest));
+        assertTrue(two.lookup(next).isEmpty());
+        assertFalse(one.enroll(other.actor(),other.family(),proof(other.actor(),other.family()),phone));
+        assertFalse(one.enroll(actor,family,proof(actor,family),phone));
     }
 }

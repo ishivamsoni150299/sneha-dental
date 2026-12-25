@@ -58,6 +58,7 @@ final class JdbcPhoneIdentityStore implements PhoneIdentityLogin.SharedStore {
                   and u.password_hash is not null for update of u,r
                 """, (row,n) -> row.getObject(1, UUID.class), actor, family);
             if (eligible.isEmpty()) return false;
+            if (db.queryForObject("select exists(select from phone_login_binding where user_id=?)", Boolean.class, actor)) return false;
             int used = db.update("""
                 update phone_enrollment_proof set consumed_at=clock_timestamp()
                  where proof_id=? and user_id=? and family_id=? and phone_key=? and consumed_at is null

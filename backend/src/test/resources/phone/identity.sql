@@ -19,3 +19,9 @@ alter table phone_login_binding
   add column attempt_id uuid,
   add column redeemed_at timestamptz;
 create unique index phone_login_challenge on phone_login_binding(challenge) where challenge is not null;
+alter table phone_login_binding drop constraint phone_login_binding_user_id_key;
+create unique index one_current_phone on phone_login_binding(user_id) where revoked_at is null;
+create table phone_change_receipt (
+ id uuid primary key, actor uuid not null, family uuid not null, previous uuid,
+ destination bytea not null, resulting_version uuid not null, accepted_at timestamptz default clock_timestamp()
+);
