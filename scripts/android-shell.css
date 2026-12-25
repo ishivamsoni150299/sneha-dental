@@ -396,3 +396,36 @@ html[data-mdp-android] .credential-heading { display:flex; gap:6px; align-items:
   .clinic-admin-shell:has(.clinic-settings-shell) .admin-topbar-inner > a.min-w-0 { flex:1 1 8rem; }
   .clinic-admin-shell:has(.clinic-settings-shell) .admin-topbar-inner p { white-space:normal; overflow-wrap:anywhere; line-height:1.3; }
 }
+
+/* Clinic listing hours are free text. Retain a wrapping preview below narrow inputs. */
+.clinic-settings-shell .clinic-hours, .clinic-settings-shell app-video-settings section {
+  padding:14px; container-type:inline-size;
+}
+.clinic-hours > .flex:first-child { flex-wrap:wrap; gap:8px; }
+.clinic-hours .clinic-hours-add, .clinic-hours button[type=submit] {
+  min-height:44px; max-width:100%; padding:8px 12px; white-space:normal;
+}
+.clinic-hours > .flex:first-child span { font-size:.75rem; color:var(--ui-ink-soft); }
+.clinic-hours-row {
+  display:grid; gap:10px; padding:12px; border-radius:16px;
+  background:var(--ui-surface-muted); border:1px solid var(--ui-line);
+}
+.clinic-hours-row label { display:grid; min-width:0; gap:4px; font-size:.8125rem; font-weight:600; color:var(--ui-ink-soft); }
+.clinic-hours-row .ui-field, app-video-settings .ui-field {
+  width:100%; min-width:0; padding:10px 8px; min-height:46px; font-size:1rem; font-weight:400;
+}
+.clinic-hours-row input::placeholder, app-video-settings input::placeholder { color:var(--ui-ink-muted); opacity:1; }
+.clinic-hours-row .hours-actions { display:flex; flex-wrap:wrap; align-items:center; gap:4px; }
+.clinic-hours-row .hours-actions span { flex:1 1 9rem; color:var(--ui-ink-soft); font-size:.8125rem; }
+.clinic-hours-row button { min-height:44px; color:var(--ui-danger); padding:6px; margin-left:auto; font-weight:600; font-size:.8125rem; }
+@container (min-width: 29rem) {
+  .clinic-hours-row { grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) auto; align-items:end; }
+  .clinic-hours-row .hours-actions span { display:none; }
+}
+app-video-settings section > .flex > span { display:none; }
+app-video-settings #video-settings-title { font-size:1rem; line-height:1.35; }
+app-video-settings section > .flex p, app-video-settings .ui-helper { color:var(--ui-ink-soft); line-height:1.45; }
+app-video-settings input[type=checkbox] { flex:none; width:24px; height:24px; }
+app-video-settings form > label { gap:10px; min-height:48px; }
+app-video-settings section button { min-height:46px; height:auto; white-space:normal; padding:10px 12px; }
+app-video-settings section .bg-amber-50 { padding:12px; }

@@ -1,12 +1,12 @@
 # MyDentalPlatform Android phone preview
 
-This is a private sideload build of the shared Angular 20 app, package `com.mydentalplatform.preview`, version 1.13-preview (14). It uses Capacitor 7 and the existing Spring endpoints. The Android project lives on `android/test-apk` and requires no web or API deployment. The website build still uses its own index.
+This is a private sideload build of the shared Angular 20 app, package `com.mydentalplatform.preview`, version 1.14-preview (15). It uses Capacitor 7 and the existing Spring endpoints. The Android project lives on `android/test-apk` and requires no web or API deployment. The website build still uses its own index.
 
 ## Install on a test phone
 
 1. Update Android System WebView and Chrome. The manifest allows API 23 or later. Use a recent Android version with a current WebView for Angular, secure cookies and WebRTC.
-2. Download the APK directly from your private saved files. Compare its SHA-256 with the supplied checksum, for example with `sha256sum MyDentalPlatform-1.13-preview.apk` on a computer.
-3. Open the file in Files. If prompted, temporarily allow that app to install unknown apps. Tap Update over any earlier preview, or Install on a new phone. If Android refuses the update, stop and keep the existing install. Turn that permission back off after installation or cancellation. Keep Play Protect enabled. On a development device, `adb install -r MyDentalPlatform-1.13-preview.apk` is an alternative.
+2. Download the APK directly from your private saved files. Compare its SHA-256 with the supplied checksum, for example with `sha256sum MyDentalPlatform-1.14-preview.apk` on a computer.
+3. Open the file in Files. If prompted, temporarily allow that app to install unknown apps. Tap Update over any earlier preview, or Install on a new phone. If Android refuses the update, stop and keep the existing install. Turn that permission back off after installation or cancellation. Keep Play Protect enabled. On a development device, `adb install -r MyDentalPlatform-1.14-preview.apk` is an alternative.
 4. Open MyDentalPlatform. Check the directory, profile, keyboard, Back and offline indicator. Location is optional. Decline camera and microphone unless testing a permitted call. Stop before submitting forms, requesting codes, starting calls or entering booking flows that can create holds.
 
 **The installed app uses live services.** Synthetic fixtures exist only in automated tests. Use no real patient information. Do not use this preview for clinical care. The non-debuggable build uses a local Android debug signing key for testing. It has no store listing or automatic updates. A later build signed with another key requires uninstalling the preview first, which clears local app data.
@@ -38,6 +38,8 @@ CHROME_BIN=/usr/bin/chromium node scripts/android-onboarding.mjs "$out/assets/pu
 CHROME_BIN=/usr/bin/chromium node scripts/android-practice.mjs "$out/assets/public"
 CHROME_BIN=/usr/bin/chromium node scripts/android-editors.mjs "$out/assets/public"
 NORMAL_TEXT=1 CHROME_BIN=/usr/bin/chromium node scripts/android-editors.mjs "$out/assets/public"
+CHROME_BIN=/usr/bin/chromium node scripts/android-clinic-options.mjs "$out/assets/public"
+NORMAL_TEXT=1 CHROME_BIN=/usr/bin/chromium node scripts/android-clinic-options.mjs "$out/assets/public"
 ```
 
 ## Integration and test boundaries
@@ -204,3 +206,22 @@ The comparison images show 1.12 (5244182) on the left and 1.13 on the right. Row
 - Editor fixtures check the roster name, control and page widths, keyboard opening, blank doctor name, reachable Monday time input, Back dismissal, new and invalid service focus, no invalid write, retained values and identical payload on 503 retry. Trial access at 360 stays gated without a roster request. No live requests or record changes. Save Changes contrast measured 6.14 to 1.
 
 Validation passed ESLint, 430 Angular tests, Gradle preview assembly and unit task, shell smoke, 43 Chromium scenario groups using extracted APK assets (35 earlier and eight editor runs at default and doubled root size), archive integrity, alignment and v1/v2 signing. Both APKs have the same certificate. APK SHA-256 65bdd52f9afbf6387931191fc9e094b8263e2730f36044fe176b86613a1e9c7d. No connected device or KVM. Physical upgrade, WebView text scaling, TalkBack, soft keyboard, system time picker and hardware Back remain unchecked. Next audit large-text settings outside these two editors, especially hours, video settings and remaining small fixed-size helper text.
+
+## 1.14 clinic listing hours and video settings
+
+Compare 1.13 (00d8e0d, left) to 1.14 (right) in the saved images. Rows show hours, video heading, fee, and interrupted video loading. Portrait height was 740 CSS pixels, landscape 390. The images use a 200% CSS root font in Chromium. This does not reproduce Android font scaling exactly.
+
+| Width | Time field left edge before → after | Video heading width before → after |
+| --- | --- | --- |
+| 320 | 740 → 56 | 70 → 234 |
+| 360 | 740 → 56 | 110 → 274 |
+| 412 | 740 → 56 | 162 → 326 |
+| 844 | 744 → 60 | 570 → 750 |
+
+- The page reported no horizontal overflow even though hours inputs were outside the viewport. Check individual bounds. Day and time now stack in narrow containers with labels, a wrapping readback for long free text and a named remove action. Add Row alone moves focus to the new day instead of requiring a separate field tap. Removing a row focuses the next available row or Add Row. These are public listing hours. Dentist scheduling, copying and availability are separate and unchanged.
+- Failed video reads previously left disabled Save and a page-refresh instruction. Try again reads only video settings, preserving a nearby unsaved service edit. Failed retries return focus to Retry. When a provider is unavailable, recovery skips the disabled enable control. Invalid fees return focus to the fee and show a linked error. No video device or call permission is requested.
+- Synthetic checks include keyboard Tab and Enter, empty rows, Back with unsaved hours, 503 retry with identical hours and video payloads, invalid negative, fractional and excessive fees, zero fee, failed reload and unavailable-provider gating. At doubled root size the measured contrasts were 5.17:1 for Save Hours, 5.60:1 for Remove, 6.14:1 for Save video settings and 9.23:1 for fee help.
+
+Validation passed ESLint, 430 Angular tests with two workers, Gradle assembly and preview unit task, shell smoke, 51 Chromium scenario groups against matching extracted APK assets, ZIP integrity, alignment and v1/v2 signatures. The earlier concurrent Angular run was killed. The final run was separate. The row-removal test waits for Angular to detach each removed input before asserting zero remain. APK SHA-256 0cf8301d31ea94e9495a4a8154535336e8c0a01988d588f7ec1301439321346e. Signing certificate matches 1.13.
+
+No connected device or KVM. Physical installation, WebView font scaling, TalkBack, keyboard, hardware Back and camera/mic behavior remain unverified. Next investigate the floating Mili control overlapping text near the bottom of the 844 px landscape viewport, then audit large-text contact and plan screens. Long free-text values can still scroll inside their inputs. The wrapping preview below the narrow row shows the complete text.

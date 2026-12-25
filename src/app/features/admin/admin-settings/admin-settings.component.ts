@@ -118,6 +118,7 @@ const DEFAULT_SERVICE_LIBRARY: ClinicService[] = [
 export class AdminSettingsComponent implements OnInit, OnDestroy {
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
+  readonly android = !!this.document.documentElement.dataset['mdpAndroid'];
   private clinicCfg  = inject(ClinicConfigService);
   private store      = inject(ClinicApiService);
   private billing    = inject(BillingService);
@@ -469,8 +470,24 @@ export class AdminSettingsComponent implements OnInit, OnDestroy {
     }));
   }
 
+  appendHour() {
+    this.addHour();
+    this.focusHour(this.hoursArr.length - 1);
+  }
+
+  private focusHour(index: number) {
+    if (!this.android) return;
+    afterNextRender(() => {
+      const days = this.document.querySelectorAll<HTMLInputElement>('.clinic-hours-row input[formcontrolname="days"]');
+      const target = days[index] ?? days[days.length - 1] ?? this.document.querySelector<HTMLButtonElement>('.clinic-hours-add');
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }, { injector: this.injector });
+  }
+
   removeHour(index: number) {
     this.hoursArr.removeAt(index);
+    this.focusHour(index);
   }
 
   addService(service?: Partial<ClinicService>) {

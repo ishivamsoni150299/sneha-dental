@@ -319,7 +319,7 @@
 
       <!-- ── Hours ───────────────────────────────────────────────────────── -->
       @if (activeTab() === 'hours') {
-        <form [formGroup]="hoursForm" (ngSubmit)="saveHours()"
+        <form [class.clinic-hours]="android" [formGroup]="hoursForm" (ngSubmit)="saveHours()"
               class="bg-white rounded-2xl border border-ui-line p-6 space-y-5">
           <div class="flex items-center justify-between">
             <div>
@@ -328,17 +328,17 @@
                 <span class="text-[10px] font-semibold text-amber-600">Unsaved changes</span>
               }
             </div>
-            <button type="button" (click)="addHour()"
+            <button type="button" (click)="appendHour()" [class.clinic-hours-add]="android"
                     class="text-xs text-ui-ink-muted hover:text-ui-ink font-semibold
                            border border-ui-line hover:border-ui-line-strong px-3 py-1.5 rounded-lg transition-colors">
               + Add Row
             </button>
           </div>
 
-          @if (hoursArr.length === 0) {
+          @if (!android && hoursArr.length === 0) {
             <div class="rounded-xl border-2 border-dashed border-ui-line py-8 text-center">
               <p class="text-sm text-gray-400">No hours added yet.</p>
-              <button type="button" (click)="addHour()"
+              <button type="button" (click)="appendHour()"
                       class="mt-2 text-sm text-blue-600 font-semibold hover:underline">
                 + Add your first row
               </button>
@@ -347,6 +347,20 @@
 
           <div formArrayName="hours" class="space-y-2">
             @for (_ of hoursArr.controls; track $index) {
+              @if (android) {
+                <div [formGroupName]="$index" class="clinic-hours-row">
+                  <label>Days
+                    <input formControlName="days" class="ui-field" type="text" placeholder="Mon – Sat" [attr.aria-label]="'Days, row ' + ($index + 1)">
+                  </label>
+                  <label>Hours
+                    <input formControlName="time" class="ui-field" type="text" placeholder="9 AM – 8 PM" [attr.aria-label]="'Hours, row ' + ($index + 1)">
+                  </label>
+                  <div class="hours-actions">
+                    <span aria-hidden="true">{{ _.value.days }} {{ _.value.time }}</span>
+                    <button type="button" (click)="removeHour($index)" [attr.aria-label]="'Remove row ' + ($index + 1)">Remove</button>
+                  </div>
+                </div>
+              } @else {
               <div [formGroupName]="$index"
                    class="flex items-center gap-2 bg-ui-muted border border-ui-line rounded-xl px-3 py-2.5">
                 <!-- Days label -->
@@ -373,10 +387,11 @@
                   </svg>
                 </button>
               </div>
+              }
             }
           </div>
 
-          @if (hoursArr.length > 0) {
+          @if (!android && hoursArr.length > 0) {
             <div class="flex items-start gap-2 bg-ui-muted rounded-lg px-3 py-2">
               <svg class="w-3.5 h-3.5 text-gray-400 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
