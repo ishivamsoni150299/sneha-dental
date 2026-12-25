@@ -1,12 +1,12 @@
 # MyDentalPlatform Android phone preview
 
-This is a private sideload build of the shared Angular 20 app, package `com.mydentalplatform.preview`, version 1.20-preview (21). It uses Capacitor 7 and the existing Spring endpoints. The Android project lives on `android/test-apk` and requires no web or API deployment. The website build still uses its own index.
+This is a private sideload build of the shared Angular 20 app, package `com.mydentalplatform.preview`, version 1.21-preview (22). It uses Capacitor 7 and the existing Spring endpoints. The Android project lives on `android/test-apk` and requires no web or API deployment. The website build still uses its own index.
 
 ## Install on a test phone
 
 1. Update Android System WebView and Chrome. The manifest allows API 23 or later. Use a recent Android version with a current WebView for Angular, secure cookies and WebRTC.
-2. Download the APK directly from your private saved files. Compare its SHA-256 with the supplied checksum, for example with `sha256sum MyDentalPlatform-1.20-preview.apk` on a computer.
-3. Open the file in Files. If prompted, temporarily allow that app to install unknown apps. Tap Update over any earlier preview, or Install on a new phone. If Android refuses the update, stop and keep the existing install. Turn that permission back off after installation or cancellation. Keep Play Protect enabled. On a development device, `adb install -r MyDentalPlatform-1.20-preview.apk` is an alternative.
+2. Download the APK directly from your private saved files. Compare its SHA-256 with the supplied checksum, for example with `sha256sum MyDentalPlatform-1.21-preview.apk` on a computer.
+3. Open the file in Files. If prompted, temporarily allow that app to install unknown apps. Tap Update over any earlier preview, or Install on a new phone. If Android refuses the update, stop and keep the existing install. Turn that permission back off after installation or cancellation. Keep Play Protect enabled. On a development device, `adb install -r MyDentalPlatform-1.21-preview.apk` is an alternative.
 4. Open MyDentalPlatform. Check the directory, profile, keyboard, Back and offline indicator. Location is optional. Decline camera and microphone unless testing a permitted call. Stop before submitting forms, requesting codes, starting calls or entering booking flows that can create holds.
 
 **The installed app uses live services.** Synthetic fixtures exist only in automated tests. Use no real patient information. Do not use this preview for clinical care. The non-debuggable build uses a local Android debug signing key for testing. It has no store listing or automatic updates. A later build signed with another key requires uninstalling the preview first, which clears local app data.
@@ -50,6 +50,7 @@ CHROME_BIN=/usr/bin/chromium node scripts/android-renewal.mjs "$out/assets/publi
 NORMAL_TEXT=1 CHROME_BIN=/usr/bin/chromium node scripts/android-renewal.mjs "$out/assets/public"
 CHROME_BIN=/usr/bin/chromium node scripts/android-navigation.mjs "$out/assets/public"
 CHROME_BIN=/usr/bin/chromium node scripts/android-patient-shell.mjs "$out/assets/public"
+CHROME_BIN=/usr/bin/chromium node scripts/android-phone.mjs "$out/assets/public"
 ```
 
 ## Integration and test boundaries
@@ -334,3 +335,18 @@ The comparison images show 1.19 on the left and 1.20 on the right. Rows show col
 - No connected Android device or KVM. Chromium checks exercise simulated Back and IME flags, keyboard focus, CSS motion preferences and fixture navigation. They cannot confirm native cold start, TalkBack, Android system bars, real hardware keyboard, physical upgrade or provider sessions. Next recheck larger system font scales on the patient profile, booking and login, including keyboard entry in landscape.
 
 Validation passed ESLint, 433 Angular tests, Android assembly and preview unit task, archive integrity, alignment, v1/v2 signatures and application shell smoke. On final extracted assets 27 existing browser groups and four new patient journeys passed, including top and bottom hit tests on the profile action. This was a focused regression run. APK SHA-256 8b2c6003cc2001c378596978b90dfd72b889f3966d453e3b8674000215b73626.
+
+## 1.21 conditional Android patient phone entry and checkout
+
+The installed preview continues to use email sign-in on the current live backend. There is no test number, fixed OTP or local provider in the app. No public capability is enabled. See ANDROID_PHONE_IDENTITY.md for the server gates.
+
+The comparison images use extracted APK assets on synthetic routes. Rows compare 1.20 with 1.21 on existing email sign-in, then the fixture-enabled number and code screens, then 1.20 checkout with fixture-enabled checkout. The separate doubled-text images show only the synthetic phone flow. The number and code views require the versioned header supplied only by the intercepted fixture.
+
+- No capability means no new request, phone prompt or extra tap. The password visibility action is outside the input and the keyboard can move from invalid email or password to the field needing correction. Sign-in remains two entries and one submission. Phone mode uses two entries and two submissions, Send code then Verify and sign in. It adds one confirmation and avoids password entry. Email access remains one tap away for migration and work accounts.
+- A single six-digit field supports one-time-code autofill hints. The masked number can be changed. Back returns to number entry before leaving the screen. Cooldown and expiry reflect elapsed time, including a visibility change after backgrounding. The app never auto-verifies, resends or creates a booking. The role and session-generation checks reject stale or privileged results. No phone, code or challenge ID is written into app storage or URLs.
+- Checkout uses the same component and the existing resume path. The synthetic test verifies the selected time survives Android Back and sign-in and that required consent remains unchecked. The app does not infer patient identity from a booking contact.
+- Native hardware, IME, autofill, deep sleep, actual SMS and in-place upgrade were not tested. No device or KVM was attached. All native signals and capability responses were simulated in Chromium with external traffic blocked. Server tests used isolated PostgreSQL. No live messages, appointments, account mutations or deployments were made.
+
+Validation passed ESLint, 437 Angular tests, Gradle preview assembly and unit task, ZIP integrity, alignment, v1/v2 signatures with the 1.20 certificate and shell smoke. On final extracted assets 31 prior groups and four new fixture journeys passed, including keyboard, expiry, wrong role, cooldown, fallback and unselected consent. 27 focused Java tests passed. APK SHA-256 a2a7f5483595c1f7a0bc937eb75ec8f996965669a96e1df991966b6a45309274.
+
+Use manual entry first. The manifest requests no SMS permissions. Restrict any approved pilot to existing, independently verified patient bindings. No new accounts or staff sign-in through phone. See ANDROID_PHONE_IDENTITY.md for rollout gates.

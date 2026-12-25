@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, OnChanges, afterNextRender, inject, input, output, signal, viewChild } from '@angular/core';
+import { PhoneLoginComponent } from './phone-login.component';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AuthFacade, AuthRole } from '../../../core/services/auth-facade.service';
 import { RouterLink } from '@angular/router';
@@ -8,10 +9,13 @@ import { AccountRecoveryComponent } from '../../../features/professional/account
   selector: 'app-password-login',
   standalone: true,
   host: { class: 'block' },
-  imports: [ReactiveFormsModule, RouterLink, AccountRecoveryComponent],
+  imports: [ReactiveFormsModule, RouterLink, AccountRecoveryComponent, PhoneLoginComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @if (resetting()) {
+    @if (usePhone()) {
+      <app-phone-login (pending)="busy.set($event)" (success)="authenticated.emit('patient')"
+        (fallback)="usePassword()" />
+    } @else if (resetting()) {
       <h3 #resetTitle tabindex="-1" class="ui-heading scroll-mt-20 mb-2">Reset your password</h3>
       <app-account-recovery [bookingEmail]="form.controls.email.value" (returnToLogin)="finishReset($event)" />
     } @else if (accountCreated()) {
@@ -62,12 +66,12 @@ import { AccountRecoveryComponent } from '../../../features/professional/account
         </label>
       }
       <label class="ui-label">Email address
-        <input #loginEmail formControlName="email" type="email" autocomplete="username" maxlength="254" required class="ui-field mt-2 text-base">
+        <input #loginEmail formControlName="email" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" enterkeyhint="next" maxlength="254" required class="ui-field mt-2 text-base">
       </label>
       <div>
         <label for="auth-password" class="ui-label">Password</label>
         <div class="relative">
-          <input #loginPassword id="auth-password" formControlName="password" [type]="showPassword() ? 'text' : 'password'" [autocomplete]="signup() ? 'new-password' : 'current-password'" maxlength="72" required class="ui-field ui-field-with-action mt-2 text-base">
+          <input #loginPassword id="auth-password" [attr.enterkeyhint]="signup() ? 'next' : 'go'" formControlName="password" [type]="showPassword() ? 'text' : 'password'" [autocomplete]="signup() ? 'new-password' : 'current-password'" maxlength="72" required class="ui-field ui-field-with-action mt-2 text-base">
           <button type="button" (click)="showPassword.set(!showPassword())" [attr.aria-pressed]="showPassword()" [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'" class="ui-btn ui-btn-ghost absolute bottom-0 right-0">{{ showPassword() ? 'Hide' : 'Show' }}</button>
         </div>
       </div>
@@ -90,10 +94,28 @@ import { AccountRecoveryComponent } from '../../../features/professional/account
       }
       </fieldset>
     </form>
+    @if (emailMode() && !signup() && phoneAvailable()) {
+      <button type="button" class="ui-link min-h-12" [disabled]="busy()" (click)="returnToPhone()">Use mobile number</button>
+    }
     }
   `,
 })
 export class PasswordLoginComponent implements OnChanges {
+  readonly emailMode = signal(false);
+  usePhone() {
+    return this.portal() === 'patient' && !this.signup() && !this.accountCreated() &&
+      !this.emailMode() && !!this.auth.phoneLoginEnabled?.();
+  }
+  phoneAvailable() { return !!this.auth.phoneLoginEnabled?.(); }
+  returnToPhone() {
+    if (this.busy()) return;
+    this.form.reset(); this.error.set(''); this.emailMode.set(false);
+  }
+  usePassword() {
+    this.emailMode.set(true);
+    afterNextRender(() => this.loginEmail()?.nativeElement.focus(), {injector:this.injector});
+  }
+
   readonly portal = input<'clinic' | 'dentist' | 'platform' | 'patient'>('clinic');
   readonly signup = input(false);
   readonly inlineRecovery = input(false);
@@ -180,7 +202,12 @@ export class PasswordLoginComponent implements OnChanges {
   async submit(): Promise<void> {
     if (this.busy() || this.accountCreated()) return;
     const v = this.form.getRawValue();
-    if (this.form.invalid) { this.error.set('Enter your email and password.'); return; }
+    if (this.form.invalid) {
+      this.error.set('Enter your email and password.');
+      const field = this.form.controls.email.invalid ? this.loginEmail() : this.loginPassword();
+      field?.nativeElement.focus();
+      return;
+    }
     if (this.signup() && (v.password.length < 8 || v.password.length > 72)) { this.error.set('Use a password between 8 and 72 characters.'); return; }
     if (this.signup() && v.password !== v.confirm) { this.error.set('Passwords do not match.'); return; }
     if (this.signup() && this.portal() === 'dentist' && v.name.trim().length < 2) { this.error.set('Enter your full name.'); return; }

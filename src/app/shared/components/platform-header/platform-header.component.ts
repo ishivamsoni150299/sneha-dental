@@ -19,12 +19,15 @@ export class PlatformHeaderComponent {
   readonly auth = inject(AuthFacade);
   readonly menuOpen = signal(false);
 
-  readonly android = inject(DOCUMENT).documentElement.hasAttribute('data-mdp-android');
+  private readonly document = inject(DOCUMENT);
+  readonly android = this.document.documentElement.hasAttribute('data-mdp-android');
   private readonly router = inject(Router);
   private readonly location = inject(Location);
   readonly screen = signal('');
 
   back(): void {
+    const change = this.document.querySelector<HTMLButtonElement>('app-phone-login [data-phone-change]');
+    if (change) { if (!change.disabled) change.click(); return; }
     const nav = this.router.lastSuccessfulNavigation;
     const from = nav?.previousNavigation?.finalUrl?.root.children['primary']?.segments[0]?.path;
     if (nav?.trigger === 'imperative' && !nav.extras.replaceUrl && !nav.extras.skipLocationChange &&

@@ -1,5 +1,5 @@
 import { Injectable, PLATFORM_ID, inject, signal } from '@angular/core';
-import { isPlatformBrowser } from '@angular/common';
+import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { ClinicConfigService } from './clinic-config.service';
 
 export type AuthRole = 'patient' | 'dentist' | 'clinic-admin' | 'platform-admin' | 'incomplete-signup' | 'unverified';
@@ -36,6 +36,9 @@ export class AuthFacade {
   private resolveReady!: () => void;
   private refreshRequest: Promise<string> | null = null;
   private sessionGeneration = 0;
+  private readonly android = inject(DOCUMENT).documentElement.hasAttribute('data-mdp-android');
+  private readonly phoneEnabled = signal(false);
+  readonly phoneLoginEnabled = this.phoneEnabled.asReadonly();
 
   readonly currentUser = signal<PlatformUser | null>(null);
   readonly role = signal<AuthRole | null>(null);
@@ -49,6 +52,41 @@ export class AuthFacade {
 
   get isAuthenticated(): boolean {
     return this.currentUser() !== null;
+  }
+
+  async patientPhoneRequest(action: 'start' | 'verify', phone: string, signal: AbortSignal,
+    challengeId?: string, code?: string) {
+    const generation = this.sessionGeneration;
+    const valid = () => this.phoneEnabled() && !this.currentUser() && !signal.aborted && generation === this.sessionGeneration;
+    if (!valid()) throw new Error('Unavailable');
+    const response = await fetch(`/api/auth/phone-login/${  action}`, {
+      method: 'POST', credentials: 'include', cache: 'no-store', redirect: 'error',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(action === 'start' ? {phone} : {phone, challengeId, code}), signal,
+    });
+    if (!valid()) throw new Error('Unavailable');
+    if (response.status === 429) {
+      const retry = Number(response.headers.get('Retry-After'));
+      throw Object.assign(new Error('Wait before trying again.'), {
+        retry: Number.isSafeInteger(retry) && retry > 0 ? retry : 60,
+      });
+    }
+    if (response.status !== (action === 'start' ? 202 : 200)) throw new Error('Unavailable');
+    const data = await response.json();
+    if (!valid()) throw new Error('Unavailable');
+    if (action === 'start') {
+      const {challengeId: id, expiresInSeconds: ttl, resendAfterSeconds: retry} = data;
+      if (typeof id !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) ||
+          !Number.isInteger(ttl) || ttl < 1 || ttl > 300 || !Number.isInteger(retry) || retry < 60 || retry > 3600) {
+        throw new Error('Unavailable');
+      }
+      return {id: id as string, ttl: ttl as number, retry: retry as number};
+    }
+    if (!data?.user?.id || data.user.role !== 'patient' || data.user.clinicId != null ||
+        typeof data.accessToken !== 'string' || !data.accessToken || !Number.isFinite(data.expiresIn) ||
+        data.expiresIn <= 0) throw new Error('Unavailable');
+    this.applySession(data);
+    return null;
   }
 
   async signInWithEmail(email: string, password: string): Promise<AuthRole> {
@@ -184,6 +222,10 @@ export class AuthFacade {
       if (signup) throw unconfirmed();
       throw error;
     });
+    if (path === '/api/auth/refresh' && this.android) {
+      this.phoneEnabled.set(response.status === 401 && !response.redirected &&
+        response.headers?.get('X-MDP-Phone-Login') === 'patient-in-v1');
+    }
     const data = await response.json().catch(() => ({})) as AuthResponse & { code?: string; message?: string };
     if (signup && (response.status >= 500 || response.status === 408 ||
       (response.ok && (!data?.accessToken || !data.user?.id || !data.user.role)))) {

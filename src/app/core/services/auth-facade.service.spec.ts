@@ -141,3 +141,39 @@ describe('AuthFacade', () => {
     expect(service.currentUser()).toBeNull();
   });
 });
+
+describe('Android patient phone capability', () => {
+  const header = 'X-MDP-Phone-Login';
+  const phone = '+919000000000';
+  const request = new AbortController().signal;
+  beforeEach(() => { TestBed.configureTestingModule({}); });
+  afterEach(() => { document.documentElement.removeAttribute('data-mdp-android'); });
+
+  for (const [android, version] of [[false,'patient-in-v1'],[true,'patient-in-v2'],[true,'']] as const) {
+    it(`keeps phone requests disabled for android=${  android  } and version=${  version}`, async () => {
+      document.documentElement.toggleAttribute('data-mdp-android', android);
+      const fetchSpy = spyOn(globalThis,'fetch').and.resolveTo(new Response('{}',{status:401,headers:{[header]:version}}));
+      const auth = TestBed.inject(AuthFacade);
+      await auth.authReady;
+      expect(auth.phoneLoginEnabled()).toBeFalse();
+      await expectAsync(auth.patientPhoneRequest('start',phone,request)).toBeRejected();
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+    });
+  }
+
+  it('rejects malformed challenges and verification after a session change', async () => {
+    document.documentElement.setAttribute('data-mdp-android','true');
+    const fetchSpy = spyOn(globalThis,'fetch').and.resolveTo(new Response('{}',{status:401,headers:{[header]:'patient-in-v1'}}));
+    const auth = TestBed.inject(AuthFacade);
+    await auth.authReady;
+    expect(auth.phoneLoginEnabled()).toBeTrue();
+    fetchSpy.and.resolveTo(new Response('{"challengeId":"bad","resendAfterSeconds":0,"expiresInSeconds":900}',{status:202}));
+    await expectAsync(auth.patientPhoneRequest('start',phone,request)).toBeRejected();
+    fetchSpy.and.callFake(async () => {
+      auth.currentUser.set({uid:'second'} as PlatformUser);
+      return new Response(JSON.stringify({user:{role:'patient',id:'first'},expiresIn:120,accessToken:'fixture'}));
+    });
+    await expectAsync(auth.patientPhoneRequest('verify',phone,request,'fixture','123456')).toBeRejected();
+    expect(auth.currentUser()?.uid).toBe('second');
+  });
+});

@@ -44,6 +44,11 @@ app?.addListener('backButton', ({ canGoBack }) => {
     menu.focus();
     return;
   }
+  const changePhone = document.querySelector('app-phone-login [data-phone-change]');
+  if (changePhone?.getClientRects().length) {
+    if (!changePhone.disabled) changePhone.click();
+    return;
+  }
   const help = document.querySelector('app-account-recovery details[data-recovery-help][open] > summary');
   if (help) {
     help.parentElement.open = false;

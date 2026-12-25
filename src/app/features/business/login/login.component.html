@@ -5,7 +5,7 @@
     } @else {
     <div class="space-y-3">
       <h1 #accountTitle id="account-title" tabindex="-1" class="ui-heading ui-heading-interface">{{ signup() ? 'Create your account' : 'Sign in' }}</h1>
-      @if (!signup()) { <p class="ui-body">Use your account email to open your appointments or workspace.</p> }
+      @if (!signup() && !loginForm()?.usePhone()) { <p class="ui-body">Use your account email to open your appointments or workspace.</p> }
     </div>
     }
     @if (!ready()) {

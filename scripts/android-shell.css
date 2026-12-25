@@ -644,3 +644,20 @@ html[data-mdp-android] .marketplace-header :is([data-screen-back],.screen-title)
   html[data-mdp-android] .marketplace-shell:has([data-screen-back]) .patient-tab-bar { position:static; }
   html[data-mdp-android] .marketplace-shell:has([data-screen-back]) > main#marketplace-content { padding-bottom:16px; }
 }
+
+/* Only present after the server advertises the patient identity capability. */
+html[data-mdp-android] .phone-login { display:grid; gap:10px; min-width:0; overflow-wrap:anywhere; }
+.phone-login .phone-number,.phone-login .phone-summary { display:flex; align-items:center; gap:10px; }
+.phone-login .phone-number span { flex:none; white-space:nowrap; color:var(--ui-ink-soft); font-weight:600; }
+.phone-login .phone-summary { flex-wrap:wrap; justify-content:space-between; gap:4px; }
+html[data-mdp-android] .phone-login :is(button,input) { min-height:48px; min-width:0; height:auto; white-space:normal; }
+.phone-login .ui-field { font-size:1rem; }
+.phone-login #mobile-code { letter-spacing:.28em; font-variant-numeric:tabular-nums; }
+.phone-login .ui-helper { color:var(--ui-ink-soft); line-height:1.45; }
+.phone-login .ui-btn:disabled { color:var(--ui-ink-soft); opacity:1; background:var(--ui-surface-muted); }
+html[data-mdp-android] .video-signin:has(app-phone-login) { padding:14px; }
+html[data-mdp-android][data-ime] .phone-login :is(input,button) { scroll-margin-block:20px; }
+html[data-mdp-android] .video-signin app-password-login :is(input,button) { min-height:48px; }
+html[data-mdp-android] app-password-login .relative:has(#auth-password) { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px; align-items:end; }
+html[data-mdp-android] app-password-login #auth-password { padding-right:10px; min-width:0; }
+html[data-mdp-android] app-password-login #auth-password + button { position:static; height:auto; min-width:48px; padding:6px; }
