@@ -32,7 +32,7 @@ interface Practice { id: string; name: string; city: string; status: string; sch
             @for (item of sections; track item.id) {
               <button (click)="accountMenu.open = false; selectTab(item.id)" [disabled]="!tab() || busy() || saving() || profileEditor()?.saving() || profileEditor()?.savingLocation()"
                       [attr.aria-pressed]="tab() === item.id" [class.ui-tab-active]="tab() === item.id" class="ui-btn ui-btn-ghost">
-                <i class="ph {{ item.icon }}" aria-hidden="true"></i>{{ item.label }}
+                <i class="ph {{ item.icon }}" aria-hidden="true"></i>{{ android && item.id === 'appointments' ? 'Visits' : item.label }}
               </button>
             }
           </nav>
@@ -46,7 +46,7 @@ interface Practice { id: string; name: string; city: string; status: string; sch
         @if (!tab()) { <p role="status" class="ui-body">Loading workspace…</p> }
         @else {
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h1 #heading tabindex="-1" class="ui-heading ui-heading-interface scroll-mt-24">{{ tab() === 'appointments' ? 'Appointments' : tab() === 'availability' ? 'Practice hours' : 'Your profile' }}</h1>
+          <h1 #heading tabindex="-1" class="ui-heading ui-heading-interface scroll-mt-24">{{ tab() === 'appointments' ? (android ? 'Visits' : 'Appointments') : tab() === 'availability' ? 'Practice hours' : 'Your profile' }}</h1>
           <app-video-alert [dentist]="true" />
         </div>
         @let needsHours = practices().length > 0 && !hasBookableHours();

@@ -548,3 +548,61 @@ app-admin-expired [tabindex="-1"]:focus { outline:2px solid var(--ui-primary); o
 app-admin-expired .clinic-admin-shell main .ui-heading { font-size:1.125rem; line-height:1.25; }
 app-admin-expired .clinic-admin-shell app-billing-status .ui-card { padding:12px; }
 app-admin-expired .clinic-admin-shell app-billing-status button { font-size:.875rem; }
+
+/* The Activity consumes system/IME insets. Reserve space for the app bar only. */
+@media (max-width:767px) {
+  html[data-mdp-android] :is(.patient-tab-bar,.platform-mobile-nav,.professional-workspace-tabs) {
+    padding:6px 8px; gap:4px; background:var(--ui-surface); border-top:1px solid var(--ui-line);
+  }
+  html[data-mdp-android] :is(.platform-mobile-nav,.professional-workspace-tabs,.patient-tab-bar) :is(a,button) {
+    padding:4px 2px; min-width:0; min-height:48px; height:auto; border-radius:12px;
+    font-size:.75rem; line-height:1.25; white-space:normal; overflow-wrap:anywhere;
+    text-align:center; touch-action:manipulation;
+  }
+  html[data-mdp-android] :is(.platform-mobile-nav,.professional-workspace-tabs,.patient-tab-bar) :is([aria-current=page],[aria-pressed=true]) {
+    background:var(--ui-primary-soft); color:var(--ui-primary-hover); box-shadow:none;
+  }
+  html[data-mdp-android] .platform-mobile-nav > .grid { height:auto; gap:4px; }
+  html[data-mdp-android] .professional-workspace .professional-workspace-tabs button { flex-direction:column; gap:3px; }
+  html[data-mdp-android] .professional-workspace .professional-workspace-tabs button i { font-size:20px; }
+  html[data-mdp-android] :is(.platform-admin-shell,.clinic-admin-shell,.marketplace-shell,.professional-workspace) { min-height:100dvh; }
+
+  html[data-mdp-android] .patient-visits-heading > div { flex-wrap:wrap; }
+  html[data-mdp-android] .patient-visits-heading details { margin-left:auto; }
+  html[data-mdp-android] .patient-visits-heading details > div { min-width:0; width:min(15rem,calc(100vw - 48px)); }
+  html[data-mdp-android] .patient-visits-heading details .ui-btn { white-space:normal; height:auto; }
+}
+@media (max-width:767px) {
+  html[data-mdp-android] :is(.platform-mobile-nav,.patient-tab-bar,.professional-visit-toolbar) { container-type:inline-size; }
+  html[data-mdp-android] .marketplace-shell:not(:has(app-account-recovery, .booking-checkout)) .patient-tab-bar {
+    display:flex; flex-wrap:wrap;
+  }
+  html[data-mdp-android] .patient-tab-bar a { flex:1 1 4.5rem; }
+  html[data-mdp-android] .platform-admin-shell main { padding-bottom:130px; }
+  @container (max-width:18rem) {
+    html[data-mdp-android] .platform-mobile-nav > .grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    html[data-mdp-android] :is(.platform-mobile-nav,.patient-tab-bar) :is(i,svg) { display:none; }
+    html[data-mdp-android] .professional-visit-toolbar .professional-visit-filters { display:grid; grid-template-columns:1fr; width:100%; }
+    html[data-mdp-android] .professional-visit-toolbar .professional-visit-filters button { min-height:48px; }
+  }
+  html[data-mdp-android] .clinic-dashboard.admin-page { container-type:inline-size; }
+  @container (max-width:18rem) {
+    html[data-mdp-android] .clinic-dashboard > :is(app-video-alert,.clinic-appointments-heading) { grid-column:1/-1; }
+    html[data-mdp-android] .clinic-dashboard :is(.dashboard-sections,.dashboard-views) { display:grid; grid-template-columns:1fr; height:auto; }
+    html[data-mdp-android] .clinic-dashboard :is(.dashboard-sections,.dashboard-views) button { height:auto; min-height:48px; white-space:normal; justify-content:space-between; }
+  }
+}
+html[data-mdp-android][data-ime] :is(.platform-mobile-nav,.professional-workspace-tabs,.patient-tab-bar) { display:none !important; }
+@media (prefers-reduced-motion:no-preference) {
+  html[data-mdp-android] :is(.platform-mobile-nav,.professional-workspace-tabs,.patient-tab-bar) :is(a,button) { transition:background-color 140ms ease-out, color 140ms ease-out; }
+}
+@media (max-width:767px) {
+  html[data-mdp-android] .platform-admin-shell header > div { height:auto; min-height:60px; padding-block:6px; gap:8px; }
+  html[data-mdp-android] .platform-admin-shell header button { min-width:48px; min-height:48px; }
+  html[data-mdp-android] .marketplace-shell footer { padding-bottom:max(130px,env(safe-area-inset-bottom,0px)); }
+  html[data-mdp-android] { scroll-padding-bottom:128px; }
+  html[data-mdp-android][data-ime] { scroll-padding-bottom:16px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  html[data-mdp-android] :is(.platform-mobile-nav,.professional-workspace-tabs,.patient-tab-bar) :is(a,button) { transition:none; }
+}

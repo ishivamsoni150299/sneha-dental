@@ -35,7 +35,7 @@ import { ClinicAccountMenuComponent } from '../clinic-account-menu/clinic-accoun
           @for (item of sections; track item.path) {
             <a [routerLink]="item.path" routerLinkActive="ui-nav-link-active" ariaCurrentWhenActive="page"
                (click)="onSectionClick($event, item.path, outlet)" class="ui-nav-link flex-col justify-center gap-1 rounded-none text-xs">
-              <svg aria-hidden="true" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path [attr.d]="item.icon" stroke-linecap="round" stroke-linejoin="round" /></svg>{{ item.label }}
+              <svg aria-hidden="true" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path [attr.d]="item.icon" stroke-linecap="round" stroke-linejoin="round" /></svg>{{ android && item.path === '/business/clinic/dashboard' ? 'Visits' : item.label }}
             </a>
           }
         </div>

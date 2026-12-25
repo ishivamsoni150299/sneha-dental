@@ -3,7 +3,7 @@
   <div class="patient-visits-heading ui-container py-7 sm:py-12">
     <div class="mt-3 flex flex-row items-start justify-between gap-3 sm:items-end">
       <div>
-        <h1 class="ui-heading ui-heading-interface max-w-2xl">My appointments</h1>
+        <h1 class="ui-heading ui-heading-interface max-w-2xl">{{ androidApp ? 'My visits' : 'My appointments' }}</h1>
       </div>
       @if (step() === 'appointments') {
         <details #accountMenu class="relative self-start" (keydown.escape)="accountMenu.open = false; accountToggle.focus()">
@@ -31,7 +31,7 @@
       </div>
     } @else if (step() !== 'appointments') {
       <section class="ui-card ui-auth-card">
-        <h1 class="ui-heading ui-heading-interface">My appointments</h1>
+        <h1 class="ui-heading ui-heading-interface">{{ androidApp ? 'My visits' : 'My appointments' }}</h1>
         @if (error()) {
           <p role="alert" class="ui-alert ui-alert-danger">{{ error() }}</p>
           <button type="button" class="ui-btn ui-btn-secondary" (click)="loadSession()">Try again</button>

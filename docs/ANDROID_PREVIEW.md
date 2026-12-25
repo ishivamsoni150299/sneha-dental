@@ -1,12 +1,12 @@
 # MyDentalPlatform Android phone preview
 
-This is a private sideload build of the shared Angular 20 app, package `com.mydentalplatform.preview`, version 1.18-preview (19). It uses Capacitor 7 and the existing Spring endpoints. The Android project lives on `android/test-apk` and requires no web or API deployment. The website build still uses its own index.
+This is a private sideload build of the shared Angular 20 app, package `com.mydentalplatform.preview`, version 1.19-preview (20). It uses Capacitor 7 and the existing Spring endpoints. The Android project lives on `android/test-apk` and requires no web or API deployment. The website build still uses its own index.
 
 ## Install on a test phone
 
 1. Update Android System WebView and Chrome. The manifest allows API 23 or later. Use a recent Android version with a current WebView for Angular, secure cookies and WebRTC.
-2. Download the APK directly from your private saved files. Compare its SHA-256 with the supplied checksum, for example with `sha256sum MyDentalPlatform-1.18-preview.apk` on a computer.
-3. Open the file in Files. If prompted, temporarily allow that app to install unknown apps. Tap Update over any earlier preview, or Install on a new phone. If Android refuses the update, stop and keep the existing install. Turn that permission back off after installation or cancellation. Keep Play Protect enabled. On a development device, `adb install -r MyDentalPlatform-1.18-preview.apk` is an alternative.
+2. Download the APK directly from your private saved files. Compare its SHA-256 with the supplied checksum, for example with `sha256sum MyDentalPlatform-1.19-preview.apk` on a computer.
+3. Open the file in Files. If prompted, temporarily allow that app to install unknown apps. Tap Update over any earlier preview, or Install on a new phone. If Android refuses the update, stop and keep the existing install. Turn that permission back off after installation or cancellation. Keep Play Protect enabled. On a development device, `adb install -r MyDentalPlatform-1.19-preview.apk` is an alternative.
 4. Open MyDentalPlatform. Check the directory, profile, keyboard, Back and offline indicator. Location is optional. Decline camera and microphone unless testing a permitted call. Stop before submitting forms, requesting codes, starting calls or entering booking flows that can create holds.
 
 **The installed app uses live services.** Synthetic fixtures exist only in automated tests. Use no real patient information. Do not use this preview for clinical care. The non-debuggable build uses a local Android debug signing key for testing. It has no store listing or automatic updates. A later build signed with another key requires uninstalling the preview first, which clears local app data.
@@ -48,6 +48,7 @@ CHROME_BIN=/usr/bin/chromium node scripts/android-recovery.mjs "$out/assets/publ
 NORMAL_TEXT=1 CHROME_BIN=/usr/bin/chromium node scripts/android-recovery.mjs "$out/assets/public"
 CHROME_BIN=/usr/bin/chromium node scripts/android-renewal.mjs "$out/assets/public"
 NORMAL_TEXT=1 CHROME_BIN=/usr/bin/chromium node scripts/android-renewal.mjs "$out/assets/public"
+CHROME_BIN=/usr/bin/chromium node scripts/android-navigation.mjs "$out/assets/public"
 ```
 
 ## Integration and test boundaries
@@ -309,3 +310,15 @@ Position of Check payment status in CSS pixels from the top of the initial viewp
 The 320 px doubled-text check measured contrast of 16.57:1 for status check, 5.17:1 for Basic, 6.70:1 for Pro and 5.86:1 for the error. Both monthly prices were asserted, ₹999 and ₹2,499. All eight new scenario groups passed.
 
 Passed ESLint, 433 Angular tests, Gradle preview assembly and unit task, shell smoke, all 83 Chromium scenarios, archive integrity, alignment and v1/v2 signatures. Certificate matches 1.17. SHA-256 7263af483a6be5c3f66283ef4ca4d9cca121f23a1c88b83786b7cd04dc7c6a02.
+
+## 1.19 Android workspace navigation
+
+Compare 1.18 at left and 1.19 at right. Rows are patient, dentist, clinic and platform administration using synthetic sessions and empty lists. Four PNGs use 200% root text and the ZIP uses standard text. No real records are loaded.
+
+- At 320 × 720 doubled text, the patient Appointments label exceeded its 54 px tab by 51 px and the platform Dentists label exceeded its tab by 23 px. Patient navigation now uses Search and Visits with a two-column layout at large text sizes. The four enlarged patient tabs measure 150 × 48 each. The clinic Refresh action no longer wraps letter by letter, and dentist appointment filters stack at large sizes.
+- Visits, hours, profile and settings remain one tap from their respective workspaces. Admin requests move from More → Patient dentist requests to one tap, while Leads now takes two taps in More. Desktop routes and all access guards remain unchanged.
+- Bottom controls use the existing Activity inset handling. The keyboard signal hides the fixed tab bars for all roles and restores them on dismissal. Current tabs have a shared tonal highlight. Reduced motion disables the color transition. No changes to hardware listeners, permission prompts or subscription behavior.
+- Chromium fixture matrix covers 320 × 720, 360 × 740, 412 × 840 and 740 × 360, each at two text sizes. All four role runs checked visible tab bounds, minimum 48 × 48 targets, active state and simulated IME. Also exercised keyboard focus, More sheet Back with focus return and the simulated root Back callback. These checks do not verify Android's actual insets, IME, app minimization, TalkBack, physical upgrade or hardware Back. No device or KVM was available. Large-text landscape still loses vertical space to the fixed bars. Check dense lists and account menus there next.
+- This APK continues the existing login method. The phone identity service is isolated backend work and is not enabled in this build. See ANDROID_PHONE_IDENTITY.md.
+
+Passed ESLint, 433 Angular tests, Gradle assembly and preview unit task, application shell smoke, 83 prior scenarios and four new navigation groups. The package passed archive integrity, alignment and v1/v2 signature checks with the 1.18 certificate. SHA-256 8a91ad7bff2239adbafee84693da795511d2a61d6b82d08e5a84ecd68aa1a395.

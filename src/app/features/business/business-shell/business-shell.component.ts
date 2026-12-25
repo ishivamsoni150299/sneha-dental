@@ -1,4 +1,5 @@
 import { Component, ChangeDetectionStrategy, inject, signal, HostListener } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 import { RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthFacade } from '../../../core/services/auth-facade.service';
 import { Router } from '@angular/router';
@@ -17,13 +18,16 @@ export class BusinessShellComponent {
   private readonly router      = inject(Router);
 
   menuOpen     = signal(false);
+  private readonly android = inject(DOCUMENT).documentElement.hasAttribute('data-mdp-android');
+  private readonly requests = { path: '/business/patient-requests', label: 'Requests', icon: 'ph-inbox' };
+  private readonly leads = { path: '/business/leads', label: 'Leads', icon: 'ph-users' };
   readonly primaryLinks = [
     { path: '/business/dentists/verification', label: 'Dentists', icon: 'ph-seal-check' },
     { path: '/business/clinics', label: 'Clinics', icon: 'ph-buildings' },
-    { path: '/business/leads', label: 'Leads', icon: 'ph-users' },
+    this.android ? this.requests : this.leads,
   ];
   readonly moreLinks = [
-    { path: '/business/patient-requests', label: 'Patient dentist requests' },
+    this.android ? this.leads : { path: '/business/patient-requests', label: 'Patient dentist requests' },
     { path: '/business/reviews', label: 'Reviews' },
     { path: '/business/analytics', label: 'Analytics' },
     { path: '/business/revenue', label: 'Revenue' },
