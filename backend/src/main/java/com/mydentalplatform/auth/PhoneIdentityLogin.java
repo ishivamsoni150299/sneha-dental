@@ -27,6 +27,14 @@ final class PhoneIdentityLogin {
         Optional<AuthUser> currentEligibleOwner(String e164, Binding expected);
     }
 
+    // Shared stores also enforce cross-process budgets and redeem inside the session transaction.
+    interface SharedStore extends IdentityStore {
+        boolean spend(String key, int max, int seconds);
+        Optional<Binding> reserve(String phone, UUID challenge);
+        ClinicLoginService.LoginResult redeem(String phone, Binding binding, UUID challenge,
+            java.util.function.Function<AuthUser, ClinicLoginService.LoginResult> issue);
+    }
+
     record Binding(UUID userId, UUID version) {}
     private record Challenge(String phone, Binding binding, UUID client, Instant expires, int attempts) {}
     private final Map<UUID, Challenge> pending = new HashMap<>();
@@ -44,6 +52,13 @@ final class PhoneIdentityLogin {
     }
 
     private boolean spend(String key, int max, int seconds, Instant now) {
+        if (identities instanceof SharedStore shared) {
+            try {
+                return shared.spend(key, max, seconds);
+            } catch (RuntimeException unavailable) {
+                return false;
+            }
+        }
         var times = budgets.computeIfAbsent(key, ignored -> new java.util.ArrayDeque<>());
         while (!times.isEmpty() && !times.getFirst().isAfter(now.minusSeconds(seconds))) times.removeFirst();
         if (times.size() >= max) return false;
@@ -62,7 +77,9 @@ final class PhoneIdentityLogin {
             || !spend("cool:" + phone, 1, 60, now) || !spend("number:" + phone, 3, 3600, now)) return id;
         pending.values().removeIf(c -> c.phone().equals(phone));
         try {
-            identities.lookup(phone).ifPresent(binding -> {
+            var enrolled = identities instanceof SharedStore shared
+                ? shared.reserve(phone, id) : identities.lookup(phone);
+            enrolled.ifPresent(binding -> {
                 provider.get().sendLogin(id, phone);
                 pending.put(id, new Challenge(phone, binding, client, now.plus(Duration.ofMinutes(5)), 0));
             });
@@ -89,7 +106,18 @@ final class PhoneIdentityLogin {
         }
         if (!approved) throw denied();
         pending.remove(id);
-        AuthUser user = identities.currentEligibleOwner(c.phone(), c.binding()).orElseThrow(PhoneIdentityLogin::denied);
+        try {
+            if (identities instanceof SharedStore shared) {
+                return shared.redeem(c.phone(), c.binding(), id, user -> issue(user, c, agent));
+            }
+            return issue(identities.currentEligibleOwner(c.phone(), c.binding())
+                .orElseThrow(PhoneIdentityLogin::denied), c, agent);
+        } catch (RuntimeException unavailable) {
+            throw denied();
+        }
+    }
+
+    private ClinicLoginService.LoginResult issue(AuthUser user, Challenge c, String agent) {
         if (!c.binding().userId().equals(user.id()) || !user.enabled() || user.passwordMigrationRequired()
             || user.passwordHash() == null || user.role() != UserRole.PATIENT
             || !clock.instant().isBefore(c.expires())) throw denied();
