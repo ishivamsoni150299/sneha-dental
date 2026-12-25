@@ -150,6 +150,7 @@ export class AdminSettingsComponent implements OnInit, OnDestroy {
   savingLogo         = signal(false);
   dirtyTabs          = signal<Set<TabId>>(new Set());
   selectedTheme      = signal<ClinicConfig['theme']>('blue');
+  readonly readingLogo = signal(false);
   logoPreview        = signal<string | null>(null);
   logoError          = signal<string | null>(null);
   voiceUsage         = signal<{ conversations: number; minutesUsed: number; minutesLimit: number } | null>(null);
@@ -533,8 +534,24 @@ export class AdminSettingsComponent implements OnInit, OnDestroy {
     }));
   }
 
+  appendTestimonial() {
+    this.addTestimonial();
+    this.focusReview(this.testimonialsArr.length - 1);
+  }
+
+  private focusReview(index: number) {
+    if (!this.android) return;
+    afterNextRender(() => {
+      const inputs = this.document.querySelectorAll<HTMLInputElement>('.brand-reviews input[formcontrolname="name"]');
+      const field = inputs[index] ?? inputs[inputs.length - 1] ?? this.document.querySelector<HTMLButtonElement>('.brand-reviews button');
+      field?.focus({ preventScroll: true });
+      field?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }, { injector: this.injector });
+  }
+
   removeTestimonial(index: number) {
     this.testimonialsArr.removeAt(index);
+    this.focusReview(index);
   }
 
   getStars(index: number): number {
@@ -705,6 +722,7 @@ export class AdminSettingsComponent implements OnInit, OnDestroy {
   }
 
   async saveTestimonials() {
+    if (this.savingTestimonials()) return;
     this.testimonialsForm.markAllAsTouched();
     if (this.testimonialsForm.invalid || !this.guardClinicId()) return;
 
@@ -784,7 +802,7 @@ export class AdminSettingsComponent implements OnInit, OnDestroy {
   }
 
   async saveTheme() {
-    if (!this.guardClinicId() || !this.guardBrandingAccess('theme controls')) return;
+    if (this.savingTheme() || !this.guardClinicId() || !this.guardBrandingAccess('theme controls')) return;
 
     this.savingTheme.set(true);
     try {
@@ -914,7 +932,15 @@ export class AdminSettingsComponent implements OnInit, OnDestroy {
     }
   }
 
+  cancelLogo() {
+    if (this.savingLogo()) return;
+    this.logoPreview.set(null);
+    this.logoError.set(null);
+    if (this.android) afterNextRender(() => this.document.querySelector<HTMLInputElement>('.brand-logo input[type=file]')?.focus(), { injector: this.injector });
+  }
+
   async onLogoFile(event: Event): Promise<void> {
+    if (this.savingLogo() || this.readingLogo()) return;
     if (!this.guardBrandingAccess('custom logo uploads')) return;
 
     const input = event.target as HTMLInputElement;
@@ -936,14 +962,17 @@ export class AdminSettingsComponent implements OnInit, OnDestroy {
       return;
     }
 
+    this.readingLogo.set(true);
     try {
       const dataUrl = await this.compressLogo(file);
       this.logoPreview.set(dataUrl);
+      if (this.android) afterNextRender(() => this.document.getElementById('logo-heading')?.focus(), { injector: this.injector });
     } catch {
       this.logoError.set('Could not read the image. Try a different file.');
+    } finally {
+      this.readingLogo.set(false);
+      input.value = '';
     }
-
-    input.value = '';
   }
 
   private compressLogo(file: File): Promise<string> {
@@ -959,24 +988,29 @@ export class AdminSettingsComponent implements OnInit, OnDestroy {
       const img = new Image();
       const url = URL.createObjectURL(file);
       img.onload = () => {
-        const maxWidth = 400;
-        const maxHeight = 160;
-        let width = img.naturalWidth;
-        let height = img.naturalHeight;
-        const ratio = Math.min(maxWidth / width, maxHeight / height, 1);
+        try {
+          const maxWidth = 400;
+          const maxHeight = 160;
+          let width = img.naturalWidth;
+          let height = img.naturalHeight;
+          const ratio = Math.min(maxWidth / width, maxHeight / height, 1);
 
-        width = Math.round(width * ratio);
-        height = Math.round(height * ratio);
+          width = Math.max(1, Math.round(width * ratio));
+          height = Math.max(1, Math.round(height * ratio));
 
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d')!;
-        ctx.drawImage(img, 0, 0, width, height);
-        URL.revokeObjectURL(url);
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d')!;
+          ctx.drawImage(img, 0, 0, width, height);
 
-        const mime = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
-        resolve(canvas.toDataURL(mime, 0.88));
+          const mime = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+          resolve(canvas.toDataURL(mime, 0.88));
+        } catch (error) {
+          reject(error);
+        } finally {
+          URL.revokeObjectURL(url);
+        }
       };
       img.onerror = () => {
         URL.revokeObjectURL(url);
@@ -988,8 +1022,9 @@ export class AdminSettingsComponent implements OnInit, OnDestroy {
 
   async saveLogo(): Promise<void> {
     const dataUrl = this.logoPreview();
-    if (!dataUrl || !this.guardClinicId() || !this.guardBrandingAccess('custom logo uploads')) return;
+    if (this.savingLogo() || !dataUrl || !this.guardClinicId() || !this.guardBrandingAccess('custom logo uploads')) return;
 
+    this.logoError.set(null);
     this.savingLogo.set(true);
     try {
       await this.store.updateClinicSettings(this.clinicId, { logoDataUrl: dataUrl });
@@ -997,7 +1032,7 @@ export class AdminSettingsComponent implements OnInit, OnDestroy {
       this.logoPreview.set(null);
       this.showToast('Logo saved - now live on your website.', 'success');
     } catch {
-      this.showToast('Failed to save logo. Try again.', 'error');
+      this.logoError.set('Logo not saved. Your preview is ready to retry.');
     } finally {
       this.savingLogo.set(false);
     }

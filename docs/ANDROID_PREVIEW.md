@@ -1,12 +1,12 @@
 # MyDentalPlatform Android phone preview
 
-This is a private sideload build of the shared Angular 20 app, package `com.mydentalplatform.preview`, version 1.15-preview (16). It uses Capacitor 7 and the existing Spring endpoints. The Android project lives on `android/test-apk` and requires no web or API deployment. The website build still uses its own index.
+This is a private sideload build of the shared Angular 20 app, package `com.mydentalplatform.preview`, version 1.16-preview (17). It uses Capacitor 7 and the existing Spring endpoints. The Android project lives on `android/test-apk` and requires no web or API deployment. The website build still uses its own index.
 
 ## Install on a test phone
 
 1. Update Android System WebView and Chrome. The manifest allows API 23 or later. Use a recent Android version with a current WebView for Angular, secure cookies and WebRTC.
-2. Download the APK directly from your private saved files. Compare its SHA-256 with the supplied checksum, for example with `sha256sum MyDentalPlatform-1.15-preview.apk` on a computer.
-3. Open the file in Files. If prompted, temporarily allow that app to install unknown apps. Tap Update over any earlier preview, or Install on a new phone. If Android refuses the update, stop and keep the existing install. Turn that permission back off after installation or cancellation. Keep Play Protect enabled. On a development device, `adb install -r MyDentalPlatform-1.15-preview.apk` is an alternative.
+2. Download the APK directly from your private saved files. Compare its SHA-256 with the supplied checksum, for example with `sha256sum MyDentalPlatform-1.16-preview.apk` on a computer.
+3. Open the file in Files. If prompted, temporarily allow that app to install unknown apps. Tap Update over any earlier preview, or Install on a new phone. If Android refuses the update, stop and keep the existing install. Turn that permission back off after installation or cancellation. Keep Play Protect enabled. On a development device, `adb install -r MyDentalPlatform-1.16-preview.apk` is an alternative.
 4. Open MyDentalPlatform. Check the directory, profile, keyboard, Back and offline indicator. Location is optional. Decline camera and microphone unless testing a permitted call. Stop before submitting forms, requesting codes, starting calls or entering booking flows that can create holds.
 
 **The installed app uses live services.** Synthetic fixtures exist only in automated tests. Use no real patient information. Do not use this preview for clinical care. The non-debuggable build uses a local Android debug signing key for testing. It has no store listing or automatic updates. A later build signed with another key requires uninstalling the preview first, which clears local app data.
@@ -42,6 +42,8 @@ CHROME_BIN=/usr/bin/chromium node scripts/android-clinic-options.mjs "$out/asset
 NORMAL_TEXT=1 CHROME_BIN=/usr/bin/chromium node scripts/android-clinic-options.mjs "$out/assets/public"
 CHROME_BIN=/usr/bin/chromium node scripts/android-contact.mjs "$out/assets/public"
 NORMAL_TEXT=1 CHROME_BIN=/usr/bin/chromium node scripts/android-contact.mjs "$out/assets/public"
+CHROME_BIN=/usr/bin/chromium node scripts/android-branding.mjs "$out/assets/public"
+NORMAL_TEXT=1 CHROME_BIN=/usr/bin/chromium node scripts/android-branding.mjs "$out/assets/public"
 ```
 
 ## Integration and test boundaries
@@ -239,3 +241,29 @@ Images compare 1.14 (f331a92, left) with 1.15 (right) at 200% CSS root font size
 Validation passed ESLint, 430 Angular tests, preview assembly and Gradle unit task, shell smoke, 59 sequential Chromium scenario groups on extracted APK assets, ZIP integrity, alignment and v1/v2 signatures. New fixtures cover default and doubled root text at 320, 360, 412 and 844 px, keyboard, Back, 503 contact retry with the same payload, exact price strings and one-line card prices. At 360 they also check pending and failed payment status reads and patient redirection with no billing read. No payment actions were invoked. At doubled text the phone error contrast was at least 5.44:1 and the three card prices were at least 6.14:1. The original signing certificate matches 1.14. APK SHA-256 80b88a01c85608486337f8effbccc5e854e43beda365768760ff0f49241cd89c.
 
 No connected device or KVM. Physical upgrade, Android font scaling, TalkBack, native keyboard, gestures, permissions and hardware Back remain unverified. Next audit the clinic branding, logo upload and testimonial editors with large text and interrupted saves, plus Mili overlap outside clinic workspaces. No checkout, plan changes or live account activity were tested.
+
+## 1.16 clinic branding, testimonials and dentist navigation
+
+Compare the extracted 1.15 assets (051c9b5, left) with 1.16 (right). Rows show the logo picker, rejected file, first theme, testimonial rating and dentist practice hours. Portrait height is 740 CSS pixels and landscape height is 390. The large-text fixture doubles the CSS root size. Each run uses local assets, a generated solid-colour PNG and intercepted requests. No public listings, media, patient accounts or reviews are edited.
+
+- At 320 with doubled root text the picker was 100 px wide and 1,434 px tall. The new picker is 220 px wide and 272 px tall. Its help lists all accepted formats and the existing 5 MB limit. The preview is local until Save & go live. Cancel returns focus to the file input. Failed saves retain the preview. Retry requires one more save, with no second file selection. Raster conversion releases the object URL on failure.
+- The theme grid now allows long labels to wrap across the card. Theme selection is announced as pressed. During save, edits cannot race the request. Theme previews still revert on leaving without saving.
+- At 320 the fifth star began at x=366 with doubled text. It now fits at x=226 with a 44 px target. The nested rating loop previously referenced the star index as the testimonial index. An explicit outer row index keeps the edit on the intended testimonial. The fixture checks that changing the fifth to four stars leaves the other four ratings at three. Adding a fifth review now focuses its name directly instead of requiring scrolling and another tap. At 320 the focused field moved from y=4,829 to y=337.
+- The 844 px dentist workspace launcher covered Call alerts. The wide header now contains a Mili home link. Narrow screens keep Account → Mili home. Enlarged text uses wrapping header and bottom navigation rows. The trade-off is scrolling to the header from lower in the page.
+
+### Android page inventory and outstanding checks
+
+The full Angular route inventory remains in USER_JOURNEY_IMPROVEMENTS.md. This list identifies material Android gaps rather than marking unvisited pages as passed.
+
+| Area | Covered by preview fixtures | Next material check |
+| --- | --- | --- |
+| Clinic settings | Profile, contact, hours, doctors, services, video, plan, theme, logo, testimonials | Social links and expired-plan recovery. Test interrupted editing across full app restart without persisting sensitive drafts. |
+| Dentist workspace | Queue, profile, hours, Back, Mili navigation | Device camera and microphone denial, video-test return, profile photo picker, larger text during verification. |
+| Patient | Discovery, booking, sign-in, visits, rescheduling and cancellation controls | Account recovery and interrupted session return at enlarged text, Android keyboard and autofill. |
+| Clinic staff | Appointments, enquiries, patients, reviews | Shared-device logout and return, queue coverage beyond API limits. |
+| Platform admin | Existing guarded routes only, no new admin-flow claims | Prioritize /business/dentists/verification and /business/patient-requests with synthetic evidence, dialogs and wrong-role access. Clinics, revenue, analytics, reviews and leads still need Android-specific coverage. |
+| Other public screens | Directory and booking regressions | Inspect Mili overlap on clinic-specific public pages, consent forms and narrow landscape layouts. |
+
+Validation passed ESLint, 430 Angular tests, Gradle assembly and preview unit task, shell smoke, 67 sequential Chromium scenario groups on extracted APK assets, ZIP integrity, alignment and v1/v2 signatures. The eight new runs cover 320/360/412 × 740 and 844 × 390 at normal and doubled root size, keyboard, Back, invalid file type, corrupt raster, synthetic PNG preview, cancel and reselect, saving controls, failed and identical retried payloads for logo, theme and testimonials, and Mili return. Oversize rejection ran at 320 and Free plan restrictions at 360. Logo error contrast measured 5.36:1 and the save action 5.17:1. The signature matches 1.15. APK SHA-256 4cf205c95b344b7403e96c1b8752d3369d898f7655912a00b40bb014fd12fda8.
+
+No connected device or KVM. Chromium's file chooser and simulated Back do not verify Android's document provider, URI access, physical upgrade, system font scaling, keyboard, TalkBack, hardware Back or media permissions. SVG, GIF, WebP and JPEG decoding were not exercised. No real testimonial, image upload or publishing request was sent.

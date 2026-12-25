@@ -529,14 +529,14 @@
       }
 
       @if (activeTab() === 'testimonials') {
-        <form [formGroup]="testimonialsForm" (ngSubmit)="saveTestimonials()"
+        <form [class.brand-reviews]="android" [formGroup]="testimonialsForm" (ngSubmit)="saveTestimonials()"
               class="bg-white rounded-2xl border border-ui-line p-6 space-y-5">
           <div class="flex items-center justify-between">
             <div>
               <h2 class="text-sm font-semibold text-ui-ink">Patient Testimonials</h2>
               <p class="text-xs text-gray-400 mt-0.5">These appear on your Testimonials page</p>
             </div>
-            <button type="button" (click)="addTestimonial()"
+            <button type="button" (click)="appendTestimonial()" [disabled]="savingTestimonials()"
                     class="text-xs text-ui-ink-muted hover:text-ui-ink font-semibold
                            border border-ui-line hover:border-ui-line-strong px-3 py-1.5 rounded-lg transition-colors">
               + Add Review
@@ -546,20 +546,20 @@
           @if (testimonialsArr.length === 0) {
             <div class="rounded-xl border-2 border-dashed border-ui-line py-8 text-center">
               <p class="text-sm text-gray-400">No testimonials yet.</p>
-              <button type="button" (click)="addTestimonial()"
+              <button type="button" (click)="appendTestimonial()" [disabled]="savingTestimonials()"
                       class="mt-2 text-sm text-blue-600 font-semibold hover:underline">
                 + Add your first patient review
               </button>
             </div>
           }
 
-          <div formArrayName="testimonials" class="space-y-4">
-            @for (_ of testimonialsArr.controls; track $index) {
+          <fieldset [disabled]="savingTestimonials()" formArrayName="testimonials" class="space-y-4">
+            @for (_ of testimonialsArr.controls; track $index; let reviewIndex = $index) {
               <div [formGroupName]="$index"
                    class="border border-ui-line rounded-xl p-4 space-y-3 bg-ui-muted">
                 <div class="flex items-center justify-between">
                   <span class="text-xs font-semibold text-gray-500">Review {{ $index + 1 }}</span>
-                  <button type="button" (click)="removeTestimonial($index)"
+                  <button type="button" (click)="removeTestimonial($index)" [attr.aria-label]="'Remove review ' + ($index + 1)"
                           class="text-xs text-red-400 hover:text-red-600 font-medium transition-colors flex items-center gap-1">
                     <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                       <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
@@ -589,19 +589,19 @@
                   <!-- Star rating picker -->
                   <div class="sm:col-span-2">
                     <label class="block text-xs font-semibold text-ui-ink-muted mb-2">Rating</label>
-                    <div class="flex items-center gap-1">
+                    <div class="flex items-center gap-1" [class.brand-stars]="android" role="group" aria-label="Rating">
                       @for (star of STARS; track star) {
-                        <button type="button" (click)="setStars($index, star)"
+                        <button type="button" (click)="setStars(reviewIndex, star)" [attr.aria-pressed]="getStars(reviewIndex) === star"
                                 [attr.aria-label]="'Rate ' + star + ' star' + (star === 1 ? '' : 's')"
                                 class="transition-transform hover:scale-110 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-1">
                           <svg class="w-7 h-7 transition-colors"
-                               [class]="star <= getStars($index) ? 'text-amber-400' : 'text-gray-200'"
+                               [class]="star <= getStars(reviewIndex) ? 'text-amber-400' : 'text-gray-200'"
                                fill="currentColor" viewBox="0 0 24 24">
                             <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
                           </svg>
                         </button>
                       }
-                      <span class="ml-2 text-xs font-semibold text-gray-500">{{ getStars($index) }}/5</span>
+                      <span class="ml-2 text-xs font-semibold text-gray-500">{{ getStars(reviewIndex) }}/5</span>
                     </div>
                     <!-- Hidden form control still holds the value -->
                     <input formControlName="rating" type="hidden"/>
@@ -616,7 +616,7 @@
                         {{ testimonialsArr.at($index).get('review')?.value?.length || 0 }}/250
                       </span>
                     </div>
-                    <textarea formControlName="review" rows="3"
+                    <textarea aria-label="Review Text" formControlName="review" rows="3"
                               maxlength="250"
                               placeholder="The doctor was very gentle and explained everything clearly…"
                               class="w-full text-sm border rounded-lg px-3 py-2 focus:outline-none focus:ring-1 resize-none transition-colors"
@@ -631,7 +631,7 @@
                 </div>
               </div>
             }
-          </div>
+          </fieldset>
 
           <div class="flex justify-end pt-1">
             <button type="submit" [disabled]="savingTestimonials()"
@@ -765,7 +765,7 @@
       <!-- ── Theme ────────────────────────────────────────────────────────── -->
       @if (activeTab() === 'theme') {
         @if (canManageBranding) {
-        <div class="bg-white rounded-2xl border border-ui-line p-6 space-y-6">
+        <div [class.brand-theme]="android" class="bg-white rounded-2xl border border-ui-line p-6 space-y-6">
           <div class="flex items-start justify-between gap-4">
             <div>
               <h2 class="text-sm font-semibold text-ui-ink">Clinic Theme</h2>
@@ -797,7 +797,8 @@
 
           <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
             @for (opt of themeOptions; track opt.value) {
-              <button type="button" (click)="pickTheme(opt.value)"
+              <button type="button" (click)="pickTheme(opt.value)" [disabled]="savingTheme()"
+                      [attr.aria-pressed]="selectedTheme() === opt.value" [attr.aria-label]="opt.label"
                       class="relative rounded-2xl overflow-hidden border-2 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
                       [class]="selectedTheme() === opt.value
                         ? 'border-gray-900 shadow-lg scale-[1.02]'
@@ -917,7 +918,7 @@
       <!-- ── Logo ──────────────────────────────────────────────────────────── -->
       @if (activeTab() === 'logo') {
         @if (canManageBranding) {
-        <div class="bg-white rounded-2xl border border-ui-line p-6 space-y-6">
+        <div [class.brand-logo]="android" class="bg-white rounded-2xl border border-ui-line p-6 space-y-6">
 
           <div>
             <h2 class="text-sm font-semibold text-ui-ink">Clinic Logo</h2>
@@ -942,7 +943,7 @@
                     <img [src]="cfg.logoDataUrl" alt="Current logo dark"
                          class="h-8 max-w-full object-contain brightness-0 invert">
                   </div>
-                  <button type="button" (click)="removeLogo()" [disabled]="savingLogo()"
+                  <button type="button" (click)="removeLogo()" [disabled]="savingLogo() || readingLogo() || !!logoPreview()"
                           class="w-full text-xs font-semibold text-red-600 hover:text-red-700 bg-red-50
                                  hover:bg-red-100 border border-red-100 px-4 py-2 rounded-xl transition-all
                                  disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5">
@@ -975,7 +976,7 @@
 
             <!-- New upload preview -->
             <div class="rounded-2xl border border-ui-line bg-ui-muted p-5">
-              <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-3">New Logo Preview</p>
+              <p id="logo-heading" tabindex="-1" class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-3">{{ logoPreview() ? 'New logo preview' : 'New logo' }}</p>
               @if (logoPreview()) {
                 <div class="flex flex-col items-center gap-4">
                   <!-- White bg preview -->
@@ -1005,7 +1006,7 @@
                       Save & go live
                     }
                   </button>
-                  <button type="button" (click)="logoPreview.set(null)"
+                  <button type="button" (click)="cancelLogo()" [disabled]="savingLogo()"
                           class="w-full text-xs font-medium text-gray-500 hover:text-ui-ink-soft transition-colors">
                     Cancel
                   </button>
@@ -1020,13 +1021,14 @@
                       <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/>
                     </svg>
                   </div>
-                  <div class="text-center">
+                  <div class="text-center" role="status">
                     <p class="text-sm font-semibold text-ui-ink-soft group-hover:text-blue-700 transition-colors">
-                      Click to upload
+                      {{ readingLogo() ? 'Reading image…' : 'Choose logo' }}
                     </p>
-                    <p class="text-xs text-gray-400 mt-0.5">PNG, JPG, SVG, WebP · Max 5 MB</p>
+                    <p id="logo-help" class="text-xs text-gray-400 mt-0.5">PNG, JPG, SVG, WebP or GIF · Max 5 MB</p>
                   </div>
-                  <input type="file" class="sr-only" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif"
+                  <input type="file" class="sr-only" aria-label="Choose logo" [disabled]="readingLogo() || savingLogo()"
+                         [attr.aria-describedby]="logoError() ? 'logo-help logo-error' : 'logo-help'" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif"
                          (change)="onLogoFile($event)">
                 </label>
               }
@@ -1035,7 +1037,7 @@
 
           <!-- Error message -->
           @if (logoError()) {
-            <div class="flex items-center gap-2 bg-red-50 border border-red-100 rounded-xl px-4 py-3 text-sm text-red-600">
+            <div id="logo-error" role="alert" class="flex items-center gap-2 bg-red-50 border border-red-100 rounded-xl px-4 py-3 text-sm text-red-600">
               <svg class="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
               </svg>

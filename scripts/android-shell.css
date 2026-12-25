@@ -464,3 +464,50 @@ html[data-mdp-android]:has(app-clinic-workspace) .mili-launcher { display:none !
 @media (max-height:450px) {
   app-clinic-workspace .admin-topbar { position:relative; }
 }
+
+/* Let enlarged labels use the full card instead of the space left by nested padding. */
+.clinic-settings-shell :is(.brand-logo,.brand-theme,.brand-reviews) { padding:10px; }
+.brand-logo > .grid, .brand-theme > .grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr)); gap:12px; }
+.brand-logo > .grid > div, .brand-theme > div:not(.grid),
+.brand-reviews fieldset > div { padding:10px; min-width:0; }
+.brand-logo label:has(input[type=file]) { padding:12px; height:auto; gap:8px; border-color:var(--ui-primary); }
+.brand-logo label:focus-within { outline:3px solid var(--ui-primary); outline-offset:2px; }
+.brand-logo #logo-error { color:var(--ui-danger); padding:10px; }
+.brand-logo #logo-error svg { display:none; }
+.brand-logo button, .brand-reviews button:not(.brand-stars button), .brand-theme button:not([aria-pressed]) {
+  padding:8px; min-height:44px; white-space:normal; max-width:100%;
+}
+:is(.brand-logo,.brand-theme,.brand-reviews) :is(.text-gray-400,.text-gray-500) { color:var(--ui-ink-soft); }
+.brand-reviews fieldset { min-width:0; }
+.brand-reviews .justify-between, .brand-theme .justify-between { flex-wrap:wrap; gap:6px; }
+.brand-reviews :is(input,textarea) { padding:8px; min-width:0; }
+.brand-reviews .brand-stars { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:0; max-width:300px; }
+.brand-stars button { min-height:44px; display:grid; place-items:center; }
+.brand-stars button svg { width:28px; height:28px; stroke:var(--ui-ink-soft); stroke-width:1; }
+.brand-stars span { grid-column:1/-1; margin:0; text-align:center; }
+.brand-reviews :is(.text-red-400,.text-red-500) { color:var(--ui-danger); }
+.brand-theme .bg-gradient-to-br > .flex { flex-wrap:wrap; gap:10px; }
+.brand-theme .bg-gradient-to-br .flex-1 { flex:1 1 12rem; }
+.brand-theme .truncate { white-space:normal; }
+.brand-theme button[aria-pressed] > .text-left { padding:10px; }
+.brand-theme button[aria-pressed] > .text-left > div { display:grid; grid-template-columns:1fr auto; }
+.brand-theme button[aria-pressed] span.rounded-full { display:none; }
+.brand-theme button[aria-pressed] .w-28 { max-width:80%; }
+html[data-mdp-android]:has(.professional-workspace) .mili-launcher { display:none !important; }
+@media (max-width:767px) { .professional-workspace .dentist-mili { display:none; } }
+@media (max-height:450px) { .professional-workspace > .ui-topbar { position:relative; } }
+.professional-workspace .ui-topbar > div { flex-wrap:wrap; position:relative; }
+.professional-workspace .professional-account { position:static; }
+.professional-workspace .professional-account > div {
+  right:12px; min-width:0; width:min(19rem,calc(100vw - 24px)); max-height:56dvh; overflow-y:auto;
+}
+.professional-workspace .professional-account .ui-btn { padding:8px; height:auto; min-height:44px; white-space:normal; }
+@media (max-width:767px) {
+  .professional-workspace .professional-workspace-tabs { container-type:inline-size; grid-template-columns:repeat(6,minmax(0,1fr)); }
+  .professional-workspace .professional-workspace-tabs button { grid-column:span 2; }
+  @container (max-width:18rem) {
+    .professional-workspace .professional-workspace-tabs button { grid-column:span 3; padding:4px; min-height:44px; }
+    .professional-workspace .professional-workspace-tabs button:first-child { grid-column:span 6; }
+    .professional-workspace .professional-workspace-tabs button i { display:none; }
+  }
+}

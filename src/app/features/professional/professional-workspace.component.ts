@@ -36,6 +36,9 @@ interface Practice { id: string; name: string; city: string; status: string; sch
               </button>
             }
           </nav>
+          @if (android) {
+            <a routerLink="/mili" class="ui-btn ui-btn-ghost dentist-mili">Mili home</a>
+          }
           <details #accountMenu class="professional-account relative" (keydown.escape)="accountMenu.open = false; accountToggle.focus()"><summary #accountToggle class="ui-btn ui-btn-ghost cursor-pointer">Account<i class="ph ph-caret-down" aria-hidden="true"></i></summary><div class="ui-card absolute right-0 z-50 mt-2 grid min-w-52 gap-1 p-2"><a routerLink="/mili" (click)="accountMenu.open = false" class="ui-btn ui-btn-ghost">Mili home</a><a routerLink="/professional/video-test" (click)="accountMenu.open = false" class="ui-btn ui-btn-ghost">Test video call</a><a routerLink="/account/recovery" (click)="accountMenu.open = false" class="ui-btn ui-btn-ghost">Account recovery</a><button (click)="logout()" class="ui-btn ui-btn-ghost">Sign out</button></div></details>
         </div>
       </header>
