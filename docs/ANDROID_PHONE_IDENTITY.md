@@ -30,3 +30,13 @@ Use 1.18 a5bda3d for the visual baseline. Check 320, 360, 412 and short landscap
 | Platform admin | More sheet, verification evidence and decision dialogs, request status retry. Back closes the top layer and restores focus without acting on a record. |
 
 Do not replace the shell's existing modal, visit, booking, filter or setup Back handling with unconditional history navigation. Test native WebView launch, IME, system bars, hardware Back and upgrade on an attached device separately from Chromium.
+
+## Local backend integration after 1.18
+
+PhoneIdentityLogin is an unregistered Java service. No HTTP endpoint, Spring bean, database change, new credential or provider configuration is present. A provider must explicitly approve the transaction and normalized Indian destination. The store contract requires a separately enrolled binding and a fresh eligible owner check. A missing provider or binding, changed owner, revoked binding, outage, lockout, expired challenge, untrusted client or privileged role cannot issue a session. The integration is deliberately limited to eligible existing patient accounts with a password. It never creates accounts, trusts a contact number, upgrades a role or sets a verified flag.
+
+Run from backend with JDK 25 and Maven using `./mvnw -Dtest=PhoneIdentityLoginTest,IndianPhoneNumberTest,ClinicLoginServiceTest,TestPhoneOtpTest test`. The identity tests exercise ClinicLoginService.verifiedLogin and TokenService using an ephemeral local JWT key, simulated provider and binding records, and a mocked refresh repository. They do not test the HTTP cookie, durable writes or a live SMS service.
+
+Do not register this prototype in a production context. Synchronous provider dispatch can disclose a timing difference and blocks the single-process lock. Process-local limits reset on restart. Before connecting a client, implement the uniform queue, bounded distributed storage, independent audited enrollment and reauthentication, atomic version checks inside the session transaction, risk controls and multi-instance tests above. Retain password access until migration, recovery and privileged-role assurance are separately approved.
+
+Offline validation passed 16 policy model assertions and 17 focused Java tests including seven PhoneIdentityLogin cases. Two concurrent redemptions issued only one synthetic session family.
