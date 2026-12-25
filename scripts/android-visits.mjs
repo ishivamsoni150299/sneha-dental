@@ -15,7 +15,7 @@ const records=[{...visit,id:'v3',status:'completed',date:date(-2),clinicName:'Pa
   {...visit,id:'v2',status:'pending',date:date(5),clinicName:'Later Clinic',consultationMode:'in_person'},visit];
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});
 try {
-  for(const width of [360,320,412,740]){
+  for(const width of [412,320,740,360]){
     const page=await browser.newPage({viewport:{width,height:width===740?360:740},serviceWorkers:'block',isMobile:true,reducedMotion:'reduce'});
     page.setDefaultTimeout(9000);
     let mode='visits',role='patient',sessions=0;
@@ -48,6 +48,19 @@ try {
     await join.waitFor();
     console.log(width,'time', (await first.locator('.patient-visit-time').boundingBox()).y,'join',(await join.boundingBox()).y);
     if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'-'+width+'.png'});
+    const tabs=page.locator('.patient-tab-bar');
+    if(!process.env.BASELINE){
+      const action=await join.boundingBox();
+      assert.ok(action.y>=0 && action.y+action.height<=(await tabs.boundingBox()).y);
+    }
+    const disclosure=first.locator('summary');
+    await disclosure.evaluate(el=>el.scrollIntoView({block:'center'}));
+    await disclosure.press('Enter');
+    await first.getByText('FIXTURE-01').waitFor();
+    await page.waitForTimeout(200);
+    if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'-detail-'+width+'.png'});
+    await page.evaluate(()=>window.backPress({canGoBack:true}));
+    await page.evaluate(()=>window.scrollTo(0,0));
     const menu=page.getByRole('button',{name:'Open navigation menu'});
     const account=page.locator('.patient-visits-heading summary');
     for(const target of [menu,account,join]){
@@ -59,6 +72,22 @@ try {
     await page.evaluate(()=>window.backPress({canGoBack:true}));
     await page.locator('#platform-mobile-menu').waitFor({state:'detached'});
     await page.evaluate(()=>document.documentElement.style.fontSize='200%');
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+    if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'-text-'+width+'.png'});
+    {
+      await disclosure.focus();
+      await page.keyboard.press('Tab');
+      assert.ok(await join.evaluate(el=>document.activeElement===el));
+      if(process.env.SHOTS){
+        await page.waitForTimeout(400);
+        await page.screenshot({path:process.env.SHOTS+'-focus-'+width+'.png'});
+      }
+      console.log('bounds',await join.boundingBox(),await tabs.boundingBox());
+      if(!process.env.BASELINE)await page.waitForFunction(()=>{
+        const rect=document.activeElement.getBoundingClientRect();
+        return rect.top>=0 && rect.bottom<=document.querySelector('.patient-tab-bar').getBoundingClientRect().top;
+      });
+    }
     await account.press('Enter');
     await page.getByRole('button',{name:'Sign out',exact:true}).waitFor();
     if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'-large-'+width+'.png'});
@@ -71,7 +100,12 @@ try {
     if(!process.env.BASELINE)assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     await page.evaluate(()=>window.backPress({canGoBack:true}));
     assert.ok(await account.evaluate(el=>!el.parentElement.open && document.activeElement===el));
-    await page.evaluate(()=>{document.documentElement.style.fontSize='';window.scrollTo(0,0);});
+    await page.evaluate(async()=>{
+      document.documentElement.style.fontSize='';
+      await document.fonts.ready;
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+      window.scrollTo({top:0,behavior:'instant'});
+    });
     if(process.env.BASELINE){await page.close();continue;}
     assert.match(await first.innerText(),/Example Dental/);
     assert.match(await first.innerText(),/Confirmed/);
@@ -83,9 +117,13 @@ try {
     const button=name=>first.getByRole('button',{name,exact:true});
     const cancel=button('Cancel'), change=button('Change time');
     const box=await cancel.boundingBox();
+    console.log(width,'cancel',box,await tabs.boundingBox());
     assert.ok(box.height>=44 && (width===740 || box.y+box.height<=(await page.locator('.patient-tab-bar').boundingBox()).y));
     await first.locator('summary').press('Enter');
     await first.getByText('FIXTURE-01').waitFor();
+    await cards.nth(1).locator('summary').press('Enter');
+    await back();
+    assert.ok(await cards.nth(1).locator('summary').evaluate(el=>!el.parentElement.open && document.activeElement===el));
     await back();
     await first.getByText('FIXTURE-01').waitFor({state:'hidden'});
     await cancel.press('Enter');

@@ -360,3 +360,15 @@ Comparison images show 1.21 on the left and 1.22 on the right. Top rows use norm
 Only isolated test PostgreSQL uses the new phone change code. See ANDROID_PHONE_IDENTITY.md for gates. No pilot or SMS capability is enabled. No physical device or KVM was present. Browser checks use extracted APK assets, intercepted responses, simulated Back and CSS text scaling. Native installation, hardware navigation, keyboard, TalkBack, system font scaling and live sessions remain unverified.
 
 Verified ESLint, 437 Angular tests, 29 focused Java tests, Gradle assembly and preview unit task, application shell, 36 packaged browser groups, ZIP integrity, alignment, signing v1 and v2, and certificate continuity. SHA-256 c97a0db778607e37a9b6e37b80de5335b7a8dedd16ea7d77045ce7b15faa5c8f.
+
+### Android 1.23-preview · versionCode 24
+
+In 740 × 360 landscape the fixture's explicit Join video call action moved from y368 to y175 with a 52 px height. It fits above the y298 tab bar without scrolling. The clinic, status, time, doctor and join window remain visible. The visit still takes one deliberate tap to open the call flow. Nothing grants media permissions or changes session, eligibility, consent or booking behavior. A long label, open editor, extra notice or large font may require scrolling. The 320, 360 and 412 × 740 portrait positions are unchanged.
+
+Visit details now has a 48 px disclosure target. Opening a detail brings it into view. Back closes the focused or latest open disclosure and returns focus instead of closing an unrelated earlier card. Call dialogs and pending changes retain priority. Comparisons show 1.22 left and 1.23 right, with normal, expanded detail and doubled root text rows. All captures use extracted app bundles and synthetic fixtures in Chromium with reduced motion. Native WebView, physical Back, IME, TalkBack, device font settings, permission prompts and installation are pending device checks.
+
+The test-only delivery harness and provider acceptance checklist are described in ANDROID_PHONE_IDENTITY.md. Live access remains unchanged. No provider, pilot or deployment has been enabled.
+
+At 200% a timing-sensitive focus check initially left Join below the fixed tabs. The shell now brings offscreen visit controls into view. The test waits for reflow after text changes and verifies Tab from details to Join. The settled baseline also passed this focus step. The third comparison row shows keyboard focus at doubled text. Long content can still require manual scrolling.
+
+ESLint, 437 Angular tests, 32 focused Java tests, Gradle assembly and preview unit task, shell integrity, 36 final packaged browser groups, ZIP, alignment and original v1/v2 certificate checks passed. SHA-256 59041d86ac4d55e9100860e664640aee8ad4a796f22371385633ca9dc390d3a3.

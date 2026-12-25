@@ -15,6 +15,15 @@ window.addEventListener('offline', updateConnection);
 window.addEventListener('pageshow', updateConnection);
 document.addEventListener('visibilitychange', updateConnection);
 
+// Multiple disclosures can be compared. Back should close the last one opened.
+let visitSequence = 0;
+document.addEventListener('toggle', event => {
+  const panel = event.target;
+  if (!panel.matches('.patient-visit-card details')) return;
+  if (!panel.open) return;
+  panel.dataset.visitSequence = String(++visitSequence);
+  panel.scrollIntoView({block:'nearest', behavior:'instant'});
+}, true);
 function dismissVisitPanel() {
   const keep = document.querySelector('.patient-visit-card [data-visit-keep]');
   if (!keep) return false;
@@ -69,7 +78,10 @@ app?.addListener('backButton', ({ canGoBack }) => {
     return;
   }
   if (dismissVisitPanel()) return;
-  const visit = document.querySelector('.patient-visit-card details[open] > summary, .professional-visit-card details[open] > summary, .clinic-inbox details[open] > summary');
+  const visit = document.activeElement?.closest('.patient-visit-card details[open]')?.querySelector('summary') ||
+    Array.from(document.querySelectorAll('.patient-visit-card details[open]'))
+      .sort((a,b) => Number(b.dataset.visitSequence) - Number(a.dataset.visitSequence))[0]?.querySelector('summary') ||
+    document.querySelector('.patient-visit-card details[open] > summary, .professional-visit-card details[open] > summary, .clinic-inbox details[open] > summary');
   if (visit) {
     visit.parentElement.open = false;
     visit.focus();
@@ -104,4 +116,19 @@ app?.addListener('backButton', ({ canGoBack }) => {
   } else {
     app.minimizeApp();
   }
+});
+
+// Android WebView can move keyboard focus without scrolling past the fixed tabs.
+document.addEventListener('focusin', event => {
+  const control = event.target;
+  if (!control.closest('.patient-visit-card') || control.closest('dialog')) return;
+  requestAnimationFrame(() => {
+    if (control !== document.activeElement) return;
+    const tabs = document.querySelector('.patient-tab-bar')?.getBoundingClientRect();
+    const bottom = tabs?.height ? Math.min(innerHeight,tabs.top) : innerHeight;
+    const rect = control.getBoundingClientRect();
+    if ((control.matches(':focus-visible') || rect.bottom <= 0 || rect.top >= bottom) && (rect.top < 4 || rect.bottom > bottom - 4)) {
+      window.scrollBy({top:rect.top - Math.max(4,(bottom-rect.height)/2),behavior:'instant'});
+    }
+  });
 });

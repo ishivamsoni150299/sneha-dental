@@ -683,3 +683,27 @@ html[data-mdp-android] app-password-login #auth-password + button { position:sta
   html[data-mdp-android] .patient-visits-toolbar .ui-btn,
   html[data-mdp-android] .patient-visit-card .ui-btn { height:auto; white-space:normal; overflow-wrap:anywhere; }
 }
+
+/* Use the unused right half of short, wide screens for an explicit join.
+   A large root font or an open edit panel keeps the single-column flow. */
+@media (max-width:767px) and (orientation:landscape) {
+  html[data-mdp-android] .patient-visits-content { container-type:inline-size; }
+  html[data-mdp-android] .patient-visits-heading:has(details:not([open])) {
+    display:flex; flex-wrap:wrap; align-items:center; gap:4px 16px; padding-inline-start:70px;
+  }
+  html[data-mdp-android] .patient-visits-heading:has(details:not([open])) > div { display:contents; }
+  html[data-mdp-android] .patient-visits-heading details:not([open]) { order:1; }
+  html[data-mdp-android] .patient-visits-description { min-width:0; overflow-wrap:anywhere; }
+  @container (min-width:34rem) {
+    html[data-mdp-android] .patient-visit-card:has(> .patient-visit-actions:nth-child(3) > app-video-consultation > button) {
+      display:grid; grid-template-columns:minmax(0, 1.25fr) minmax(0, 1fr); align-items:start;
+    }
+    html[data-mdp-android] .patient-visit-card > :not(.patient-visit-actions):not(:has(.patient-visit-time)) { grid-column:1/-1; }
+    html[data-mdp-android] .patient-visit-card > div:first-child { padding-block:6px; }
+    html[data-mdp-android] .patient-visit-actions { padding-top:10px; }
+    html[data-mdp-android] .patient-visit-actions > app-video-consultation { min-width:0; }
+  }
+}
+html[data-mdp-android] .patient-visit-card summary { min-height:48px; }
+html[data-mdp-android] .patient-visit-card details { margin-top:0; }
+html[data-mdp-android] .patient-visit-card details[open] { scroll-margin-block:8px 88px; }
