@@ -58,6 +58,11 @@ export class MarketplaceBookingComponent implements OnInit {
   readonly videoReady = signal(false);
   readonly videoUnavailable = signal(false);
   readonly isIndependent = computed(() => Boolean(this.clinic()?.isIndependent));
+  readonly profileRoute = computed<readonly string[]>(() => {
+    const current = this.clinic();
+    if (!current?.marketplaceSlug) return ['/dentists'];
+    return [current.profileEntity === 'dentist' || current.isIndependent ? '/dentist' : '/clinic', current.marketplaceSlug];
+  });
   readonly providerName = computed(() => {
     const name = this.clinic()?.name ?? '';
     return this.isIndependent() ? name.replace(/\b[a-z]/g, letter => letter.toUpperCase()) : name;

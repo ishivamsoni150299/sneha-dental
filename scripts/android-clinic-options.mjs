@@ -25,7 +25,7 @@ try {
         return route.fulfill({status:writes.length===1?503:200,json:{}});
       }
       if(p==='/api/clinics/current/video-settings'){
-        if(req.method()==='GET'){reads++;await new Promise(resolve=>setTimeout(resolve,180));return route.fulfill({status:fail?503:200,json:{enabled:false,providerReady:ready,fee:500}});}
+        if(req.method()==='GET'){reads++;await new Promise(resolve=>setTimeout(resolve,400));return route.fulfill({status:fail?503:200,json:{enabled:false,providerReady:ready,fee:500}});}
         assert.equal(req.method(),'PUT');videos.push(req.postDataJSON());
         return route.fulfill({status:videos.length===1?503:200,json:{message:'Fixture unavailable'}});
       }
