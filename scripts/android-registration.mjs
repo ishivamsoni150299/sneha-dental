@@ -88,7 +88,7 @@ try {
     assert.equal(await consent.isChecked(),false);
     await page.evaluate(()=>document.documentElement.style.fontSize='200%');
     await snap('large');
-    await page.getByRole('button',{name:'Use email instead'}).click();
+    await page.getByRole('button',{name:'Continue with email'}).click();
     await email.waitFor();
     assert.deepEqual(errors,[]);
     assert.equal(starts,2);assert.equal(checks,2);

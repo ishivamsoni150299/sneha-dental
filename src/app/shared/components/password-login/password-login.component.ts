@@ -112,7 +112,7 @@ export class PasswordLoginComponent implements OnChanges {
     return this.portal() === 'patient' && !this.signup() && !this.accountCreated() &&
       !this.emailMode() && !!this.auth.phoneLoginEnabled?.();
   }
-  phoneAvailable() { return !!this.auth.phoneLoginEnabled?.(); }
+  phoneAvailable() { return this.portal() === 'patient' && !!this.auth.phoneLoginEnabled?.(); }
   returnToPhone() {
     if (this.busy()) return;
     this.form.reset(); this.error.set(''); this.emailMode.set(false);

@@ -42,6 +42,11 @@ try {
         assert.deepEqual(req.postDataJSON(),{phone:'+91'+fixture});
         return route.fulfill({status:202,json:{challengeId:handle,expiresInSeconds:300,resendAfterSeconds:60}});
       }
+      if(path==='/api/auth/phone-login/retry' && enabled && req.method()==='POST'){
+        starts++;
+        assert.deepEqual(req.postDataJSON(),{phone:'+91'+fixture,challengeId:handle});
+        return route.fulfill({status:202});
+      }
       if(path==='/api/auth/phone-login/verify' && enabled && req.method()==='POST'){
         checks++;
         assert.deepEqual(req.postDataJSON(),{phone:'+91'+fixture,code:'123456',challengeId:handle});
@@ -94,7 +99,12 @@ try {
     await snap('email');
     enabled=!process.env.BASELINE;
     if(enabled){
-      await page.reload();
+      for(const path of ['/business/clinics','/business/clinic/dashboard','/professional/workspace']){
+        await page.goto(origin+'/account?returnUrl='+encodeURIComponent(path));
+        await email.waitFor();
+        assert.equal(await number.count(),0);
+      }
+      await page.goto(origin+'/account');
       await number.waitFor();
       await snap('phone');
       await page.evaluate(()=>document.documentElement.style.setProperty('font-size','200%','important'));
@@ -102,11 +112,11 @@ try {
       await page.evaluate(()=>document.documentElement.style.removeProperty('font-size'));
       const prefix=page.locator('.phone-number span');
       assert.ok(await prefix.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
-      for(const el of [number,btn('Send code'),btn('Use email instead')]){
+      for(const el of [number,btn('Send code'),btn('Continue with email')]){
         const box=await el.boundingBox();
         assert.ok(box.height>=48&&box.width>=48);
       }
-      await btn('Use email instead').click();
+      await btn('Continue with email').click();
       await email.waitFor();
       await btn('Use mobile number').click();
       await number.fill('123'); await number.press('Enter');
@@ -124,6 +134,7 @@ try {
       await page.waitForFunction(()=>document.querySelector('[data-resend]')?.disabled);
       await page.waitForFunction(()=>document.activeElement?.id==='mobile-code');
       assert.equal(starts,2);
+      assert.ok(Number((await page.locator('#code-help').innerText()).match(/(\d+)s/)[1])<=239);
       await verify();
       const alert=page.locator('.phone-login [role=alert]');
       await alert.waitFor();

@@ -19,7 +19,7 @@ import { AuthFacade } from '../../../core/services/auth-facade.service';
           <input id="mobile-login" type="tel" inputmode="tel" autocomplete="tel-national" enterkeyhint="send"
             aria-describedby="mobile-help" class="ui-field" [formControl]="number" [readOnly]="busy()" maxlength="18" [attr.aria-invalid]="!!error()">
         </div>
-        <p id="mobile-help" class="ui-helper">{{ register() ? 'New patients only. If you already have an account, choose Sign in.' : 'Use the Indian mobile number linked to your patient account.' }}</p>
+        <p id="mobile-help" class="ui-helper">{{ register() ? 'New patients only. If you already have an account, choose Sign in.' : 'Enter your linked Indian mobile number for patient sign-in.' }}</p>
         @if (register()) {
           <label class="flex min-h-12 items-center gap-3">
             <input type="checkbox" class="shrink-0" [formControl]="consent" [attr.disabled]="busy() ? true : null" data-registration-consent>
@@ -53,7 +53,7 @@ import { AuthFacade } from '../../../core/services/auth-facade.service';
           {{ wait() ? 'Resend in ' + wait() + 's' : 'Resend code' }}
         </button>
       }
-      <button type="button" class="ui-link" [disabled]="busy()" (click)="fallback.emit()">Use email instead</button>
+      <button type="button" class="ui-link text-sm justify-self-center" [disabled]="busy()" (click)="fallback.emit()">Continue with email</button>
     </form>
     }
   `,
@@ -138,7 +138,9 @@ export class PhoneLoginComponent {
     const timeout = setTimeout(cancel,30000);
     this.abort.signal.addEventListener('abort',cancel);
     try {
-      const result = await this.auth.patientPhoneRequest(verify ? 'verify' : 'start', `+91${this.digits()}`,
+      const retrying = !verify && !this.register() && !!this.challenge() && this.remaining() > 0;
+      const requestedAt = this.elapsed();
+      const result = await this.auth.patientPhoneRequest(verify ? 'verify' : retrying ? 'retry' : 'start', `+91${this.digits()}`,
         controller.signal, this.challenge(), this.code.value, this.register() ? 'patient-v1' : undefined);
       if (this.destroy.destroyed) return;
       this.code.reset();
@@ -148,7 +150,8 @@ export class PhoneLoginComponent {
       }
       if (!result) { this.success.emit(); return; }
       const now = this.elapsed();
-      this.expiry.set(now+result.ttl*1000); this.resend.set(now+result.retry*1000);
+      if (!retrying) this.expiry.set(requestedAt+result.ttl*1000);
+      this.resend.set(now+result.retry*1000);
       this.now.set(now); this.challenge.set(result.id); this.focus('#mobile-code');
     } catch (err) {
       if (this.destroy.destroyed) return;

@@ -25,7 +25,7 @@
           @if (accountType() === type.id) { <p class="ui-helper account-type-help">{{ type.help }}</p> }
         }
       }
-      <app-password-login [portal]="signup() ? accountType() : 'patient'" [signup]="signup()" (authenticated)="onAuthenticated($event)" />
+      <app-password-login [portal]="signup() ? accountType() : workSignIn() ? 'platform' : 'patient'" [signup]="signup()" (authenticated)="onAuthenticated($event)" />
       @if (!auth.isAuthenticated && !loginForm()?.accountCreated()) {
         <div class="ui-auth-footer">
           {{ signup() ? 'Already have an account?' : 'New here?' }}

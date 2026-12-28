@@ -58,18 +58,19 @@ export class AuthFacade {
     return this.currentUser() !== null;
   }
 
-  async patientPhoneRequest(action: 'start' | 'verify', phone: string, signal: AbortSignal,
+  async patientPhoneRequest(action: 'start' | 'retry' | 'verify', phone: string, signal: AbortSignal,
     challengeId?: string, code?: string, registrationConsent?: 'patient-v1') {
     const generation = this.sessionGeneration;
     const registration = registrationConsent !== undefined;
     const valid = () => this.phoneEnabled() && (!registration || (registrationConsent === 'patient-v1' && this.registrationEnabled()))
       && !this.currentUser() && !signal.aborted && generation === this.sessionGeneration;
     if (!valid()) throw new Error('Unavailable');
+    if (action === 'retry' && (!challengeId || registration)) throw new Error('Unavailable');
     const path = registration ? 'phone-registration' : 'phone-login';
     const response = await fetch(`/api/auth/${path}/${action}`, {
       method: 'POST', credentials: 'include', cache: 'no-store', redirect: 'error',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({phone, consentVersion: registrationConsent, ...(action === 'verify' ? {challengeId, code} : {})}), signal,
+      body: JSON.stringify({phone, consentVersion: registrationConsent, ...(action === 'start' ? {} : {challengeId}), ...(action === 'verify' ? {code} : {})}), signal,
     });
     if (!valid()) throw new Error('Unavailable');
     if (response.status === 429) {
@@ -77,6 +78,10 @@ export class AuthFacade {
       throw Object.assign(new Error('Wait before trying again.'), {
         retry: Number.isSafeInteger(retry) && retry > 0 ? retry : 60,
       });
+    }
+    if (action === 'retry') {
+      if (response.status !== 202 || !challengeId) throw new Error('Unavailable');
+      return {id:challengeId, ttl:0, retry:60};
     }
     if (registration && action === 'verify') {
       if (response.status !== 204) throw new Error('Unavailable');

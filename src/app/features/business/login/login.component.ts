@@ -16,6 +16,7 @@ export class LoginComponent implements OnInit {
   private readonly router = inject(Router);
   readonly auth = inject(AuthFacade);
   private readonly destroyRef = inject(DestroyRef);
+  readonly workSignIn = signal(false);
   readonly signup = signal(false);
   readonly accountType = signal<AccountType>('patient');
   readonly ready = signal(false);
@@ -30,6 +31,8 @@ export class LoginComponent implements OnInit {
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       this.signup.set(params.get('mode') === 'signup');
       const type = params.get('type');
+      this.workSignIn.set(type === 'clinic' || type === 'dentist' || type === 'platform' ||
+        /^\/(business|professional)(?:\/|$)/.test(params.get('returnUrl') ?? ''));
       this.accountType.set(type === 'dentist' || type === 'clinic' ? type : 'patient');
     });
     await this.auth.authReady;
