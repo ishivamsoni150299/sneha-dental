@@ -31,6 +31,7 @@ try {
       const req=route.request();
       const {origin:host,pathname:path}=new URL(req.url());
       if(host!==origin)return route.abort();
+      if(path==='/api/auth/refresh' && role==='guest')return route.fulfill({status:401,json:{}});
       if(path==='/api/auth/refresh')return route.fulfill({json:{user:{id:'demo',role,email:'demo@example.test'},accessToken:'fixture',expiresIn:3600}});
       if(req.method()!=='GET'){errors.push(path);return route.abort();}
       if(path==='/api/patient/account/session'){
@@ -38,7 +39,7 @@ try {
         if(mode==='error')return route.fulfill({status:503,json:{message:'Unavailable'}});
         return route.fulfill({json:{profile:{accountLabel:'Synthetic patient'},appointments:mode==='empty'?[]:records}});
       }
-      if(path==='/api/agent/status')return route.fulfill({json:{available:true}});
+      if(path==='/api/agent/status')return route.fulfill({json:{available:mode!=='down'}});
       if(path==='/api/v1/providers')return route.fulfill({json:{providers:[],totalCount:0}});
       if(path==='/api/marketplace/clinics/free')return route.fulfill({json:{
         id:'c1',name:'Example Dental',marketplaceSlug:'free',marketplaceVerifiedDoctorIds:['d1'],
@@ -71,6 +72,40 @@ try {
       if(!baseline)assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),name);
     };
     const back=()=>page.evaluate(()=>window.backPress({canGoBack:true}));
+    role='guest'; mode='down';
+    await page.goto(origin+'/mili');
+    await page.locator('.task-menu').waitFor();
+    await snap('guest');
+    const direct=page.locator('#mili-command');
+    if(baseline) {
+      assert.equal(await direct.count(),0);
+      await page.close();
+      continue;
+    }
+    await direct.waitFor();
+    assert.equal(await page.getByRole('button',{name:'Start talking'}).count(),0);
+    assert.ok(await direct.evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight &&
+      el.getBoundingClientRect().bottom<=document.querySelector('.task-menu').getBoundingClientRect().top));
+    await page.evaluate(()=>document.documentElement.style.fontSize='200%');
+    await snap('guest-large');
+    await page.evaluate(()=>document.documentElement.style.fontSize='');
+    await direct.fill('राठ में आज शाम dentist चाहिए');
+    await direct.press('Enter');
+    await page.locator('.care-time').filter({hasText:'No matching times'}).first().waitFor();
+    assert.equal(search.get('locality'),'Rath');
+    assert.ok(lookups>0&&lookups<=3);
+    await back();
+    await page.getByRole('button',{name:/^My appointments/}).click();
+    await page.waitForURL(u=>u.pathname==='/account' && u.searchParams.get('returnUrl')==='/appointments');
+    await page.getByLabel('Email address').waitFor();
+    assert.equal(sessions,0);
+    role='patient';
+    await page.goto(origin+'/mili');
+    await direct.fill('कल शाम Noida में root canal चाहिए');
+    await direct.press('Enter');
+    await page.locator('.care-time').filter({hasText:/7:00/}).waitFor();
+    assert.equal(search.get('query'),'root canal');
+    mode='visits'; lookups=0;
     await page.goto(origin+'/dentists');
     const field=page.locator('#dentist-locality');
     await field.waitFor();

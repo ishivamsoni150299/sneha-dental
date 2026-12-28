@@ -84,6 +84,8 @@ export class PlatformAgentComponent {
   readonly taskStatus = computed(() => this.busy() ? 'Working' : this.error() ? 'Needs attention' : this.result()?.draftId ? 'Review before creating' : this.result()?.status === 'succeeded' ? 'Completed' : this.result()?.status === 'navigate' ? 'Page opened' : this.result()?.status === 'needs_input' ? 'Your input needed' : 'Ready when you are');
   readonly editing = signal(false);
   readonly bookingSent = signal(false);
+  readonly androidCare = computed(() => this.browser && document.documentElement.hasAttribute('data-mdp-android')
+    && (!this.auth.currentUser() || this.auth.role() === 'patient'));
   readonly finding = signal(false);
   private pendingSearch?: BookingCriteria;
   readonly hasTask = computed(() => this.finding() || !!this.result() || this.busy() || !!this.error() || this.messages().length > 0);
@@ -146,7 +148,7 @@ export class PlatformAgentComponent {
     if (this.busy() || this.result()?.draftId) return;
     if (shortcut.action === 'booking') {
       if (this.browser && document.documentElement.hasAttribute('data-mdp-android')) {
-        this.finding.set(true); this.error.set(''); this.input = '';
+        this.finding.set(true); this.error.set('');
         setTimeout(() => this.command?.nativeElement.focus());
         return;
       }
@@ -192,6 +194,14 @@ export class PlatformAgentComponent {
 
   async send(text = this.input): Promise<string> {
     const trimmed = text.trim().slice(0, 2000);
+    if (this.androidCare() && !this.finding() && !this.result() && !this.busy() && trimmed) {
+      if (/^(?:my appointments|my visits|मेरी अपॉइंटमेंट)[.!?]?$/i.test(trimmed)) {
+        await this.choose({title:'My appointments', path:'/appointments'});
+        return 'Opening My appointments.';
+      }
+      const care = /डेंटिस्ट|रूट कैनाल|वीडियो|\b(dentist|root canal|cleaning|braces|implants?|extraction|filling|scaling|video)\b/i.test(trimmed);
+      if (care || !this.available() || !this.auth.currentUser()) this.finding.set(true);
+    }
     if (this.finding() && !this.bookingCard?.selected() && !this.bookingSent() && !this.busy() && trimmed) {
       const criteria = careRequest(trimmed, this.bookingCard?.applied ?? this.pendingSearch);
       this.input = '';

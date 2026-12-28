@@ -72,6 +72,13 @@ try {
       }), 'entire profile action unobstructed');
       const back=page.locator('[data-screen-back]');
       assert.ok((await back.boundingBox()).height>=48);
+      assert.equal(await page.getByText('All dentists',{exact:false}).filter({visible:true}).count(),0);
+      await primary.click();
+      await page.locator('[data-parent-profile]').waitFor({state:'attached'});
+      assert.equal(await page.locator('[data-parent-profile]').isVisible(),false);
+      await snap('booking');
+      await back.press('Enter');
+      await page.locator('#dentist-name').waitFor();
       await back.press('Enter');
       await result.waitFor();
       await result.click();
@@ -104,7 +111,10 @@ try {
       assert.equal(await page.locator('app-login').evaluate(el=>getComputedStyle(el).animationName),'none');
       await page.emulateMedia({reducedMotion:'no-preference'});
       assert.equal(await page.locator('app-login').evaluate(el=>getComputedStyle(el).animationName),'mdp-enter');
-      await page.goto(origin+'/dentist/mobile-fixture');
+      await page.goto(origin+'/dentists/mobile-fixture/book');
+      await page.locator('[data-parent-profile]').waitFor({state:'attached'});
+      await page.locator('[data-screen-back]').click();
+      await page.waitForURL(u=>u.pathname==='/dentist/mobile-fixture');
       await page.locator('#dentist-name').waitFor();
       await page.locator('[data-screen-back]').click();
       await page.waitForURL(u=>u.pathname==='/dentists');

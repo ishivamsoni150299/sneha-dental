@@ -38,7 +38,11 @@ export class PlatformHeaderComponent {
         (this.teams.some(team => team.path === nav.previousNavigation?.finalUrl?.toString()) || from === 'mili' || from === 'account' || from === 'clinic' || from === 'dentists' || from === 'book' || from === 'appointments' || from === 'dentist')) {
       this.location.back();
     } else {
-      void this.router.navigateByUrl('/dentists', { replaceUrl: true });
+      // Reuse the resolved clinic or independent dentist route on cold checkout links.
+      const parent = this.document.querySelector('[data-parent-profile]')?.getAttribute('href');
+      const slug = this.router.url.split(/[?#]/)[0].match(/^\/dentists\/([^/]+)\/book$/)?.[1];
+      const target = parent && /^\/(clinic|dentist)\/[^/]+$/.test(parent) ? parent : slug ? '/dentist/' + slug : '/dentists';
+      void this.router.navigateByUrl(target, { replaceUrl: true });
     }
   }
 

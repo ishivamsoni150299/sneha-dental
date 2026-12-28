@@ -12,9 +12,9 @@
         <div class="mili-stage" [attr.data-state]="state()" [class.has-conversation]="hasTask()">
           <div class="character-scene" aria-hidden="true"><span class="mili-character large"><i class="petal petal-one"></i><i class="petal petal-two"></i><i class="petal petal-three"></i><i class="petal petal-four"></i><span class="eyes"><i></i><i></i></span><span class="smile"></span></span></div>
           <h3>{{ finding() ? 'Find a dentist' : hasTask() ? 'I’m here with you.' : 'What can I do for you?' }}</h3>
-          <p role="status">{{ busy() ? 'Working on your request…' : voice() === 'connecting' ? 'Connecting your microphone…' : muted() ? 'Microphone muted' : voice() === 'listening' ? 'I’m listening' : voice() === 'speaking' ? 'Mili is speaking' : available() && auth.currentUser() ? 'Speak or type your request.' : !auth.currentUser() && !hasTask() ? 'You can search without signing in.' : '' }}</p>
+          <p role="status">{{ busy() ? 'Working on your request…' : voice() === 'connecting' ? 'Connecting your microphone…' : muted() ? 'Microphone muted' : voice() === 'listening' ? 'I’m listening' : voice() === 'speaking' ? 'Mili is speaking' : available() && auth.currentUser() ? 'Speak or type your request.' : !androidCare() && !auth.currentUser() && !hasTask() ? 'You can search without signing in.' : '' }}</p>
         </div>
-        @if (!auth.currentUser() && !hasTask()) {
+        @if (!androidCare() && !auth.currentUser() && !hasTask()) {
           <button type="button" class="guest-sign-in" (click)="signIn()">Sign in to your account</button>
         } @else if (available() && auth.currentUser()) {
           @if (latestReply()) { <p class="mili-reply" role="status">{{ latestReply() }}</p> }
@@ -29,28 +29,15 @@
           }
         }
       </div>
-      @if (!hasTask()) {
-        @if (auth.currentUser() && availabilityChecked() && !available()) {
-          <p class="ui-caption" role="status">Voice and chat are unavailable right now. Choose a task below to continue.</p>
-        }
-        <div class="task-menu" role="group" aria-label="Suggested tasks">
-          @for (shortcut of shortcuts(); track shortcut.title) {
-            <button type="button" [disabled]="busy()" (click)="choose(shortcut)">
-              <span><strong>{{ shortcut.title }}</strong><small>{{ shortcut.detail }}</small></span>
-              <span aria-hidden="true">→</span>
-            </button>
-          }
-        </div>
-      }
       @if (finding() && !result()) {
         <button type="button" data-care-back class="ui-link min-h-12" (click)="finishBooking()">← Back to Mili</button>
       }
-      @if (finding() ? !bookingCard?.selected() : available() && auth.currentUser()) {
+      @if (finding() ? !bookingCard?.selected() : androidCare() || (available() && auth.currentUser())) {
           <div class="composer" [class.typed-only]="!available() || !auth.currentUser()" [class.voice-active]="voice() !== 'off'">
             @if (caption() && voice() !== 'off') { <p class="caption" aria-live="off">{{ caption() }}</p> }
             <form (ngSubmit)="send()">
               <label for="mili-command">{{ finding() ? 'City, treatment or preferred time' : hasTask() ? 'Keep going with Mili' : 'What would you like to do?' }}</label>
-              <div class="command-row"><input #command id="mili-command" name="command" [(ngModel)]="input" maxlength="2000" autocomplete="off" enterkeyhint="send" [placeholder]="finding() ? 'Noida कल शाम root canal' : hasTask() ? commandPlaceholder() : 'Tell me what you need…'" aria-label="Or type your request" [disabled]="busy() || editing()"><button class="primary send-button" type="submit" aria-label="Send" title="Send request" [disabled]="busy() || editing() || !input.trim()"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 12 6-6 6 6M12 6v13"/></svg></button></div>
+              <div class="command-row"><input #command id="mili-command" name="command" [(ngModel)]="input" maxlength="2000" autocomplete="off" enterkeyhint="send" [placeholder]="finding() ? 'Noida कल शाम root canal' : hasTask() ? commandPlaceholder() : androidCare() ? 'City or treatment…' : 'Tell me what you need…'" aria-label="Or type your request" [disabled]="busy() || editing()"><button class="primary send-button" type="submit" aria-label="Send" title="Send request" [disabled]="busy() || editing() || !input.trim()"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 12 6-6 6 6M12 6v13"/></svg></button></div>
             </form>
             @if (available() && auth.currentUser()) {
             <div class="voice-controls">
@@ -63,9 +50,25 @@
             </div>
             }
           </div>
-          @if (!hasTask() && !input && voice() === 'off' && auth.role() === 'patient') {
-            <button class="prompt-example" type="button" (click)="input = 'Find a dentist in Noida tomorrow morning'; command.focus()">Try a request: “Find a dentist in Noida tomorrow morning”</button>
+      }
+      @if (!hasTask() && androidCare() && (!auth.currentUser() || (availabilityChecked() && !available()))) {
+        <p class="ui-caption" role="status">{{ auth.currentUser() ? 'Voice unavailable. Type a city or treatment.' : 'Type a city or treatment. No sign-in needed.' }}</p>
+      }
+      @if (!hasTask()) {
+        @if (!androidCare() && auth.currentUser() && availabilityChecked() && !available()) {
+          <p class="ui-caption" role="status">Voice and chat are unavailable right now. Choose a task below to continue.</p>
+        }
+        <div class="task-menu" role="group" aria-label="Suggested tasks">
+          @for (shortcut of shortcuts(); track shortcut.title) {
+            <button type="button" [disabled]="busy()" (click)="choose(shortcut)">
+              <span><strong>{{ shortcut.title }}</strong><small>{{ shortcut.detail }}</small></span>
+              <span aria-hidden="true">→</span>
+            </button>
           }
+        </div>
+      }
+      @if (!hasTask() && androidCare() && !auth.currentUser()) {
+        <button type="button" class="guest-sign-in" (click)="signIn()">Sign in to your account</button>
       }
       @if (finding() && !result() && error()) { <p role="alert">{{ error() }}</p> }
       @if (result() || busy() || (!finding() && error())) {

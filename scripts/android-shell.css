@@ -630,7 +630,7 @@ html[data-mdp-android] .marketplace-header :is([data-screen-back],.screen-title)
   }
   html[data-mdp-android] .marketplace-header:has([data-screen-back]) .wordmark,
   html[data-mdp-android] .marketplace-shell > footer,
-  html[data-mdp-android] .marketplace-shell:has([data-screen-back]) app-dentist-profile a.ui-link[href="/dentists"]:has(+ [aria-labelledby="dentist-name"]) { display:none; }
+  html[data-mdp-android] .marketplace-shell:has([data-screen-back]) [data-toolbar-return] { display:none; }
   html[data-mdp-android] .marketplace-shell:not(:has(.booking-checkout, app-account-recovery)) > main { padding-bottom:122px; }
   html[data-mdp-android] app-login .account-page { padding:16px; }
   html[data-mdp-android] app-login .ui-auth-card { padding:0; border:0; box-shadow:none; gap:14px; overflow-wrap:anywhere; }
@@ -890,3 +890,22 @@ html[data-mdp-android] #mili-panel .composer.typed-only { grid-template-columns:
 html[data-mdp-android] #mili-panel .composer.typed-only form { grid-column:1; }
 html[data-mdp-android] #mili-panel .care-time { font-weight:700; color:var(--ui-ink); }
 html[data-mdp-android] #mili-panel :is(.send-button,.talk-button,.choices button) { min-height:48px; min-width:48px; }
+
+/* Keep the same parent navigation in wide landscape. */
+@media (min-width:768px) {
+  html[data-mdp-android] .marketplace-header:has([data-screen-back]) :is(.wordmark,.patient-navigation),
+  html[data-mdp-android] .marketplace-shell:has([data-screen-back]) [data-toolbar-return] { display:none; }
+  html[data-mdp-android] .marketplace-header [data-screen-back] { display:inline-flex; min-width:48px; min-height:48px; font-size:24px; }
+  html[data-mdp-android] .marketplace-header .screen-title { display:block; font-weight:700; }
+}
+#mili-panel:not(.has-task) .workspace-body { padding:18px 16px 96px; gap:12px; }
+#mili-panel:not(.has-task) .composer { margin:0; }
+#mili-panel .command-row input { min-width:0; flex:1; min-height:48px; }
+#mili-panel .voice-controls { flex-wrap:wrap; }
+#mili-panel:not(.has-task) .ui-caption { margin:0; text-align:center; }
+#mili-panel:not(.has-task) .task-menu button { padding:12px 4px; min-height:48px; }
+@media (max-height:500px) {
+  #mili-panel:not(.has-task) .workspace-body { padding-top:4px; gap:8px; }
+  #mili-panel:not(.has-task) .character-scene { display:none; }
+  #mili-panel:not(.has-task) .mili-stage h3 { font-size:1.25rem; margin:4px 0; }
+}
