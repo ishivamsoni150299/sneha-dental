@@ -43,3 +43,11 @@ create table fixture_registration (
 alter table phone_login_binding alter column proof_id drop not null,
  add column registration uuid unique references fixture_registration(receipt),
  add constraint exactly_one_proof check (num_nonnulls(proof_id,registration)=1);
+
+-- Test-only registration transactions. No plaintext phone, codes or session tokens.
+create table fixture_registration_challenge (
+  destination bytea primary key, challenge uuid unique not null, client uuid not null,
+  consent text not null, expires_at timestamptz not null,
+  attempts int not null default 0 check(attempts between 0 and 5),
+  consumed boolean not null default false
+);

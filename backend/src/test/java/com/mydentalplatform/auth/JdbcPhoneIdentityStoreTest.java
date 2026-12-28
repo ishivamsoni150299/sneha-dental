@@ -55,7 +55,7 @@ class JdbcPhoneIdentityStoreTest {
     @AfterAll void stop() throws Exception { if (pg != null) pg.close(); }
 
     @BeforeEach void isolate() {
-        db.execute("truncate fixture_registration, fixture_dispatch, phone_change_receipt, phone_login_binding, phone_enrollment_proof, phone_login_event, refresh_tokens, users");
+        db.execute("truncate fixture_registration_challenge, fixture_registration, fixture_dispatch, phone_change_receipt, phone_login_binding, phone_enrollment_proof, phone_login_event, refresh_tokens, users");
         account(actor, family, "patient");
     }
 
@@ -492,5 +492,48 @@ class JdbcPhoneIdentityStoreTest {
         assertEquals(2,db.queryForObject("select count(*) from users",Integer.class));
         assertEquals(1,db.queryForObject("select count(*) from refresh_tokens",Integer.class));
         assertTrue(one.reserve("9000000009",UUID.randomUUID(),clientId).isEmpty());
+    }
+
+    @Test void registrationTransportIsNeutralAndNeverSignsIn() {
+        var provider = mock(FixtureRegistration.Provider.class);
+        var enabled = new java.util.concurrent.atomic.AtomicBoolean(false);
+        var signup = new FixtureRegistration(db,manager,one,provider,enabled::get);
+        var consent = "patient-v1";
+        assertNull(signup.start(clientId,phone,consent));
+        enabled.set(true);
+        assertNull(signup.start(clientId,phone,null));
+        verifyNoInteractions(provider);
+        for (String number : java.util.List.of(phone,"+919000000009")) {
+            var start = signup.start(clientId,number,consent);
+            assertEquals(300,start.expiresInSeconds());
+            assertEquals(60,start.resendAfterSeconds());
+            assertNull(signup.start(clientId,number,consent));
+            var id = start.challengeId();
+            var receipt = UUID.randomUUID();
+            when(provider.verifyRegistration(id,clientId,number,"123456")).thenReturn(receipt);
+            when(provider.registrationVerifiedAt(receipt,clientId,number)).thenReturn(java.time.Instant.now());
+            assertFalse(signup.verify(UUID.randomUUID(),id,number,"123456",consent));
+            assertFalse(signup.verify(clientId,id,number,"123456",null));
+            enabled.set(false);
+            assertFalse(signup.verify(clientId,id,number,"123456",consent));
+            enabled.set(true);
+            assertTrue(signup.verify(clientId,id,number,"123456",consent));
+            assertFalse(signup.verify(clientId,id,number,"123456",consent));
+        }
+        assertTrue(one.lookup(phone).isEmpty());
+        assertEquals(1,db.queryForObject("select count(*) from fixture_registration",Integer.class));
+        assertEquals(1,db.queryForObject("select count(*) from refresh_tokens",Integer.class));
+    }
+
+    @Test void registrationStopsAfterFiveFailuresAndExpiry() {
+        var provider = mock(FixtureRegistration.Provider.class);
+        var signup = new FixtureRegistration(db,manager,one,provider,()->true);
+        var id = signup.start(clientId,phone,"patient-v1").challengeId();
+        for (int i=0;i<6;i++) assertFalse(signup.verify(clientId,id,phone,"111111","patient-v1"));
+        var next = signup.start(clientId,"9000000009","patient-v1").challengeId();
+        db.execute("update fixture_registration_challenge set expires_at=now()");
+        assertFalse(signup.verify(clientId,next,"9000000009","111111","patient-v1"));
+        verify(provider,times(5)).verifyRegistration(any(),any(),any(),any());
+        assertEquals(0,db.queryForObject("select count(*) from fixture_registration",Integer.class));
     }
 }
