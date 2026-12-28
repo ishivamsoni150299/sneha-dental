@@ -97,12 +97,42 @@ final class JdbcPhoneIdentityStore implements PhoneIdentityLogin.SharedStore {
     @Override public Optional<Binding> reserve(String phone, UUID challenge, UUID client) {
         return db.query("""
             update phone_login_binding b set challenge=?, client_key=?, attempts=0, attempt_id=null, delivered=false,
-             redeemed_at=null, valid_until=clock_timestamp()+interval '5 minutes'
-            from users u where b.phone_key=? and b.revoked_at is null and u.id=b.user_id
+             widget_request=null, redeemed_at=null, valid_until=clock_timestamp()+interval '5 minutes'
+            from users u where b.phone_key=? and b.revoked_at is null and u.id=b.user_id and u.clinic_id is null
              and u.role='patient' and u.enabled and u.password_hash is not null and not u.password_migration_required
             returning b.user_id,b.version
             """, (rs,n) -> new Binding(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class)),
             challenge, key("client:" + client), phoneKey(phone)).stream().findFirst();
+    }
+
+    Optional<String> beginRetry(String phone, UUID challenge, UUID client) {
+        return db.query("""
+            update phone_login_binding b set delivered=false, attempt_id=null
+            from users u where b.user_id=u.id and u.enabled and u.role='patient' and u.clinic_id is null
+              and not u.password_migration_required and u.password_hash is not null
+              and b.challenge=? and b.phone_key=? and b.client_key=? and b.delivered
+              and b.revoked_at is null and b.valid_until>clock_timestamp() and b.attempts<5
+              and b.widget_request is not null returning b.widget_request
+            """,(rs,n)->rs.getString(1),challenge,phoneKey(phone),key("client:"+client)).stream().findFirst();
+    }
+
+    void attachProvider(UUID challenge,String providerId) {
+        db.update("""
+            update phone_login_binding set widget_request=?, delivered=true
+            where challenge=? and revoked_at is null and valid_until>clock_timestamp() and not delivered
+            """,providerId,challenge);
+    }
+
+    Optional<String> providerRequest(UUID challenge,UUID attempt) {
+        return db.query("""
+            select widget_request from phone_login_binding where challenge=? and attempt_id=?
+              and delivered and widget_request is not null and valid_until>clock_timestamp() and revoked_at is null
+            """,(rs,n)->rs.getString(1),challenge,attempt).stream().findFirst();
+    }
+
+    boolean burnProviderProof(byte[] digest) {
+        return Boolean.TRUE.equals(quota.execute(tx ->
+            db.update("insert into fixture_widget_redemption(digest) values (?) on conflict do nothing",digest)==1));
     }
 
     @Override public void delivered(UUID id) {

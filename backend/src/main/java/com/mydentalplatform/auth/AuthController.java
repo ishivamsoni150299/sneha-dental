@@ -166,7 +166,7 @@ public class AuthController {
             Boolean.TRUE.equals(jwt.getClaim("email_verified")), Boolean.TRUE.equals(jwt.getClaim("phone_verified")));
     }
 
-    private ResponseEntity<LoginResponse> loginResponse(ClinicLoginService.LoginResult result) {
+    ResponseEntity<LoginResponse> loginResponse(ClinicLoginService.LoginResult result) {
         ResponseCookie cookie = refreshCookie(result.refreshToken().value())
             .maxAge(Duration.between(java.time.Instant.now(), result.refreshToken().expiresAt()))
             .build();

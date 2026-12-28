@@ -2,6 +2,17 @@ package com.mydentalplatform.auth;
 
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
 import java.time.Clock;
+import java.time.Duration;
+import java.net.InetSocketAddress;
+import java.net.URI;
+import com.sun.net.httpserver.HttpServer;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import tools.jackson.databind.ObjectMapper;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CyclicBarrier;
@@ -41,7 +52,7 @@ class JdbcPhoneIdentityStoreTest {
             create table users(id uuid primary key, clinic_id uuid, role text, email text, phone_e164 text,
               password_hash text, email_verified boolean, phone_verified boolean, enabled boolean,
               password_migration_required boolean);
-            create table refresh_tokens(user_id uuid, family_id uuid, revoked_at timestamptz,
+            create table refresh_tokens(id uuid, token_hash text, user_agent text, user_id uuid, family_id uuid, revoked_at timestamptz,
               expires_at timestamptz, family_expires_at timestamptz)
             """);
         account(actor, family, "patient");
@@ -55,14 +66,14 @@ class JdbcPhoneIdentityStoreTest {
     @AfterAll void stop() throws Exception { if (pg != null) pg.close(); }
 
     @BeforeEach void isolate() {
-        db.execute("truncate fixture_registration_challenge, fixture_registration, fixture_dispatch, phone_change_receipt, phone_login_binding, phone_enrollment_proof, phone_login_event, refresh_tokens, users");
+        db.execute("truncate fixture_widget_redemption, fixture_registration_challenge, fixture_registration, fixture_dispatch, phone_change_receipt, phone_login_binding, phone_enrollment_proof, phone_login_event, refresh_tokens, users");
         account(actor, family, "patient");
     }
 
     private void account(UUID user, UUID session, String role) {
         db.update("insert into users values (?,null,?,'fixture@example.test',?,'fixture',true,false,true,false)",
             user, role, user.equals(actor) ? phone : null);
-        db.update("insert into refresh_tokens values (?,?,null,now()+interval '1 hour',now()+interval '1 hour')",
+        db.update("insert into refresh_tokens(user_id,family_id,revoked_at,expires_at,family_expires_at) values (?,?,null,now()+interval '1 hour',now()+interval '1 hour')",
             user, session);
     }
 
@@ -535,5 +546,141 @@ class JdbcPhoneIdentityStoreTest {
         assertFalse(signup.verify(clientId,next,"9000000009","111111","patient-v1"));
         verify(provider,times(5)).verifyRegistration(any(),any(),any(),any());
         assertEquals(0,db.queryForObject("select count(*) from fixture_registration",Integer.class));
+    }
+    @Test void widgetMvcBindsProviderProofToExistingPatientAndSpringSession() throws Exception {
+        runWidget(false);
+    }
+
+    @Test
+    @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named="MDP_APK_ASSETS", matches=".+")
+    void widgetPackagedPatientLogin() throws Exception {
+        runWidget(true);
+    }
+
+    private void runWidget(boolean browser) throws Exception {
+        assertTrue(one.enroll(actor,family,proof(actor,family),phone));
+        var json=new ObjectMapper();
+        var provider=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
+        var calls=new java.util.concurrent.CopyOnWriteArrayList<String>();
+        var identity=new java.util.concurrent.atomic.AtomicReference<>("919000000001");
+        var mode=new java.util.concurrent.atomic.AtomicReference<>("success");
+        provider.createContext("/api/v5/widget/", exchange -> {
+            String op=exchange.getRequestURI().getPath().substring("/api/v5/widget/".length());
+            calls.add(op);
+            try (exchange) {
+                var body=json.readTree(exchange.getRequestBody());
+                var expected=switch(op) {
+                    case "sendOtp" -> java.util.Map.of("widgetId","mock","identifier","919000000000");
+                    case "retryOtp" -> java.util.Map.of("widgetId","mock","reqId","first");
+                    case "verifyOtp" -> java.util.Map.of("widgetId","mock","reqId",browser ? "first" : "second","otp","123456");
+                    case "verifyAccessToken" -> java.util.Map.of("access-token","fixture.payload.signature");
+                    default -> throw new AssertionError();
+                };
+                if (!"POST".equals(exchange.getRequestMethod()) || !"fixture".equals(exchange.getRequestHeaders().getFirst("authkey"))
+                        || !body.equals(json.valueToTree(expected))) {
+                    exchange.sendResponseHeaders(400,-1);
+                    return;
+                }
+                String message=switch(op) {
+                    case "sendOtp" -> "first";
+                    case "retryOtp" -> "second";
+                    case "verifyOtp" -> "fixture.payload.signature";
+                    default -> identity.get();
+                };
+                var bytes=json.writeValueAsBytes(java.util.Map.of("type",mode.get(),"message",message));
+                exchange.sendResponseHeaders(200,bytes.length);
+                exchange.getResponseBody().write(bytes);
+            }
+        });
+        provider.start();
+        try {
+            var key=KeyGenerator.getInstance("HmacSHA256").generateKey();
+            var tokens=new TokenService(NimbusJwtEncoder.withSecretKey(key).algorithm(MacAlgorithm.HS256).build(),
+                "isolated",Duration.ofMinutes(5),Duration.ofDays(1));
+            var sessions=new ClinicLoginService(null,new RefreshTokenRepository(db),null,tokens);
+            var widget=new Msg91Widget("mock","fixture",URI.create("http://127.0.0.1:"+provider.getAddress().getPort()+"/api/v5/widget/"));
+            var ready=new PhoneLoginCapability(true,true,true,true,true,true,true);
+            var gate=new java.util.concurrent.atomic.AtomicReference<>(ready);
+            var tasks=new java.util.ArrayDeque<Runnable>();
+            var login=new Msg91PatientLogin(widget,one,sessions,gate::get,tasks::add);
+            var mvc=MockMvcBuilders.standaloneSetup(new LocalWidgetController(login,new AuthController(sessions,null,null,true))).build();
+            var client=new MockHttpSession();
+            String url="/api/auth/phone-login/";
+            if (browser) {
+                identity.set("919000000000");
+                var child=new ProcessBuilder("node","../scripts/android-widget-bridge.mjs",System.getenv("MDP_APK_ASSETS"))
+                    .redirectError(ProcessBuilder.Redirect.INHERIT).start();
+                try {
+                    var input=child.inputReader();
+                    var output=child.outputWriter();
+                    for (String op:java.util.List.of("start","verify")) {
+                        String line=input.readLine();
+                        assertNotNull(line);
+                        var payload=json.readTree(line);
+                        assertEquals(url+op,payload.path("path").asString());
+                        var result=mvc.perform(post(url+op).session(client).contentType("application/json")
+                            .content(json.writeValueAsBytes(payload.path("body")))).andReturn().getResponse();
+                        assertEquals(op.equals("start") ? 202 : 200,result.getStatus());
+                        if (op.equals("start")) tasks.remove().run();
+                        output.write(json.writeValueAsString(java.util.Map.of("status",result.getStatus(),
+                            "body",json.readTree(result.getContentAsByteArray())))+"\n");
+                        output.flush();
+                    }
+                    assertTrue(child.waitFor(25,java.util.concurrent.TimeUnit.SECONDS));
+                    assertEquals(0,child.exitValue());
+                    assertEquals(java.util.List.of("sendOtp","verifyOtp","verifyAccessToken"),calls);
+                } finally { child.destroyForcibly(); }
+                return;
+            }
+            var response=mvc.perform(post(url+"start").session(client).contentType("application/json")
+                .content(json.writeValueAsBytes(java.util.Map.of("phone",phone)))).andReturn().getResponse();
+            assertEquals(202,response.getStatus());
+            assertTrue(calls.isEmpty());
+            UUID id=UUID.fromString(json.readTree(response.getContentAsByteArray()).path("challengeId").asString());
+            tasks.remove().run();
+            var retry=json.writeValueAsBytes(java.util.Map.of("phone",phone,"challengeId",id));
+            for(int i=0;i<2;i++){
+                if(i==1) db.execute("update phone_login_event set spent_at=spent_at-interval '61 seconds'");
+                assertEquals(202,mvc.perform(post(url+"retry").session(client).contentType("application/json")
+                    .content(retry)).andReturn().getResponse().getStatus());
+                assertEquals(i,tasks.size());
+            }
+            tasks.remove().run();
+            assertEquals(java.util.List.of("sendOtp","retryOtp"),calls);
+            byte[] payload=json.writeValueAsBytes(java.util.Map.of("phone",phone,"challengeId",id,"code","123456"));
+            var wrong=new MockHttpSession();
+            wrong.setAttribute("widget-client",UUID.randomUUID());
+            assertEquals(400,mvc.perform(post(url+"verify").session(wrong).contentType("application/json")
+                .content(payload)).andReturn().getResponse().getStatus());
+            assertEquals(2,calls.size());
+            UUID owner=(UUID)client.getAttribute("widget-client");
+            gate.set(PhoneLoginCapability.OFF);
+            assertThrows(AuthException.class,()->login.verify(owner,id,phone,"123456","fixture"));
+            gate.set(ready);
+            mode.set("error");
+            assertThrows(AuthException.class,()->login.verify(owner,id,phone,"123456","fixture"));
+            mode.set("success");
+            assertThrows(AuthException.class,()->login.verify(owner,id,phone,"123456","fixture"));
+            identity.set("919000000000");
+            var verified=mvc.perform(post(url+"verify").session(client).contentType("application/json")
+                .content(payload)).andReturn().getResponse();
+            assertEquals(200,verified.getStatus());
+            String cookie=verified.getHeader("Set-Cookie");
+            assertTrue(cookie.contains("Secure") && cookie.contains("HttpOnly") && cookie.contains("SameSite=Strict"));
+            String token=json.readTree(verified.getContentAsByteArray()).path("accessToken").asString();
+            var jwt=NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build().decode(token);
+            assertEquals(actor.toString(),jwt.getSubject());
+            assertEquals("patient",jwt.getClaimAsString("role"));
+            assertEquals(1,db.queryForObject("select count(*) from refresh_tokens where token_hash is not null",Integer.class));
+            assertThrows(AuthException.class,()->login.verify(owner,id,phone,"123456","fixture"));
+            assertFalse(two.burnProviderProof(java.security.MessageDigest.getInstance("SHA-256")
+                .digest("fixture.payload.signature".getBytes(java.nio.charset.StandardCharsets.US_ASCII))));
+            var unknown=login.request(clientId,"9000000001",null);
+            assertEquals(300,unknown.expiresInSeconds());
+            int count=calls.size();
+            tasks.remove().run();
+            assertEquals(count,calls.size());
+            assertThrows(AuthException.class,()->new Msg91Widget("",""));
+        } finally { provider.stop(0); }
     }
 }
