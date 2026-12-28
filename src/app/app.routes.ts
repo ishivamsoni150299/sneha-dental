@@ -1,7 +1,6 @@
 import type { Routes } from '@angular/router';
 import { clinicRequiredGuard } from './core/guards/clinic-required.guard';
 import { platformOnlyGuard } from './core/guards/platform-only.guard';
-import { ClinicLayoutComponent } from './shared/components/clinic-layout/clinic-layout.component';
 import { dentistGuard } from './core/guards/dentist.guard';
 import { workspaceGuard } from './core/guards/workspace.guard';
 import { platformHomeMatch } from './core/guards/platform-home.guard';
@@ -246,7 +245,7 @@ export const routes: Routes = [
   // ── Clinic-facing routes (navbar + footer + WhatsApp button) ──────────────
   {
     path: '',
-    component: ClinicLayoutComponent,
+    loadComponent: () => import('./shared/components/clinic-layout/clinic-layout.component').then(m => m.ClinicLayoutComponent),
     canActivate: [clinicRequiredGuard],
     children: [
       {

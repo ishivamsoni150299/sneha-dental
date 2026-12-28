@@ -55,7 +55,7 @@
     @if (selectedContext(); as bookingContext) {
       @let choosingVideoTime = consultationMode() === 'video' && !embeddedSlug && !videoUnavailable() && (!selectedSlot() || editingTime());
       <section class="booking-intro mx-auto max-w-2xl" [class]="embeddedSlug ? 'pb-5' : 'px-4 py-4 sm:px-6 sm:py-6'" [class.video-booking]="consultationMode() === 'video'">
-        @if (!embeddedSlug) { <a [routerLink]="['/dentists', clinic()!.marketplaceSlug]" class="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-blue-700"><i class="ph ph-arrow-left" aria-hidden="true"></i> Back to profile</a> }
+        @if (!embeddedSlug) { <a [routerLink]="profileRoute()" class="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-blue-700"><i class="ph ph-arrow-left" aria-hidden="true"></i> Back to profile</a> }
         <div class="practice-summary mt-2 flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
           <div>@if (!embeddedSlug) { <h1 class="booking-title mt-1 text-2xl font-semibold text-ui-ink sm:text-3xl">{{ consultationMode() === 'video' ? 'Request a video consultation' : 'Request an appointment' }}</h1> }<p class="booking-provider mt-1 text-sm text-gray-500">{{ providerName() }}@if (consultationMode() !== 'video') { · {{ clinic()!.marketplaceProfile?.locality }}}</p></div>
         </div>

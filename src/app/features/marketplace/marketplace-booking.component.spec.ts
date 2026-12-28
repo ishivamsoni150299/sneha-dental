@@ -588,4 +588,19 @@ describe('MarketplaceBookingComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Choose another time');
     expect(TestBed.inject(AppointmentService).bookAppointment).not.toHaveBeenCalled();
   });
+
+  it('links Back to profile using the canonical clinic path', async () => {
+    const clinicFixture = await createStateFixture(clinic());
+    expect(clinicFixture.nativeElement.querySelector('a[href="/clinic/smile-care-noida"]')?.textContent).toContain('Back to profile');
+  });
+
+  it('links Back to profile using the canonical dentist path for independent dentists', async () => {
+    const dentistFixture = await createStateFixture({ ...clinic(), profileEntity: 'dentist', isIndependent: true, marketplaceSlug: 'dr-asha' }, true, 'video');
+    expect(dentistFixture.nativeElement.querySelector('a[href="/dentist/dr-asha"]')?.textContent).toContain('Back to profile');
+  });
+
+  it('links Back to profile using the canonical dentist path for clinic-affiliated dentists', async () => {
+    const dentistFixture = await createStateFixture({ ...clinic(), profileEntity: 'dentist', isIndependent: false, marketplaceSlug: 'dr-meera' });
+    expect(dentistFixture.nativeElement.querySelector('a[href="/dentist/dr-meera"]')?.textContent).toContain('Back to profile');
+  });
 });

@@ -18,7 +18,7 @@ const server = http.createServer(async (req, res) => {
 });
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const origin = 'http://127.0.0.1:' + server.address().port;
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_BIN ? { executablePath: process.env.CHROME_BIN } : {}) });
 const clinic = { clinicId: '11111111-1111-1111-1111-111111111111', id: '11111111-1111-1111-1111-111111111111', name: 'Payment UI fixture',
   subscriptionPlan: 'starter', subscriptionStatus: 'pending', active: true, theme: 'blue', doctorBio: [], hours: [], services: [], plans: [], testimonials: [], social: {}, phone: '9999999999' };
 await fs.mkdir('artifacts/payment-ui', { recursive: true });

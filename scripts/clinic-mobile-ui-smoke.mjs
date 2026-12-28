@@ -64,15 +64,19 @@ try {
           const navigation = await page.getByRole('navigation', { name: 'Clinic workspace', exact: true }).filter({ visible: true }).boundingBox();
           assert.ok(patientBox.y >= 0 && patientBox.y + patientBox.height < navigation.y, 'First patient visible above bottom navigation without scrolling');
         }
-        await page.getByRole('button', {name:'Needs confirmation · 1', exact:true}).click();
+        await page.getByRole('button', {name:'Pending, all dates · 1', exact:true}).click();
       } else {
         const booking = page.getByRole('link', {name:'Open booking page'});
         await booking.waitFor();
-        if (width < 768) assert.ok((await booking.boundingBox()).y + (await booking.boundingBox()).height < 650, 'Empty-state action above bottom navigation');
+        if (width < 768) {
+          const bookingBox = await booking.boundingBox();
+          const navigation = await page.getByRole('navigation', { name: 'Clinic workspace', exact: true }).filter({ visible: true }).boundingBox();
+          assert.ok(bookingBox.y >= 0 && bookingBox.y + bookingBox.height < navigation.y, 'Empty-state action above bottom navigation');
+        }
       }
       await page.screenshot({path:resolve(screenshots, `${populated?'populated':'empty'}-${width}.png`), fullPage:true});
       if (populated) {
-        await page.getByRole('button', { name: 'View appointment details for Ananya Sharma', exact: true }).filter({ visible: true }).click();
+        await page.getByRole('button', { name: /^View appointment details for Ananya Sharma\b/ }).filter({ visible: true }).click();
         await page.getByText('More actions', { exact: true }).click();
         await page.getByRole('button', { name: 'Change date or time', exact: true }).click();
         const dialog = page.getByRole('dialog', { name: 'Reschedule appointment', exact: true });
@@ -93,9 +97,10 @@ try {
         assert.deepEqual(savedTimes.at(-1), { date: nextDate, time: '10:00', doctorId: 'doctor' });
         await page.getByRole('button', { name: 'Close appointment details', exact: true }).click();
       }
-      await page.getByRole('button', {name:'Filters & export',exact:true}).click();
+      const filtersLabel = width < 640 ? 'Filters' : 'Filters & export';
+      await page.getByRole('button', { name: filtersLabel, exact: true }).click();
       await page.getByRole('combobox', {name:'Appointment status'}).waitFor();
-      await page.getByRole('button', {name:'Filters & export',exact:true}).click();
+      await page.getByRole('button', { name: filtersLabel, exact: true }).click();
       await page.getByRole('button', {name:'Enquiries',exact:true}).click();
       console.log(`PASS ${width}px ${populated?'populated':'empty'}: content placement, views, filters, enquiries, no overflow${populated ? ', direct rescheduling with keyboard and explicit save' : ''}`);
     }
