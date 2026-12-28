@@ -12,7 +12,9 @@ import { AccountRecoveryComponent } from '../../../features/professional/account
   imports: [ReactiveFormsModule, RouterLink, AccountRecoveryComponent, PhoneLoginComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @if (usePhone()) {
+    @if (useRegistration()) {
+      <app-phone-login [register]="true" (pending)="busy.set($event)" (fallback)="usePassword()" />
+    } @else if (usePhone()) {
       <app-phone-login (pending)="busy.set($event)" (success)="authenticated.emit('patient')"
         (fallback)="usePassword()" />
     } @else if (resetting()) {
@@ -102,6 +104,10 @@ import { AccountRecoveryComponent } from '../../../features/professional/account
 })
 export class PasswordLoginComponent implements OnChanges {
   readonly emailMode = signal(false);
+  useRegistration() {
+    return this.portal() === 'patient' && this.signup() && !this.accountCreated() &&
+      !this.emailMode() && !!this.auth.phoneRegistrationEnabled?.();
+  }
   usePhone() {
     return this.portal() === 'patient' && !this.signup() && !this.accountCreated() &&
       !this.emailMode() && !!this.auth.phoneLoginEnabled?.();

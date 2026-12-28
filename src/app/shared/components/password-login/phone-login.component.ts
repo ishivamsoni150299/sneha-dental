@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, input, output, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { AuthFacade } from '../../../core/services/auth-facade.service';
 
@@ -8,6 +8,9 @@ import { AuthFacade } from '../../../core/services/auth-facade.service';
   imports: [ReactiveFormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    @if (acknowledged()) {
+      <p class="ui-body" tabindex="-1" data-proof role="status">Number verified. Choose Sign in to continue. If you already use email, sign in with that account to keep your visits.</p>
+    } @else {
     <form class="phone-login" (submit)="$event.preventDefault(); submit()" [attr.aria-busy]="busy()" (keydown.escape)="change()">
       @if (!challenge()) {
         <label class="ui-label" for="mobile-login">Mobile number</label>
@@ -16,7 +19,13 @@ import { AuthFacade } from '../../../core/services/auth-facade.service';
           <input id="mobile-login" type="tel" inputmode="tel" autocomplete="tel-national" enterkeyhint="send"
             aria-describedby="mobile-help" class="ui-field" [formControl]="number" [readOnly]="busy()" maxlength="18" [attr.aria-invalid]="!!error()">
         </div>
-        <p id="mobile-help" class="ui-helper">Use the Indian mobile number linked to your patient account.</p>
+        <p id="mobile-help" class="ui-helper">{{ register() ? 'New patients only. If you already have an account, choose Sign in.' : 'Use the Indian mobile number linked to your patient account.' }}</p>
+        @if (register()) {
+          <label class="flex min-h-12 items-center gap-3">
+            <input type="checkbox" class="shrink-0" [formControl]="consent" [attr.disabled]="busy() ? true : null" data-registration-consent>
+            <span>I agree to receive a verification text and create a new patient account with this number.</span>
+          </label>
+        }
       } @else {
         <div class="phone-summary">
           <span>+91 •••••• {{ digits().slice(-4) }}</span>
@@ -35,7 +44,7 @@ import { AuthFacade } from '../../../core/services/auth-facade.service';
       @if (!challenge() || remaining()) {
         <button class="ui-btn ui-btn-primary ui-btn-block" type="submit"
           [disabled]="busy() || blocked() || (!challenge() && wait() > 0)">
-          {{ busy() ? 'Please wait…' : challenge() ? 'Verify and sign in' : wait() ? 'Send code in ' + wait() + 's' : 'Send code' }}
+          {{ busy() ? 'Please wait…' : challenge() ? (register() ? 'Verify and register' : 'Verify and sign in') : wait() ? 'Send code in ' + wait() + 's' : 'Send code' }}
         </button>
       }
       @if (challenge()) {
@@ -46,6 +55,7 @@ import { AuthFacade } from '../../../core/services/auth-facade.service';
       }
       <button type="button" class="ui-link" [disabled]="busy()" (click)="fallback.emit()">Use email instead</button>
     </form>
+    }
   `,
 })
 export class PhoneLoginComponent {
@@ -54,6 +64,9 @@ export class PhoneLoginComponent {
   private readonly injector = inject(Injector);
   private readonly destroy = inject(DestroyRef);
   private readonly abort = new AbortController();
+  readonly register = input(false);
+  readonly acknowledged = signal(false);
+  readonly consent = new FormControl(false, {nonNullable:true});
   readonly pending = output<boolean>();
   readonly success = output<void>();
   readonly fallback = output<void>();
@@ -96,6 +109,7 @@ export class PhoneLoginComponent {
   }
   change() {
     if (!this.challenge() || this.busy()) return;
+    this.consent.reset();
     this.challenge.set(''); this.expiry.set(0); this.code.reset(); this.error.set('');
     this.focus('#mobile-login');
   }
@@ -111,6 +125,10 @@ export class PhoneLoginComponent {
     if (!/^[6-9]\d{9}$/.test(this.digits())) {
       this.error.set('Enter a valid 10-digit Indian mobile number.'); this.focus('#mobile-login'); return;
     }
+    if (this.register() && !this.consent.value) {
+      this.error.set('Confirm your consent to register or use email instead.');
+      this.focus('[data-registration-consent]'); return;
+    }
     if (verify && !/^\d{6}$/.test(this.code.value)) {
       this.error.set('Enter all six digits.'); this.focus('#mobile-code'); return;
     }
@@ -121,9 +139,13 @@ export class PhoneLoginComponent {
     this.abort.signal.addEventListener('abort',cancel);
     try {
       const result = await this.auth.patientPhoneRequest(verify ? 'verify' : 'start', `+91${this.digits()}`,
-        controller.signal, this.challenge(), this.code.value);
+        controller.signal, this.challenge(), this.code.value, this.register() ? 'patient-v1' : undefined);
       if (this.destroy.destroyed) return;
       this.code.reset();
+      if (!result && this.register()) {
+        this.number.reset(); this.consent.reset(); this.challenge.set(''); this.expiry.set(0);
+        this.acknowledged.set(true); this.focus('[data-proof]'); return;
+      }
       if (!result) { this.success.emit(); return; }
       const now = this.elapsed();
       this.expiry.set(now+result.ttl*1000); this.resend.set(now+result.retry*1000);

@@ -161,6 +161,35 @@ describe('Android patient phone capability', () => {
     });
   }
 
+  for (const [android, login, registration] of [[false,true,true],[true,false,true],[true,true,false]] as const) {
+    it(`requires both patient capabilities on Android (${android},${login},${registration})`, async () => {
+      document.documentElement.toggleAttribute('data-mdp-android',android);
+      const fetchSpy = spyOn(globalThis,'fetch').and.resolveTo(new Response('{}',{status:401,headers:{
+        [header]:login ? 'patient-in-v1' : '', 'X-MDP-Phone-Registration':registration ? 'patient-v1' : 'patient-v2'
+      }}));
+      const auth = TestBed.inject(AuthFacade);
+      await auth.authReady;
+      expect(auth.phoneRegistrationEnabled()).toBeFalse();
+      await expectAsync(auth.patientPhoneRequest('start',phone,request,'','','patient-v1')).toBeRejected();
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+    });
+  }
+
+  it('never applies a session from registration verification', async () => {
+    document.documentElement.setAttribute('data-mdp-android','true');
+    const fetchSpy = spyOn(globalThis,'fetch').and.resolveTo(new Response('{}',{status:401,headers:{
+      [header]:'patient-in-v1', 'X-MDP-Phone-Registration':'patient-v1'
+    }}));
+    const auth = TestBed.inject(AuthFacade);
+    await auth.authReady;
+    expect(auth.phoneRegistrationEnabled()).toBeTrue();
+    fetchSpy.and.resolveTo(new Response(JSON.stringify({user:{id:'fixture',role:'patient'},accessToken:'fixture',expiresIn:600})));
+    await expectAsync(auth.patientPhoneRequest('verify',phone,request,'fixture','123456','patient-v1')).toBeRejected();
+    fetchSpy.and.resolveTo(new Response(null,{status:204}));
+    expect(await auth.patientPhoneRequest('verify',phone,request,'fixture','123456','patient-v1')).toBeNull();
+    expect(auth.currentUser()).toBeNull();
+  });
+
   it('rejects malformed challenges and verification after a session change', async () => {
     document.documentElement.setAttribute('data-mdp-android','true');
     const fetchSpy = spyOn(globalThis,'fetch').and.resolveTo(new Response('{}',{status:401,headers:{[header]:'patient-in-v1'}}));

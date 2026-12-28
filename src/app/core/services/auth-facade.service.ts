@@ -40,6 +40,8 @@ export class AuthFacade {
   private readonly android = inject(DOCUMENT).documentElement.hasAttribute('data-mdp-android');
   private readonly exit = inject(AndroidStaffExit);
   private readonly phoneEnabled = signal(false);
+  private readonly registrationEnabled = signal(false);
+  readonly phoneRegistrationEnabled = this.registrationEnabled.asReadonly();
   readonly phoneLoginEnabled = this.phoneEnabled.asReadonly();
 
   readonly currentUser = signal<PlatformUser | null>(null);
@@ -57,14 +59,17 @@ export class AuthFacade {
   }
 
   async patientPhoneRequest(action: 'start' | 'verify', phone: string, signal: AbortSignal,
-    challengeId?: string, code?: string) {
+    challengeId?: string, code?: string, registrationConsent?: 'patient-v1') {
     const generation = this.sessionGeneration;
-    const valid = () => this.phoneEnabled() && !this.currentUser() && !signal.aborted && generation === this.sessionGeneration;
+    const registration = registrationConsent !== undefined;
+    const valid = () => this.phoneEnabled() && (!registration || (registrationConsent === 'patient-v1' && this.registrationEnabled()))
+      && !this.currentUser() && !signal.aborted && generation === this.sessionGeneration;
     if (!valid()) throw new Error('Unavailable');
-    const response = await fetch(`/api/auth/phone-login/${  action}`, {
+    const path = registration ? 'phone-registration' : 'phone-login';
+    const response = await fetch(`/api/auth/${path}/${action}`, {
       method: 'POST', credentials: 'include', cache: 'no-store', redirect: 'error',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(action === 'start' ? {phone} : {phone, challengeId, code}), signal,
+      body: JSON.stringify({phone, consentVersion: registrationConsent, ...(action === 'verify' ? {challengeId, code} : {})}), signal,
     });
     if (!valid()) throw new Error('Unavailable');
     if (response.status === 429) {
@@ -72,6 +77,10 @@ export class AuthFacade {
       throw Object.assign(new Error('Wait before trying again.'), {
         retry: Number.isSafeInteger(retry) && retry > 0 ? retry : 60,
       });
+    }
+    if (registration && action === 'verify') {
+      if (response.status !== 204) throw new Error('Unavailable');
+      return null; // Acknowledges phone proof only. Never apply a registration session.
     }
     if (response.status !== (action === 'start' ? 202 : 200)) throw new Error('Unavailable');
     const data = await response.json();
@@ -235,6 +244,8 @@ export class AuthFacade {
     if (path === '/api/auth/refresh' && this.android) {
       this.phoneEnabled.set(response.status === 401 && !response.redirected &&
         response.headers?.get('X-MDP-Phone-Login') === 'patient-in-v1');
+      this.registrationEnabled.set(this.phoneEnabled() &&
+        response.headers?.get('X-MDP-Phone-Registration') === 'patient-v1');
     }
     const data = await response.json().catch(() => ({})) as AuthResponse & { code?: string; message?: string };
     if (signup && (response.status >= 500 || response.status === 408 ||

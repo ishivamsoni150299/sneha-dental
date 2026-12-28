@@ -445,3 +445,9 @@ The original certificate was rechecked on 1.27. The old keystore was absent, so 
 After copying the tested Capacitor assets, build with :app:assembleLab, align and sign externally using only the matching Lab key. Certificate SHA-256 8f26db805b6da597f4e458e481783ba8ceaa23274f5024ffe618052b13ceaa07. No secret belongs in this repository. Retain a separate encrypted backup in an approved secret manager before relying on long-term upgrade continuity. No independent backup has been verified.
 
 Signed APK SHA-256 8c97d869aec6a39aa771c48887e12da03b8cbd08e5ffadc3fb8396b07932e6e5. Verified v1 and v2 signatures, ZIP, alignment, package metadata, no cleartext or WebView debugging, unchanged Android permissions and exact match of 121 copied public files. Four smoke and four care groups passed against extracted assets in Chromium. No physical installation, camera, microphone, native Back or live backend verification.
+
+### Post-1.28 patient registration UI · source only
+
+Two independent Android capabilities are required. Without both, signup remains unchanged. Existing email login and work accounts remain available. First screen changes from three typed fields (email, password, confirmation) to one number and explicit consent. Next comes manual code entry and separate sign-in. This adds a verification action and does not claim fewer end-to-end taps. No automatic login, credential retention, SMS reading, real provider, public endpoint or new APK.
+
+Targeted ESLint, production web asset build, 447 Angular tests, 28 Java tests and 15 synthetic browser groups passed. Registration covers 320/360/412/740 px, 200% root font, role switches, consent, focus, Back, neutral errors, fresh sign-in and fallback. Existing login, checkout and staff sign-out regressions used the same build. The browser and PostgreSQL fixtures were independent. No hardware or provider tests. See ANDROID_PHONE_IDENTITY.md for rollout gates.
