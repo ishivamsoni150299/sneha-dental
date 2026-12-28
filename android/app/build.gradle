@@ -17,6 +17,13 @@ android {
         }
     }
     buildTypes {
+        lab {
+            initWith release
+            applicationIdSuffix ".lab"
+            versionNameSuffix "-lab"
+            matchingFallbacks = ["release"]
+            debuggable false
+        }
         preview {
             initWith release
             signingConfig signingConfigs.debug
@@ -59,3 +66,15 @@ try {
 } catch(Exception e) {
     logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
 }
+
+// The lab app has its own Android data, launcher label, and signing identity.
+// Derive its runtime config from the same Capacitor copy as the preview.
+def labAssets = layout.buildDirectory.dir("generated/labAssets")
+def labConfig = tasks.register("prepareLabConfig", Copy) {
+    from("src/main/assets") { include "capacitor.config.json" }
+    into(labAssets)
+    filter { line -> line.replace('"com.mydentalplatform.preview"', '"com.mydentalplatform.preview.lab"')
+                         .replace('"MyDentalPlatform"', '"MDP Test Lab"') }
+}
+android.sourceSets.lab.assets.srcDir(labAssets)
+tasks.matching { it.name == "preLabBuild" }.configureEach { dependsOn(labConfig) }
