@@ -5,6 +5,7 @@ import { Router, RouterLink } from '@angular/router';
 import { roleWorkspace } from '../../../core/utils/account-navigation';
 import { AuthFacade } from '../../../core/services/auth-facade.service';
 import { AuthenticatedApiService } from '../../../core/services/authenticated-api.service';
+import { careRequest } from './care-request';
 import { LiveConnection } from './live-connection';
 import { PlatformHeaderComponent } from '../platform-header/platform-header.component';
 import { PlatformNavigationComponent } from '../platform-navigation/platform-navigation.component';
@@ -83,7 +84,9 @@ export class PlatformAgentComponent {
   readonly taskStatus = computed(() => this.busy() ? 'Working' : this.error() ? 'Needs attention' : this.result()?.draftId ? 'Review before creating' : this.result()?.status === 'succeeded' ? 'Completed' : this.result()?.status === 'navigate' ? 'Page opened' : this.result()?.status === 'needs_input' ? 'Your input needed' : 'Ready when you are');
   readonly editing = signal(false);
   readonly bookingSent = signal(false);
-  readonly hasTask = computed(() => !!this.result() || this.busy() || !!this.error() || this.messages().length > 0);
+  readonly finding = signal(false);
+  private pendingSearch?: BookingCriteria;
+  readonly hasTask = computed(() => this.finding() || !!this.result() || this.busy() || !!this.error() || this.messages().length > 0);
   readonly latestReply = computed(() => this.messages().filter(message => message.role === 'assistant').at(-1)?.text ?? '');
   commandPlaceholder(): string {
     if (this.bookingSent()) return 'Ask about your next step…';
@@ -107,6 +110,7 @@ export class PlatformAgentComponent {
       const id = this.auth.currentUser()?.uid ?? null;
       if (id === this.accountId) return;
       this.accountId = id;
+      this.finding.set(false); this.pendingSearch = undefined;
       this.generation++;
       this.abort?.abort(); this.connection?.stop(); this.connection = undefined;
       this.voice.set('off'); this.muted.set(false); this.busy.set(false); this.result.set(null); this.messages.set([]); this.caption.set(''); this.error.set(''); this.bookingSent.set(false); this.input = ''; this.userSpeech = '';
@@ -141,6 +145,11 @@ export class PlatformAgentComponent {
   async choose(shortcut: { title: string; path?: string; action?: string }): Promise<void> {
     if (this.busy() || this.result()?.draftId) return;
     if (shortcut.action === 'booking') {
+      if (this.browser && document.documentElement.hasAttribute('data-mdp-android')) {
+        this.finding.set(true); this.error.set(''); this.input = '';
+        setTimeout(() => this.command?.nativeElement.focus());
+        return;
+      }
       this.taskTitle.set('Find your next appointment'); this.error.set(''); this.bookingSent.set(false);
       this.result.set({ status: 'booking', message: 'Choose a dentist and a time.', booking: { query: '', locality: '', date: '', period: 'any' } });
       this.revealTask(); return;
@@ -183,6 +192,21 @@ export class PlatformAgentComponent {
 
   async send(text = this.input): Promise<string> {
     const trimmed = text.trim().slice(0, 2000);
+    if (this.finding() && !this.bookingCard?.selected() && !this.bookingSent() && !this.busy() && trimmed) {
+      const criteria = careRequest(trimmed, this.bookingCard?.applied ?? this.pendingSearch);
+      this.input = '';
+      if (!/video|वीडियो/i.test(trimmed)) this.pendingSearch = criteria;
+      if (!criteria.locality || /video|वीडियो/i.test(trimmed)) {
+        const message = /video|वीडियो/i.test(trimmed) ? 'For video visits, open Search and choose Video consultation.' : 'Which city or area?';
+        this.error.set(message);
+        return message;
+      }
+      this.error.set('');
+      const message = 'Checking in-clinic times. Nothing is reserved.';
+      this.result.set({status:'booking', message, booking:criteria});
+      this.revealTask();
+      return message;
+    }
     if (!this.available() || !this.auth.currentUser()) return 'Sign in and check AI availability to send a request.';
     if (!trimmed || this.busy() || this.editing()) return 'Please finish the current request first.';
     const previous = this.result();
@@ -307,7 +331,7 @@ export class PlatformAgentComponent {
   stopVoice(): void { this.connection?.stop(); this.connection = undefined; this.voice.set('off'); this.muted.set(false); this.userSpeech = ''; }
   toggleMute(): void { this.muted.update(muted => !muted); this.connection?.mute(this.muted()); }
 
-  finishBooking(): void { this.result.set(null); this.bookingSent.set(false); this.newTask(); }
+  finishBooking(): void { this.finding.set(false); this.pendingSearch = undefined; this.result.set(null); this.bookingSent.set(false); this.newTask(); }
   onBookingSent(): void {
     this.bookingSent.set(true);
     this.messages.update(messages => [...messages.slice(-7), {

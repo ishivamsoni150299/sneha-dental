@@ -1,4 +1,5 @@
 import { Component, DestroyRef, ElementRef, Injector, afterNextRender, Input, OnChanges, OnInit, SimpleChanges, Output, EventEmitter, ViewChild, inject, signal } from '@angular/core';
+import type { MarketplaceAvailability } from '../../../core/services/marketplace.service';
 import { FormsModule } from '@angular/forms';
 import { MarketplaceBookingComponent } from '../../../features/marketplace/marketplace-booking.component';
 import { RequestDentistComponent } from '../../../features/marketplace/request-dentist.component';
@@ -16,6 +17,10 @@ export class MiliBookingComponent implements OnChanges, OnInit {
   readonly today = formatDateInTimeZone();
   readonly lastDate = formatDateInTimeZone(new Date(Date.now() + 90 * 86400000));
   @Input() criteria: BookingCriteria = { query: '', locality: '', date: '', period: 'any' };
+  @Input() preview = false;
+  get pageSize() { return this.preview ? 3 : 6; }
+  readonly times = signal<Partial<Record<string,string>>>({});
+  private checking?: AbortController;
   @Input() updating = false;
   @Output() readonly finished = new EventEmitter<void>();
   @Output() readonly sent = new EventEmitter<BookingSubmission>();
@@ -70,7 +75,7 @@ export class MiliBookingComponent implements OnChanges, OnInit {
   private request = 0;
   private pendingCriteria = false;
   private readonly abort = new AbortController();
-  constructor() { inject(DestroyRef).onDestroy(() => { this.request++; this.abort.abort(); }); }
+  constructor() { inject(DestroyRef).onDestroy(() => { this.request++; this.abort.abort(); this.checking?.abort(); }); }
 
   async ngOnChanges(changes: SimpleChanges): Promise<void> {
     if (changes['criteria']) this.pendingCriteria = true;
@@ -92,23 +97,65 @@ export class MiliBookingComponent implements OnChanges, OnInit {
 
   async find(offset = 0): Promise<void> {
     if (this.checkout?.submitting() || this.updating) return;
+    this.checking?.abort();
     const request = ++this.request;
+    const checking = this.checking = new AbortController();
+    this.times.set({});
     this.selected.set(null); this.loading.set(true); this.error.set(''); this.receipt.set(null);
     this.applied = { ...this.search }; this.offset.set(offset);
-    const params = new URLSearchParams({ query: this.search.query.trim(), locality: this.search.locality.trim(), acceptingNewPatients: 'true', limit: '6', offset: String(offset) });
+    const params = new URLSearchParams({ query: this.search.query.trim(), locality: this.search.locality.trim(), acceptingNewPatients: 'true', limit: String(this.pageSize), offset: String(offset) });
     try {
-      const response = await fetch(`/api/v1/dentists?${params}`, { signal: this.abort.signal });
+      const response = await fetch(`/api/v1/dentists?${params}`, { signal: this.preview ? AbortSignal.any([checking.signal, AbortSignal.timeout(10000)]) : this.abort.signal });
       if (!response.ok) throw new Error('Dentists could not be loaded. Please try again.');
       const result = await response.json() as { dentists: DentistChoice[]; totalCount: number };
       if (request !== this.request) return;
-      this.choices.set(result.dentists.filter(item => item.acceptingNewPatients && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(item.slug)));
+      this.choices.set(result.dentists.filter(item => item.acceptingNewPatients && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(item.slug)).slice(0,this.pageSize));
       this.total.set(result.totalCount);
+      if (this.preview) {
+        this.loading.set(false);
+        await Promise.all(this.choices().map(async choice => {
+          const label = await this.previewTime(choice.slug, this.applied, checking.signal);
+          if (request === this.request) this.times.update(times => ({...times,[choice.slug]:label}));
+        }));
+      }
     } catch (error) { if (request === this.request) this.error.set(error instanceof Error ? error.message : 'Search is unavailable.'); }
     finally { if (request === this.request) this.loading.set(false); }
   }
 
+  private async previewTime(slug: string, criteria: BookingCriteria, signal: AbortSignal): Promise<string> {
+    const unknown = 'Availability unverified';
+    const params = new URLSearchParams({days: criteria.date ? '1' : '7'});
+    if (criteria.date) params.set('from', criteria.date);
+    try {
+      const response = await fetch(`/api/v1/dentists/${encodeURIComponent(slug)}/availability?${params}`, {
+        signal:AbortSignal.any([signal, AbortSignal.timeout(5000)]), cache:'no-store', redirect:'error'
+      });
+      if (!response.ok) return unknown;
+      const data = await response.json() as MarketplaceAvailability;
+      if (data.dentistSlug !== slug || data.timezone !== 'Asia/Kolkata') return unknown;
+      const first = data.days.filter(day => !criteria.date || day.date === criteria.date)
+        .flatMap(day => day.slots).map(slot => Date.parse(slot.startsAt))
+        .filter(time => {
+          if (!(time > Date.now())) return false;
+          const local = new Date(time + 330 * 60000);
+          if (criteria.date && local.toISOString().slice(0,10) !== criteria.date) return false;
+          const hour = local.getUTCHours();
+          return criteria.period === 'any' || criteria.period === (hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening');
+        }).sort((a,b)=>a-b)[0];
+      return first ? `${new Intl.DateTimeFormat('en-IN',{day:'numeric',month:'short',hour:'numeric',
+        minute:'2-digit',timeZone:'Asia/Kolkata'}).format(first)  } IST` : 'No matching times';
+    } catch { return unknown; }
+  }
+
   select(choice: DentistChoice): void {
-    if (!this.updating) { this.selected.set(choice); this.focusSearch(); }
+    if (this.updating) return;
+    if (this.preview) {
+      this.checking?.abort();
+      this.request++;
+      this.times.set(Object.fromEntries(this.choices().map(item => [item.slug, 'Recheck availability'])));
+    }
+    this.selected.set(choice);
+    this.focusSearch();
   }
   back(): void { if (!this.checkout?.submitting() && !this.updating) { this.selected.set(null); this.receipt.set(null); this.focusSearch(); } }
   complete(receipt: BookingSubmission): void { this.receipt.set(receipt); this.sent.emit(receipt); }

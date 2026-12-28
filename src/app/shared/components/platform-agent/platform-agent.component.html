@@ -11,7 +11,7 @@
       <div class="dialogue">
         <div class="mili-stage" [attr.data-state]="state()" [class.has-conversation]="hasTask()">
           <div class="character-scene" aria-hidden="true"><span class="mili-character large"><i class="petal petal-one"></i><i class="petal petal-two"></i><i class="petal petal-three"></i><i class="petal petal-four"></i><span class="eyes"><i></i><i></i></span><span class="smile"></span></span></div>
-          <h3>{{ hasTask() ? 'I’m here with you.' : 'What can I do for you?' }}</h3>
+          <h3>{{ finding() ? 'Find a dentist' : hasTask() ? 'I’m here with you.' : 'What can I do for you?' }}</h3>
           <p role="status">{{ busy() ? 'Working on your request…' : voice() === 'connecting' ? 'Connecting your microphone…' : muted() ? 'Microphone muted' : voice() === 'listening' ? 'I’m listening' : voice() === 'speaking' ? 'Mili is speaking' : available() && auth.currentUser() ? 'Speak or type your request.' : !auth.currentUser() && !hasTask() ? 'You can search without signing in.' : '' }}</p>
         </div>
         @if (!auth.currentUser() && !hasTask()) {
@@ -42,13 +42,17 @@
           }
         </div>
       }
-      @if (available() && auth.currentUser()) {
-          <div class="composer" [class.voice-active]="voice() !== 'off'">
+      @if (finding() && !result()) {
+        <button type="button" data-care-back class="ui-link min-h-12" (click)="finishBooking()">← Back to Mili</button>
+      }
+      @if (finding() ? !bookingCard?.selected() : available() && auth.currentUser()) {
+          <div class="composer" [class.typed-only]="!available() || !auth.currentUser()" [class.voice-active]="voice() !== 'off'">
             @if (caption() && voice() !== 'off') { <p class="caption" aria-live="off">{{ caption() }}</p> }
             <form (ngSubmit)="send()">
-              <label for="mili-command">{{ hasTask() ? 'Keep going with Mili' : 'What would you like to do?' }}</label>
-              <div class="command-row"><input #command id="mili-command" name="command" [(ngModel)]="input" maxlength="2000" autocomplete="off" enterkeyhint="send" [placeholder]="hasTask() ? commandPlaceholder() : 'Tell me what you need…'" aria-label="Or type your request" [disabled]="busy() || editing()"><button class="primary send-button" type="submit" aria-label="Send" title="Send request" [disabled]="busy() || editing() || !input.trim()"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 12 6-6 6 6M12 6v13"/></svg></button></div>
+              <label for="mili-command">{{ finding() ? 'City, treatment or preferred time' : hasTask() ? 'Keep going with Mili' : 'What would you like to do?' }}</label>
+              <div class="command-row"><input #command id="mili-command" name="command" [(ngModel)]="input" maxlength="2000" autocomplete="off" enterkeyhint="send" [placeholder]="finding() ? 'Noida कल शाम root canal' : hasTask() ? commandPlaceholder() : 'Tell me what you need…'" aria-label="Or type your request" [disabled]="busy() || editing()"><button class="primary send-button" type="submit" aria-label="Send" title="Send request" [disabled]="busy() || editing() || !input.trim()"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 12 6-6 6 6M12 6v13"/></svg></button></div>
             </form>
+            @if (available() && auth.currentUser()) {
             <div class="voice-controls">
               @if (voice() === 'off') {
                 <button class="talk-button" type="button" aria-label="Start talking" title="Start talking" [disabled]="busy() || editing()" (click)="startVoice()"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M6 11v1a6 6 0 0 0 12 0v-1M12 18v3M9 21h6"/></svg></button>
@@ -57,12 +61,14 @@
                 <button type="button" (click)="stopVoice()">Stop voice</button>
               }
             </div>
+            }
           </div>
           @if (!hasTask() && !input && voice() === 'off' && auth.role() === 'patient') {
             <button class="prompt-example" type="button" (click)="input = 'Find a dentist in Noida tomorrow morning'; command.focus()">Try a request: “Find a dentist in Noida tomorrow morning”</button>
           }
       }
-      @if (result() || busy() || error()) {
+      @if (finding() && !result() && error()) { <p role="alert">{{ error() }}</p> }
+      @if (result() || busy() || (!finding() && error())) {
         <aside #taskCanvas class="task-canvas" tabindex="-1" aria-labelledby="task-heading" [attr.aria-busy]="busy()">
           <div class="task-label"><span>{{ result()?.booking ? 'FIND CARE' : result()?.draft ? 'YOUR CLINIC' : 'NEXT STEP' }}</span><span class="status" role="status">{{ result()?.booking ? bookingSent() ? 'Awaiting confirmation' : 'In progress' : taskStatus() }}</span></div>
           <h3 id="task-heading">{{ result()?.booking ? 'Your next appointment' : result()?.draft ? 'Let’s get your clinic ready' : taskTitle() }}</h3>
@@ -71,7 +77,7 @@
           @let draft = result()?.draft;
           @if (result()?.booking; as criteria) {
             @defer (on immediate) {
-              <app-mili-booking [criteria]="criteria" [updating]="busy()" (sent)="onBookingSent()" (finished)="finishBooking()" />
+              <app-mili-booking [preview]="finding()" [criteria]="criteria" [updating]="busy()" (sent)="onBookingSent()" (finished)="finishBooking()" />
             } @placeholder { <p role="status">Opening appointment choices…</p> }
           } @else if (draft) {
             <article class="draft" aria-labelledby="mili-draft-title">

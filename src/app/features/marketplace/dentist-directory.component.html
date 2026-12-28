@@ -1,4 +1,4 @@
-<section class="discovery-hero" [class.video-search]="videoOnly()" [class.android-home]="androidApp && isDiscoveryHome">
+<section class="discovery-hero" [class.video-search]="videoOnly() && !(androidApp && isDiscoveryHome)" [class.android-home]="androidApp && isDiscoveryHome">
   <div class="ui-container">
     @if (!isDiscoveryHome) {
     <nav aria-label="Breadcrumb" class="breadcrumbs-trail mb-3 text-xs text-gray-500">

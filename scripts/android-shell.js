@@ -114,6 +114,10 @@ app?.addListener('backButton', ({ canGoBack }) => {
     if (!setupBack.matches(':disabled')) setupBack.click();
     return;
   }
+  const careBack = document.querySelector("#mili-panel:not([hidden]) [data-care-back]");
+  if (careBack) { if (!careBack.disabled) careBack.click(); return; }
+  const screenBack = document.querySelector('[data-screen-back]');
+  if (screenBack?.getClientRects().length) { screenBack.click(); return; }
   if (canGoBack) {
     history.back();
   } else {
@@ -142,4 +146,9 @@ window.addEventListener('pagehide', event => {
 });
 window.addEventListener('pageshow', event => {
   if (event.persisted) location.reload();
+});
+
+document.addEventListener('click', event => {
+  const menu = document.querySelector('.patient-visits-heading details[open]');
+  if (menu && !menu.contains(event.target)) menu.open = false;
 });

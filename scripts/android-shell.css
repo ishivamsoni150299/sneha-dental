@@ -514,7 +514,15 @@ html[data-mdp-android]:has(.professional-workspace) .mili-launcher { display:non
 
 /* Let the recovery form own the short viewport while retaining all navigation in flow. */
 html:has(app-account-recovery .account-page) .mili-launcher { position:static; margin:12px auto; width:fit-content; }
-.marketplace-shell:has(app-account-recovery .account-page) .patient-tab-bar { position:relative; gap:4px; grid-template-columns:repeat(auto-fit,minmax(min(100%,7rem),1fr)); }
+html[data-mdp-android] .marketplace-shell:has(app-account-recovery .account-page) .patient-tab-bar {
+  position:fixed; bottom:0; gap:4px; grid-template-columns:repeat(4,minmax(0,1fr));
+}
+html[data-mdp-android] .marketplace-shell:has(app-account-recovery .account-page) .patient-tab-bar a {
+  overflow-wrap:anywhere; white-space:normal;
+}
+html[data-mdp-android] .marketplace-shell:has(app-account-recovery .account-page) main#marketplace-content {
+  padding-bottom:calc(100px + 3rem + env(safe-area-inset-bottom,0px));
+}
 .marketplace-shell:has(app-account-recovery .account-page) .patient-tab-bar a { min-height:48px; }
 .marketplace-shell:has(app-account-recovery .account-page) app-platform-header { position:relative; }
 .marketplace-shell app-account-recovery .account-page.ui-auth-layout { box-sizing:border-box; min-width:0; grid-template-columns:minmax(0,1fr); margin:0; width:100%; padding:12px 16px 24px; }
@@ -674,9 +682,9 @@ html[data-mdp-android] app-password-login #auth-password + button { position:sta
   }
   html[data-mdp-android] .patient-visits-heading summary { min-height:48px; padding-inline:8px; }
   html[data-mdp-android] .patient-visits-heading h1 { font-size:1.25rem; }
-  html[data-mdp-android] .patient-visits-heading details[open] > div { position:static; width:calc(100% + 56px); margin-left:-56px; padding:6px; }
+  html[data-mdp-android] .patient-visits-heading details[open] > div { position:absolute; right:0; padding:6px; max-height:48dvh; overflow:auto; overscroll-behavior:contain; }
   html[data-mdp-android] .patient-visits-heading details[open] > div .ui-btn { padding-inline:6px; min-height:48px; }
-  html[data-mdp-android] .patient-visits-heading details[open] { flex:1 1 100%; }
+
   html[data-mdp-android] .patient-visits-heading details[open] summary { margin-left:auto; width:fit-content; }
   html[data-mdp-android] .patient-visits-heading details { min-width:0; }
   html[data-mdp-android] .patient-visits-heading .ui-btn,
@@ -688,11 +696,11 @@ html[data-mdp-android] app-password-login #auth-password + button { position:sta
    A large root font or an open edit panel keeps the single-column flow. */
 @media (max-width:767px) and (orientation:landscape) {
   html[data-mdp-android] .patient-visits-content { container-type:inline-size; }
-  html[data-mdp-android] .patient-visits-heading:has(details:not([open])) {
+  html[data-mdp-android] .patient-visits-heading:has(details) {
     display:flex; flex-wrap:wrap; align-items:center; gap:4px 16px; padding-inline-start:70px;
   }
-  html[data-mdp-android] .patient-visits-heading:has(details:not([open])) > div { display:contents; }
-  html[data-mdp-android] .patient-visits-heading details:not([open]) { order:1; }
+  html[data-mdp-android] .patient-visits-heading:has(details) > div { display:contents; }
+  html[data-mdp-android] .patient-visits-heading details { order:1; }
   html[data-mdp-android] .patient-visits-description { min-width:0; overflow-wrap:anywhere; }
   @container (min-width:34rem) {
     html[data-mdp-android] .patient-visit-card:has(> .patient-visit-actions:nth-child(3) > app-video-consultation > button) {
@@ -878,3 +886,7 @@ html[data-mdp-android] .android-home .care-banner h1:not(.sr-only) {
 .android-home .care-banner h1 { display:grid; }
 .care-banner h1 > span { grid-area:1/1; visibility:hidden; }
 .care-banner h1 > .active { visibility:visible; }
+html[data-mdp-android] #mili-panel .composer.typed-only { grid-template-columns:minmax(0,1fr); }
+html[data-mdp-android] #mili-panel .composer.typed-only form { grid-column:1; }
+html[data-mdp-android] #mili-panel .care-time { font-weight:700; color:var(--ui-ink); }
+html[data-mdp-android] #mili-panel :is(.send-button,.talk-button,.choices button) { min-height:48px; min-width:48px; }

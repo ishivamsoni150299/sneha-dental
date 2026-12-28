@@ -35,7 +35,7 @@ export class PlatformHeaderComponent {
     const nav = this.router.lastSuccessfulNavigation;
     const from = nav?.previousNavigation?.finalUrl?.root.children['primary']?.segments[0]?.path;
     if (nav?.trigger === 'imperative' && !nav.extras.replaceUrl && !nav.extras.skipLocationChange &&
-        (this.teams.some(team => team.path === nav.previousNavigation?.finalUrl?.toString()) || from === 'dentists' || from === 'book' || from === 'appointments' || from === 'dentist')) {
+        (this.teams.some(team => team.path === nav.previousNavigation?.finalUrl?.toString()) || from === 'mili' || from === 'account' || from === 'clinic' || from === 'dentists' || from === 'book' || from === 'appointments' || from === 'dentist')) {
       this.location.back();
     } else {
       void this.router.navigateByUrl('/dentists', { replaceUrl: true });
@@ -52,7 +52,10 @@ export class PlatformHeaderComponent {
         if (team) this.screen.set(team.label);
         else if (/^\/clinic\/[^/]+$/.test(path)) this.screen.set('Clinic profile');
         else if (/^\/dentist\/[^/]+$/.test(path)) this.screen.set('Dentist profile');
-        else if (path === '/account' && query['mode'] !== 'signup') this.screen.set(destination?.label ?? 'Account');
+        else if (path === '/account/recovery') this.screen.set('Security');
+        else if (path === '/account' && query['mode'] === 'signup') this.screen.set('Registration');
+        else if (path.endsWith('/book') || path.startsWith('/book/')) this.screen.set('Appointment');
+        else if (path === '/account') this.screen.set(destination?.label ?? 'Account');
         else this.screen.set('');
       }
       if (event instanceof NavigationStart) this.closeMenu();
