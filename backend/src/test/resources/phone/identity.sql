@@ -55,3 +55,6 @@ create table fixture_registration_challenge (
 -- Local MSG91 contract only. One current provider request per challenge.
 alter table phone_login_binding add column widget_request text unique;
 create table fixture_widget_redemption (digest bytea primary key, redeemed_at timestamptz default clock_timestamp());
+
+alter table phone_login_binding add column widget_retries smallint not null default 0
+  check (widget_retries between 0 and 2);

@@ -15,12 +15,13 @@ try {
     serviceWorkers:'block', reducedMotion:'reduce'});
   page.setDefaultTimeout(15000);
   await page.addInitScript(() => {window.Capacitor={Plugins:{App:{addListener(){}}}};});
+  let pilot=false;
   await page.route('**/*', async route => {
     const req=route.request();
     const url=new URL(req.url());
     if(url.origin!==origin)return route.abort();
     const path=url.pathname;
-    if(path==='/api/auth/refresh')return route.fulfill({status:401,json:{},headers:{'X-MDP-Phone-Login':'patient-in-v1'}});
+    if(path==='/api/auth/refresh')return route.fulfill({status:401,json:{},headers:pilot?{'X-MDP-Phone-Login':'patient-in-v1'}:{}});
     if(req.method()==='POST' && ['/api/auth/phone-login/start','/api/auth/phone-login/verify'].includes(path)){
       process.stdout.write(JSON.stringify({path,body:req.postDataJSON()})+'\n');
       const data=JSON.parse((await replies.next()).value);
@@ -31,6 +32,13 @@ try {
     const file=resolve(root,req.isNavigationRequest()?'index.html':path.slice(1));
     return file.startsWith(root+sep)&&existsSync(file)?route.fulfill({path:file}):route.abort();
   });
+  await page.goto(origin+'/account');
+  await page.getByLabel('Email address').waitFor();
+  assert.equal(await page.locator('#mobile-login').count(),0);
+  pilot=true;
+  await page.reload();
+  await page.getByRole('button',{name:'Continue with email'}).click();
+  await page.getByLabel('Email address').waitFor();
   await page.goto(origin+'/account');
   for(const [selector,value] of [['#mobile-login','9000000000'],['#mobile-code','123456']]){
     await page.locator(selector).fill(value);

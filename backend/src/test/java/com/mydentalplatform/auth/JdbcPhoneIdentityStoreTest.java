@@ -547,6 +547,50 @@ class JdbcPhoneIdentityStoreTest {
         verify(provider,times(5)).verifyRegistration(any(),any(),any(),any());
         assertEquals(0,db.queryForObject("select count(*) from fixture_registration",Integer.class));
     }
+    @Test void widgetStagingRequiresIsolatedProfileApprovalAndServerSecrets() {
+        var spring = new org.springframework.mock.env.MockEnvironment();
+        var ready = new PhoneLoginCapability(true,true,true,true,true,true,true);
+        var env = new java.util.HashMap<String,String>();
+        env.put("MDP_PATIENT_OTP_ENABLED","true");
+        env.put("MSG91_WIDGET_ID","mock");
+        env.put("MSG91_AUTHKEY","fixture");
+        assertTrue(Msg91Staging.provider(spring,ready,env::get).isEmpty());
+        spring.setActiveProfiles("otp-staging","prod");
+        assertTrue(Msg91Staging.provider(spring,ready,env::get).isEmpty());
+        spring.setActiveProfiles("otp-staging");
+        assertTrue(Msg91Staging.provider(spring,PhoneLoginCapability.OFF,env::get).isEmpty());
+        for (String name : java.util.List.copyOf(env.keySet())) {
+            String saved = env.remove(name);
+            assertTrue(Msg91Staging.provider(spring,ready,env::get).isEmpty());
+            env.put(name," ");
+            assertTrue(Msg91Staging.provider(spring,ready,env::get).isEmpty());
+            env.put(name,saved);
+        }
+        assertTrue(Msg91Staging.provider(spring,ready,env::get).isPresent());
+    }
+
+    @Test void widgetRetriesBoundToOriginalChallengeAcrossWorkers() {
+        assertTrue(one.enroll(actor,family,proof(actor,family),phone));
+        var id = UUID.randomUUID();
+        assertTrue(one.reserve(phone,id,clientId).isPresent());
+        one.attachProvider(id,"initial");
+        assertTrue(two.beginRetry(phone,id,UUID.randomUUID()).isEmpty());
+        assertEquals("initial",two.beginRetry(phone,id,clientId).orElseThrow());
+        assertTrue(one.beginRetry(phone,id,clientId).isEmpty());
+        two.attachProvider(id,"next");
+        assertEquals("next",one.beginRetry(phone,id,clientId).orElseThrow());
+        one.attachProvider(id,"last");
+        assertTrue(two.beginRetry(phone,id,clientId).isEmpty());
+        var fresh = UUID.randomUUID();
+        assertTrue(two.reserve(phone,fresh,clientId).isPresent());
+        two.attachProvider(fresh,"new");
+        assertEquals("new",one.beginRetry(phone,fresh,clientId).orElseThrow());
+        one.attachProvider(fresh,"newer");
+        db.execute("update phone_login_binding set valid_until=clock_timestamp()-interval '1 second'");
+        assertTrue(two.beginRetry(phone,fresh,clientId).isEmpty());
+        assertTrue(one.claim(phone,fresh,clientId,UUID.randomUUID()).isEmpty());
+    }
+
     @Test void widgetMvcBindsProviderProofToExistingPatientAndSpringSession() throws Exception {
         runWidget(false);
     }

@@ -97,7 +97,7 @@ final class JdbcPhoneIdentityStore implements PhoneIdentityLogin.SharedStore {
     @Override public Optional<Binding> reserve(String phone, UUID challenge, UUID client) {
         return db.query("""
             update phone_login_binding b set challenge=?, client_key=?, attempts=0, attempt_id=null, delivered=false,
-             widget_request=null, redeemed_at=null, valid_until=clock_timestamp()+interval '5 minutes'
+             widget_request=null, widget_retries=0, redeemed_at=null, valid_until=clock_timestamp()+interval '5 minutes'
             from users u where b.phone_key=? and b.revoked_at is null and u.id=b.user_id and u.clinic_id is null
              and u.role='patient' and u.enabled and u.password_hash is not null and not u.password_migration_required
             returning b.user_id,b.version
@@ -107,12 +107,12 @@ final class JdbcPhoneIdentityStore implements PhoneIdentityLogin.SharedStore {
 
     Optional<String> beginRetry(String phone, UUID challenge, UUID client) {
         return db.query("""
-            update phone_login_binding b set delivered=false, attempt_id=null
+            update phone_login_binding b set delivered=false, attempt_id=null, widget_retries=widget_retries+1
             from users u where b.user_id=u.id and u.enabled and u.role='patient' and u.clinic_id is null
               and not u.password_migration_required and u.password_hash is not null
               and b.challenge=? and b.phone_key=? and b.client_key=? and b.delivered
               and b.revoked_at is null and b.valid_until>clock_timestamp() and b.attempts<5
-              and b.widget_request is not null returning b.widget_request
+              and b.widget_retries<2 and b.widget_request is not null returning b.widget_request
             """,(rs,n)->rs.getString(1),challenge,phoneKey(phone),key("client:"+client)).stream().findFirst();
     }
 
@@ -140,7 +140,7 @@ final class JdbcPhoneIdentityStore implements PhoneIdentityLogin.SharedStore {
     }
 
     @Override public void invalidate(UUID id) {
-        db.update("update phone_login_binding set challenge=null, client_key=null, attempt_id=null where challenge=?", id);
+        db.update("update phone_login_binding set challenge=null, client_key=null, widget_request=null, attempt_id=null where challenge=?", id);
     }
 
     @Override public Optional<Binding> claim(String phone, UUID id, UUID client, UUID attempt) {
@@ -163,7 +163,7 @@ final class JdbcPhoneIdentityStore implements PhoneIdentityLogin.SharedStore {
                   and least(r.expires_at,r.family_expires_at)>clock_timestamp() for update of r,u
                 """, (rs,n) -> true, actor, family);
             return !live.isEmpty() && db.update("""
-                update phone_login_binding set revoked_at=clock_timestamp(), challenge=null, client_key=null,
+                update phone_login_binding set revoked_at=clock_timestamp(), challenge=null, client_key=null, widget_request=null,
                   attempt_id=null, delivered=false where user_id=? and version=? and revoked_at is null
                 """, actor, version)==1;
         }));
@@ -183,7 +183,7 @@ final class JdbcPhoneIdentityStore implements PhoneIdentityLogin.SharedStore {
         return transaction.execute(tx -> {
             var owner = currentEligibleOwner(phone, binding).orElseThrow(() -> new AuthException("Unavailable"));
             if (db.update("""
-                update phone_login_binding set challenge=null, valid_until=null, client_key=null,
+                update phone_login_binding set challenge=null, valid_until=null, client_key=null, widget_request=null,
                   redeemed_at=clock_timestamp(), delivered=false, attempt_id=null
                  where phone_key=? and version=? and challenge=? and attempt_id=? and delivered and valid_until>clock_timestamp() and revoked_at is null
                 """, phoneKey(phone), binding.version(), challenge, attempt) != 1) throw new AuthException("Unavailable");
