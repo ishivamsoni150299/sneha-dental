@@ -58,6 +58,47 @@ export class AuthFacade {
     return this.currentUser() !== null;
   }
 
+  // A route check never authorizes enrollment. Spring checks the pilot, account and session family.
+  async mobileEnrollment(owner: string, action: 'check' | 'start' | 'verify', signal: AbortSignal,
+    payload?: {phone: string; consent: true; password?: string; challengeId?: string; code?: string}) {
+    const generation = this.sessionGeneration;
+    const check = () => {
+      if (!this.android || !owner || this.role() !== 'patient' || this.currentUser()?.clinicId != null ||
+          this.currentUser()?.uid !== owner || generation !== this.sessionGeneration || this.exit.locked() || signal.aborted) {
+        throw new Error('Unavailable');
+      }
+    };
+    check();
+    const token = await this.getFreshIdToken();
+    check();
+    const probe = action === 'check';
+    const response = await fetch(`/api/auth/phone-enrollment/${  probe ? 'start' : action}`, {
+      method: probe ? 'OPTIONS' : 'POST', cache: 'no-store', credentials: 'include', redirect: 'error', signal,
+      headers: { Authorization: `Bearer ${  token}`, ...(!probe ? {'Content-Type':'application/json'} : {}) },
+      body: probe ? undefined : JSON.stringify(payload),
+    });
+    check();
+    if (probe) {
+      const methods = response.headers.get('Allow')?.split(',').map(value => value.trim()) ?? [];
+      if (!response.ok || !methods.includes('POST') || methods.some(value => !['POST','OPTIONS'].includes(value))) {
+        throw new Error('Unavailable');
+      }
+      return;
+    }
+    if (action === 'verify' && response.status === 204) {
+      this.enrolledHere = true;
+      return;
+    }
+    if (action !== 'start' || response.status !== 202) throw new Error('Unavailable');
+    const data = await response.json();
+    check();
+    if (typeof data?.challengeId !== 'string' || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(data.challengeId)
+        || data.expiresInSeconds !== 300 || data.resendAfterSeconds !== 60) throw new Error('Unavailable');
+    return data.challengeId as string;
+  }
+
+  private enrolledHere = false;
+
   async patientPhoneRequest(action: 'start' | 'retry' | 'verify', phone: string, signal: AbortSignal,
     challengeId?: string, code?: string, registrationConsent?: 'patient-v1') {
     const generation = this.sessionGeneration;
@@ -188,7 +229,15 @@ export class AuthFacade {
     }
     await this.refreshRequest?.catch(() => undefined);
     try {
-      await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+      const response = await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+      if (this.enrolledHere && this.android && response.status === 204) {
+        // Anonymous capability discovery only. Never refresh the departing user's cookie.
+        this.phoneEnabled.set(false);
+        this.registrationEnabled.set(false);
+        const status = await fetch('/api/auth/refresh', { method:'POST', credentials:'omit', redirect:'error',
+          cache:'no-store', signal:AbortSignal.timeout(4000) }).catch(() => null);
+        this.phoneEnabled.set(status?.status === 401 && status.headers.get('X-MDP-Phone-Login') === 'patient-in-v1');
+      }
     } finally {
       this.clearSession();
       this.clinicConfig.resetToPlatformTheme();
@@ -304,6 +353,7 @@ export class AuthFacade {
   }
 
   private clearSession(): void {
+    this.enrolledHere = false;
     this.accessToken = null;
     this.accessTokenExpiresAt = 0;
     this.currentUser.set(null);

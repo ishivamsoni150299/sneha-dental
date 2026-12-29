@@ -1,3 +1,6 @@
+@if (mobileSetup() && androidApp && patientAuth.isSignedIn()) {
+  <app-mobile-enrollment (dismiss)="mobileSetup.set(false)" />
+}
 @if (step() === 'appointments' || (patientAuth.role() && patientAuth.role() !== 'patient')) {
 <section class="border-b border-ui-line bg-white">
   <div class="patient-visits-heading ui-container py-7 sm:py-12">
@@ -9,6 +12,10 @@
         <details #accountMenu class="relative self-start" (keydown.escape)="accountMenu.open = false; accountToggle.focus()">
           <summary #accountToggle class="ui-btn ui-btn-ghost cursor-pointer">Account<i class="ph ph-caret-down" aria-hidden="true"></i></summary>
           <div class="ui-card absolute right-0 z-50 mt-2 grid min-w-52 gap-1 p-2">
+            @if (androidApp && patientAuth.isSignedIn()) {
+              <button type="button" class="ui-btn ui-btn-ghost" aria-haspopup="dialog"
+                (click)="accountMenu.open = false; accountToggle.focus(); mobileSetup.set(true)">Mobile sign-in</button>
+            }
             <a routerLink="/account/recovery" class="ui-btn ui-btn-ghost">Account recovery</a>
             <button type="button" (click)="logout()" class="ui-btn ui-btn-ghost">Sign out</button>
           </div>

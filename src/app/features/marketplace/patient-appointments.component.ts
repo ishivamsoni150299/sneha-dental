@@ -1,3 +1,4 @@
+import { MobileEnrollmentComponent } from './mobile-enrollment.component';
 import { ChangeDetectionStrategy, Component, DOCUMENT, Injector, OnInit, afterNextRender, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -15,11 +16,12 @@ type AccountStep = 'sign-in' | 'appointments';
 @Component({
   selector: 'app-patient-appointments',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, VideoConsultationComponent],
+  imports: [MobileEnrollmentComponent, ReactiveFormsModule, RouterLink, VideoConsultationComponent],
   templateUrl: './patient-appointments.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PatientAppointmentsComponent implements OnInit {
+  readonly mobileSetup = signal(false);
   readonly androidApp = !!inject(DOCUMENT).documentElement.dataset['mdpAndroid'];
   private readonly injector = inject(Injector);
 
