@@ -66,6 +66,7 @@ public class SecurityConfig {
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                 .requestMatchers("/api/health", "/actuator/health").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/public/**", "/api/marketplace/**", "/api/v1/**", "/openapi.yaml").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/auth/phone-login/start", "/api/auth/phone-login/retry", "/api/auth/phone-login/verify").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/public/contacts", "/api/public/dentist-requests").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/public/video-tests/join").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/public/booking-verification/request", "/api/public/booking-verification/verify").permitAll()

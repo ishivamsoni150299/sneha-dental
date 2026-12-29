@@ -82,7 +82,7 @@ public class AuthUserRepository {
             passwordHash, false, false, true, false);
     }
 
-    private static AuthUser mapUser(ResultSet resultSet, int rowNumber) throws SQLException {
+    static AuthUser mapUser(ResultSet resultSet, int rowNumber) throws SQLException {
         return new AuthUser(
             resultSet.getObject("id", java.util.UUID.class),
             resultSet.getObject("clinic_id", java.util.UUID.class),

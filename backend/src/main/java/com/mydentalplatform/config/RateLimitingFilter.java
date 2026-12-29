@@ -65,6 +65,10 @@ public class RateLimitingFilter extends OncePerRequestFilter {
         if (method.equals("POST") && path.equals("/api/auth/patient/signup")) rule = new LimitRule(5, 60);
         if (method.equals("POST") && (path.equals("/api/auth/recovery-code") || path.equals("/api/auth/password-reset/complete")))
             rule = new LimitRule(5, 600);
+        if (method.equals("POST") && (path.startsWith("/api/auth/phone-login/") || path.startsWith("/api/auth/phone-enrollment/"))) {
+            rule = new LimitRule(20, 600);
+            ruleKey = "POST:patient-phone";
+        }
         if (method.equals("POST") && path.startsWith("/api/auth/otp/")) {
             rule = new LimitRule(path.endsWith("/request") ? 10 : 30, 600);
         }
