@@ -29,8 +29,7 @@ public class PatientAccountController {
     @GetMapping("/session")
     public Map<String, Object> session(@AuthenticationPrincipal Jwt jwt) {
         UUID user = user(jwt);
-        var rows = jdbc.queryForList("select booking_ref, phone_e164 from appointments where patient_id = ? order by appointment_date desc limit 100", user);
-        var visits = rows.stream().map(row -> appointments.lookupAny((String)row.get("booking_ref"), (String)row.get("phone_e164"))).toList();
+        var visits = appointments.accountVisits(user);
         return Map.of("profile", Map.of("accountLabel", jwt.getClaimAsString("email") == null ? "Patient account" : jwt.getClaimAsString("email")), "appointments", visits);
     }
     @PostMapping("/claim/request")

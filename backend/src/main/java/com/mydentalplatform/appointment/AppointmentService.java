@@ -446,8 +446,7 @@ public class AppointmentService {
             """, String.class, phone).stream().map(reference -> lookupAny(reference, phone)).toList();
     }
 
-    public Map<String, Object> lookupAny(String bookingRef, String phone) {
-        List<Map<String, Object>> appointments = jdbcTemplate.query("""
+    private static final String PATIENT_SUMMARY = """
             select a.*, d.name as doctor_name, c.name as clinic_name,
                    c.marketplace_slug, c.public_config ->> 'phone' as clinic_phone,
                    concat_ws(', ', nullif(c.public_config ->> 'addressLine1', ''),
@@ -461,10 +460,27 @@ public class AppointmentService {
             join clinics c on c.id = a.clinic_id
             left join doctors d on d.id = a.doctor_id
             left join appointment_reviews r on r.appointment_id = a.id
+            """;
+
+    static final String ACCOUNT_VISITS = PATIENT_SUMMARY + """
+            where a.patient_id = ?
+            order by a.appointment_date desc, a.appointment_time desc, a.id desc
+            limit 100
+            """;
+
+    List<Map<String, Object>> accountVisits(UUID patientId) {
+        return jdbcTemplate.query(ACCOUNT_VISITS, (rs, n) -> patientSummary(rs), patientId);
+    }
+
+    static final String REFERENCE_LOOKUP = PATIENT_SUMMARY + """
             where upper(a.booking_ref) = upper(?)
               and right(regexp_replace(a.phone_e164, '[^0-9]', '', 'g'), 10) = ?
             limit 2
-            """, (resultSet, rowNumber) -> patientSummary(resultSet),
+            """;
+
+    public Map<String, Object> lookupAny(String bookingRef, String phone) {
+        List<Map<String, Object>> appointments = jdbcTemplate.query(REFERENCE_LOOKUP,
+            (resultSet, rowNumber) -> patientSummary(resultSet),
             bookingRef.trim(), normalizePhone(phone));
         if (appointments.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND,
             "No appointment matched that booking reference and phone number.");

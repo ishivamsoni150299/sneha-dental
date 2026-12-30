@@ -52,3 +52,36 @@ No migration or app change. Rollback to 45084ed retains data and rotated UUIDs b
 * Isolation. Room names include appointment, start and an assignment discriminator. Daily must return the matching private HTTPS room. LiveKit cleanup also checks scoped leases for reassignment. Session string rendering redacts credentials. Keep authorization headers and request/response bodies out of diagnostics. Provider failures require explicit retry.
 * Limits. Provider join tokens are bearer credentials for up to 120 seconds. Checks cannot revoke an already delivered token synchronously or eliminate the final response race. Daily room expiry, client access checks and LiveKit lease cleanup are separate layers. Verify actual provider eviction, refreshed connection tokens, simultaneous clients and device background/resume before claiming immediate termination. During rollout or rollback both parties may need to leave and rejoin the same build. No schema change. Keep the ownership checks in any rollback.
 * Next P1. Verify backup retention and perform an isolated restore rehearsal with outbound integrations disabled. Measure recovery point and elapsed recovery time, check schema version, grants and session invalidation before serving restored data.
+
+## P1 · Patient visit query cost
+
+At 3319fb5, GET /api/patient/account/session fetched up to 100 references and then did one global lookup per visit, uppercasing the reference and normalizing phone digits in SQL. References are unique per clinic only. Two clinics with the same reference and contact could break the entire list. Fetch summaries by authenticated patient UUID once, using the same clinic, doctor and optional review projection and patient-safe mapper. Keep newest date first and limit 100. Break ties by later time then descending UUID. Unlinked contacts cannot enter this list. Legacy verified-phone and individual reference lookups remain separate.
+
+### Measured locally
+
+Java 25, embedded PostgreSQL 17.12, V1–34, Hikari maximum 4, minimum idle 1. One synthetic clinic, eight linked visits, one review, remaining rows completed guest history. The render.yaml pool override is 4 versus application default 8 with a 20-second acquisition timeout. Effective deployed values are unknown. One sequential caller alternating old JDBC service path against the new controller method, five warmups and 30 timed samples each per size, nearest-rank milliseconds. Includes local JDBC, joins and mapping. Excludes HTTP, authentication filter, JSON serialization, socket distance to Supabase, startup, contention and real traffic.
+
+| Total appointments | Old p50 | New p50 | Old p95 | New p95 | Visit statements |
+| --- | ---: | ---: | ---: | ---: | --- |
+| 2,000 | 10.936 | 0.665 | 13.130 | 1.282 | 9 → 1 |
+| 30,000 | 90.983 | 0.568 | 117.741 | 1.553 | 9 → 1 |
+
+EXPLAIN (ANALYZE, BUFFERS, TIMING OFF) after ANALYZE showed one old detail lookup scanning 30,000 rows, removing 29,999, hitting 669 shared buffers. The entire replacement hit 5 shared buffers and used appointments_patient_created_idx to find eight rows. At 2,000 rows the corresponding hits were 47 and 5. No migration, cache, pool increase or new service. Rollback is code-only and would reintroduce repeated scans and ambiguous-reference failures.
+
+Reproduce from backend with a disposable test POM to select PG17 without changing the default build. Run in an isolated checkout with Maven dependencies available. AccountVisitsTest creates a fresh embedded server and has no production connection input.
+
+```sh
+set -eu
+test ! -e perf-local.xml
+trap 'unlink perf-local.xml' EXIT
+sed 's/<version>18.3.0<\/version>/<version>17.12.0<\/version>/' pom.xml >perf-local.xml
+./mvnw -f perf-local.xml -Dvisits.measure=true -Dtest=AccountVisitsTest,PatientAccountControllerTest,SlotLifecycleTest test
+```
+
+The ordinary test skips timing and scale seeding. It checks empty lists, identical projected values including review, no staff notes or billing fields, shared phone/reference across accounts, ordering and the cap. The other tests cover wrong roles, ownership and concurrent holds. The measurement is a warm synthetic comparison with skewed patient distribution. Do not extrapolate production percentiles.
+
+### Next measured risk
+
+Android 7a8d316 opens discovery, restores auth and loads verified clinics in pages of 50 alongside providers. DentistDirectoryComponent subsequently fans out seven-day availability and reviews per clinic, then availability per independent provider. ClinicQueryService orders active verified clinics by rating, name and UUID and MarketplaceApiService counts matches separately. Availability gathers slot rows by clinic and date range using a V9 index candidate, then computes schedules. Displayed availability is advisory. Booking still rechecks holds under doctor or unassigned-slot locks and retains V34 receipt replay. No changes to discovery filters, slot rules or booking writes here.
+
+Next measure cold and warm local directory requests, peak concurrent reads and time to first actionable result at 10/50/100 verified clinics with slow and failed replies. Compare bounded viewport loading while preserving search completeness and zero-fee/verification semantics. Avoid caching mutable availability or increasing database capacity on the strength of this single-user benchmark.
