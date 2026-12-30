@@ -26,6 +26,13 @@ import { PlatformAgentComponent } from './shared/components/platform-agent/platf
           <button type="button" class="ui-btn ui-btn-primary" (click)="staffExit.retry()">Retry sign-out</button>
         }
       </main>
+    } @else if (staffExit.paused()) {
+      <main class="staff-exit" aria-labelledby="privacy-title">
+        <h1 id="privacy-title" class="ui-heading ui-heading-interface">Visits hidden</h1>
+        <p role="alert">Reconnect to check your account. Sign out before sharing this phone.</p>
+        <button type="button" class="ui-btn ui-btn-primary" (click)="staffExit.checkSession()">Check session</button>
+        <button type="button" class="ui-btn ui-btn-ghost" (click)="staffExit.start(null)">Sign out</button>
+      </main>
     } @else {
     <button type="button" class="ui-skip"  (click)="skipToContent()">Skip to main content</button>
     <!-- Route progress bar -->

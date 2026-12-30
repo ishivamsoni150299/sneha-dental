@@ -41,6 +41,7 @@ describe('PatientAppointmentApiService', () => {
     );
     const service = TestBed.inject(PatientAppointmentApiService);
     await service.completeClaim('challenge-1', '12345678');
+    expect(localStorage.getItem('patient-booking-references')).toBeNull();
 
     await expectAsync(service.cancel('appointment-1')).toBeResolved();
     expect(fetchSpy).toHaveBeenCalledWith('/api/patient/account/appointments/appointment-1/cancel', jasmine.objectContaining({

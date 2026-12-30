@@ -323,7 +323,7 @@ export class PatientAppointmentsComponent implements OnInit {
   }
 
   async logout(): Promise<void> {
-    await this.patientAuth.logout();
+    if (await this.patientAuth.logout() === 'staff-exit') return;
     await this.openSignIn();
     this.appointments.set([]);
     this.accountLabel.set('');

@@ -51,6 +51,23 @@ export class AuthFacade {
   readonly authReady = new Promise<void>(resolve => { this.resolveReady = resolve; });
 
   constructor() {
+    if (this.android && isPlatformBrowser(this.platformId)) {
+      window.addEventListener('offline', () => {
+        if (this.privateView()) this.pausePatient();
+      });
+      let covered = false;
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          covered = this.privateView() && !document.querySelector('app-native-video-room');
+          if (covered) document.documentElement.classList.add('patient-covered');
+        } else if (covered) {
+          covered = false;
+          void this.getFreshIdToken(true).catch(() => this.pausePatient()).finally(() => {
+            if (!document.hidden) document.documentElement.classList.remove('patient-covered');
+          });
+        } else document.documentElement.classList.remove('patient-covered');
+      });
+    }
     if (isPlatformBrowser(this.platformId) && !this.exit.locked()) void this.restoreSession();
     else this.finishReady();
   }
@@ -138,10 +155,7 @@ export class AuthFacade {
       }
       return;
     }
-    if (action === 'verify' && response.status === 204) {
-      this.enrolledHere = true;
-      return;
-    }
+    if (action === 'verify' && response.status === 204) return;
     if (action !== 'start' || response.status !== 202) throw new Error('Unavailable');
     const data = await response.json();
     check();
@@ -150,7 +164,7 @@ export class AuthFacade {
     return data.challengeId as string;
   }
 
-  private enrolledHere = false;
+
 
   async patientPhoneRequest(action: 'start' | 'retry' | 'verify', phone: string, signal: AbortSignal,
     challengeId?: string, code?: string, registrationConsent?: 'patient-v1', name?: string) {
@@ -238,6 +252,7 @@ export class AuthFacade {
     const token = await this.getFreshIdToken();
     checkSession();
     const response = await fetch('/api/auth/recovery-code', { method: 'POST', credentials: 'include',
+      cache: 'no-store',
       signal: AbortSignal.timeout(30_000),
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ password }) });
     if (response.status === 401) {
@@ -260,7 +275,7 @@ export class AuthFacade {
   }
 
   async getFreshIdToken(forceRefresh = false): Promise<string> {
-    if (this.exit.locked()) throw this.authError('auth/session-expired', 'Sign out first.');
+    if (this.exit.locked() || this.exit.paused()) throw this.authError('auth/session-expired', 'Sign out first.');
     await this.authReady;
     if (!forceRefresh && this.accessToken && Date.now() < this.accessTokenExpiresAt - 30_000) return this.accessToken;
     return this.refreshSession();
@@ -276,9 +291,26 @@ export class AuthFacade {
     }
   }
 
-  async logout(staffWorkspace = false): Promise<void | 'staff-exit'> {
+  private privateView(): boolean {
+    return this.android && this.role() === 'patient' &&
+      (/^\/(account|appointments|mili)(\/|$)/.test(location.pathname) ||
+       !!document.querySelector('.patient-visits-heading, app-platform-agent dialog[open]'));
+  }
+
+  protectUnverifiedView(): void {
+    if (this.privateView()) this.pausePatient();
+  }
+
+  private pausePatient(): void {
+    if (this.exit.locked() || this.exit.paused()) return;
     this.sessionGeneration++;
-    if (this.android && (staffWorkspace || this.exit.locked() || ['dentist','clinic-admin','platform-admin'].includes(this.role() ?? ''))) {
+    this.exit.pause(this.refreshRequest);
+    this.clearSession();
+  }
+
+  async logout(_staffWorkspace = false): Promise<void | 'staff-exit'> {
+    this.sessionGeneration++;
+    if (this.android) {
       this.exit.start(this.refreshRequest);
       this.clearSession();
       this.clinicConfig.resetToPlatformTheme();
@@ -286,15 +318,7 @@ export class AuthFacade {
     }
     await this.refreshRequest?.catch(() => undefined);
     try {
-      const response = await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
-      if ((this.publicMobile() || this.enrolledHere) && this.android && response.status === 204) {
-        // Anonymous capability discovery only. Never refresh the departing user's cookie.
-        this.phoneEnabled.set(false);
-        this.registrationEnabled.set(false);
-        const status = await fetch('/api/auth/refresh', { method:'POST', credentials:'omit', redirect:'error',
-          cache:'no-store', signal:AbortSignal.timeout(4000) }).catch(() => null);
-        this.discoverMobile(status);
-      }
+      await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
     } finally {
       this.clearSession();
       this.clinicConfig.resetToPlatformTheme();
@@ -328,7 +352,15 @@ export class AuthFacade {
   private async performRefresh(): Promise<string> {
     const generation = this.sessionGeneration;
     const refresh = async () => {
-      const response = await this.authRequest('/api/auth/refresh');
+      const previous = this.currentUser();
+      const response = await this.authRequest('/api/auth/refresh').catch(error => {
+        if (generation === this.sessionGeneration) this.protectUnverifiedView();
+        throw error;
+      });
+      if (this.android && previous && generation === this.sessionGeneration && this.role() === 'patient'
+        && (response.user?.id !== previous.uid || response.user.role !== 'patient' || response.user.clinicId)) {
+        this.pausePatient();
+      }
       if (generation !== this.sessionGeneration) throw this.authError('auth/session-expired', 'Sign in again.');
       this.applySession(response);
       return response.accessToken;
@@ -338,7 +370,7 @@ export class AuthFacade {
   }
 
   private async authRequest(path: string, body?: object): Promise<AuthResponse> {
-    if (this.exit.locked()) throw this.authError('auth/session-expired', 'Sign out first.');
+    if (this.exit.locked() || this.exit.paused()) throw this.authError('auth/session-expired', 'Sign out first.');
     const signup = path.endsWith('/signup');
     const unconfirmed = () => this.authError('auth/signup-unconfirmed',
       'We couldn’t confirm whether your account was created. Try signing in with the same email and password before creating another account.');
@@ -392,7 +424,7 @@ export class AuthFacade {
   }
 
   private applySession(response: AuthResponse): AuthRole {
-    if (this.exit.locked()) throw this.authError('auth/session-expired', 'Sign out first.');
+    if (this.exit.locked() || this.exit.paused()) throw this.authError('auth/session-expired', 'Sign out first.');
     this.accessToken = response.accessToken;
     this.accessTokenExpiresAt = Date.now() + response.expiresIn * 1000;
     this.currentUser.set({
@@ -407,7 +439,7 @@ export class AuthFacade {
   }
 
   private clearSession(): void {
-    this.enrolledHere = false;
+
     this.accessToken = null;
     this.accessTokenExpiresAt = 0;
     this.currentUser.set(null);

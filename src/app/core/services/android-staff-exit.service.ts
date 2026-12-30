@@ -5,6 +5,17 @@ import { DOCUMENT, Injectable, inject, signal } from '@angular/core';
 export class AndroidStaffExit {
   private readonly key = 'mdp.staff-logout-pending';
   private readonly android = inject(DOCUMENT).documentElement.hasAttribute('data-mdp-android');
+  readonly paused = signal(false);
+  pause(refresh: Promise<unknown> | null): void {
+    this.draining = refresh;
+    this.paused.set(true);
+  }
+
+  async checkSession(): Promise<void> {
+    await this.draining?.catch(() => undefined);
+    if (!this.locked()) window.location.replace('/account');
+  }
+
   readonly locked = signal(false);
   readonly storageFailed = signal(false);
   readonly busy = signal(false);
@@ -13,6 +24,8 @@ export class AndroidStaffExit {
   constructor() {
     if (!this.android) return;
     try {
+      localStorage.removeItem('patient-booking-references');
+      localStorage.removeItem('patient-booking-phone');
       const marker = localStorage.getItem(this.key);
       this.locked.set(marker !== null && marker !== '0');
       // Reserve one byte before allowing restoration. Quota exhaustion must not
@@ -27,7 +40,7 @@ export class AndroidStaffExit {
   start(refresh: Promise<unknown> | null): void {
     if (this.locked()) return;
     this.locked.set(true);
-    this.draining = refresh;
+    this.draining = refresh ?? this.draining;
     try {
       localStorage.setItem(this.key, '1');
     } catch {

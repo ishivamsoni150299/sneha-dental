@@ -22,8 +22,8 @@ export class PatientAuthService {
       : null;
   }
 
-  async logout(): Promise<void> {
-    await this.authFacade.logout();
+  async logout(): Promise<void | 'staff-exit'> {
+    if (await this.authFacade.logout() === 'staff-exit') return 'staff-exit';
     globalThis.localStorage?.removeItem('patient-booking-phone');
   }
 }

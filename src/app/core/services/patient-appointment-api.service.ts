@@ -1,4 +1,4 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, effect } from '@angular/core';
 import { DEFAULT_BOOKING_SLOTS } from './doctor.service';
 import { PatientAuthService } from './patient-auth.service';
 import { AuthenticatedApiService } from './authenticated-api.service';
@@ -54,6 +54,15 @@ export class PatientAppointmentApiService {
   private readonly patientAuth = inject(PatientAuthService);
   private readonly cache = new Map<string, PatientAppointmentSummary>();
 
+  constructor() {
+    effect(() => {
+      const owner = this.patientAuth.user()?.uid;
+      if (owner !== this.cacheOwner) this.cache.clear();
+      this.cacheOwner = owner;
+    });
+  }
+  private cacheOwner = this.patientAuth.user()?.uid;
+
   async session(): Promise<PatientSession> {
     const session = await this.request<PatientSession>('/api/patient/account/session');
     this.cache.clear();
@@ -73,9 +82,6 @@ export class PatientAppointmentApiService {
       method: 'POST', body: JSON.stringify({ challengeId, code }),
     });
     this.cache.set(appointment.id, appointment);
-    const references = new Set(this.references());
-    references.add(appointment.bookingRef);
-    globalThis.localStorage?.setItem('patient-booking-references', JSON.stringify([...references]));
     return appointment;
   }
 
@@ -133,11 +139,14 @@ export class PatientAppointmentApiService {
   }
 
   private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
+    const owner = this.patientAuth.user()?.uid;
     const response = await this.api.fetch(path, {
+      cache: 'no-store',
       ...init,
       headers: { 'Content-Type': 'application/json', ...init.headers },
     });
     const payload = await response.json().catch(() => ({})) as T & { detail?: string; message?: string };
+    if (this.patientAuth.user()?.uid !== owner) throw new Error('Sign in again.');
     if (!response.ok) throw new Error(payload.detail || payload.message || 'Patient appointments are temporarily unavailable.');
     return payload;
   }
@@ -147,16 +156,8 @@ export class PatientAppointmentApiService {
     return phone ?? 'account';
   }
 
-  private references(): string[] {
-    try {
-      const value = JSON.parse(globalThis.localStorage?.getItem('patient-booking-references') ?? '[]');
-      return Array.isArray(value) ? value.filter(reference => typeof reference === 'string').slice(0, 50) : [];
-    } catch {
-      return [];
-    }
-  }
-
   private requireCached(appointmentId: string): PatientAppointmentSummary {
+    if (this.cacheOwner !== this.patientAuth.user()?.uid) throw new Error('Sign in again.');
     const appointment = this.cache.get(appointmentId);
     if (!appointment) throw new Error('Reload this appointment and try again.');
     return appointment;

@@ -909,3 +909,4 @@ html[data-mdp-android] #mili-panel :is(.send-button,.talk-button,.choices button
   #mili-panel:not(.has-task) .character-scene { display:none; }
   #mili-panel:not(.has-task) .mili-stage h3 { font-size:1.25rem; margin:4px 0; }
 }
+html.patient-covered body, html.patient-covered body * { visibility: hidden !important; transition: none !important; }
