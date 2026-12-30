@@ -1,3 +1,4 @@
+import { AuthFacade } from "../../core/services/auth-facade.service";
 import { MobileEnrollmentComponent } from './mobile-enrollment.component';
 import { ChangeDetectionStrategy, Component, DOCUMENT, Injector, OnInit, afterNextRender, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -45,6 +46,17 @@ export class PatientAppointmentsComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute);
   readonly patientAuth = inject(PatientAuthService);
+  readonly access=inject(AuthFacade);
+  readonly backup=signal("");
+  readonly generating=signal(false);
+  async createBackup() {
+    if(this.generating()) return;
+    this.generating.set(true);
+    try { this.backup.set(await this.access.patientBackup()); }
+    catch { this.backup.set("unavailable"); }
+    finally { this.generating.set(false); }
+    setTimeout(()=>this.backup.set(""),60000);
+  }
   private readonly patientApi = inject(PatientAppointmentApiService);
   readonly step = signal<AccountStep>('sign-in');
   readonly accountLabel = signal('');

@@ -50,6 +50,14 @@ class AndroidMobileTest {
                         db.execute("update patient_sms_attempt set spent_at=spent_at-interval '61 seconds'");
                         Files.writeString(dir.resolve("advanced"),"ok");
                     }
+                    if (Files.deleteIfExists(dir.resolve("cap"))) {
+                        db.execute("insert into patient_sms_attempt select gen_random_uuid(),phone_key,source_key,now() from patient_sms_attempt cross join generate_series(1,14)");
+                        Files.writeString(dir.resolve("capped"),"ok");
+                    }
+                    if (Files.deleteIfExists(dir.resolve("resetFixture"))) {
+                        db.execute("update patient_sms_attempt set spent_at=spent_at-interval '31 days'");
+                        Files.writeString(dir.resolve("resetDone"),"ok");
+                    }
                     Thread.sleep(200);
                 }
                 assertEquals(3,messages.get());

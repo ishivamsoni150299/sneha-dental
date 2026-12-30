@@ -25,7 +25,7 @@ import { AuthFacade } from '../../../core/services/auth-facade.service';
         }
         @if (register()) {
           @if (auth.publicMobile?.()) {
-            <p class="ui-helper">Mobile only. If you lose this number or texts are paused, you won’t be able to sign back in. Choose email for password recovery.</p>
+            <p class="ui-helper">Mobile only. if you lose this number or texts are paused, you’ll need a saved backup code from My visits → Account. Choose email for password recovery.</p>
           }
           <label class="flex min-h-12 items-center gap-3">
             <input type="checkbox" class="shrink-0" [formControl]="consent" [attr.disabled]="busy() ? true : null" data-registration-consent>

@@ -12,6 +12,22 @@ import { AccountRecoveryComponent } from '../../../features/professional/account
   imports: [ReactiveFormsModule, RouterLink, AccountRecoveryComponent, PhoneLoginComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    @if (portal()==='patient' && !signup() && !resetting() && auth.backupEnabled?.()) {
+      @if (!phoneAvailable()) {
+        <p class="ui-helper">Texts are paused. Email works for email accounts. Mobile-only patients can use a saved backup code.</p>
+      }
+      <details class="py-2" (toggle)="backupError.set(false)">
+        <summary class="ui-link min-h-12 cursor-pointer">Use a mobile backup code</summary>
+        <form (submit)="$event.preventDefault(); redeem(backup)">
+          <label class="ui-label">One-use backup code
+            <input #backup type="password" class="ui-field" required autocomplete="off" maxlength="64">
+          </label>
+          <p class="ui-helper">Signing in uses this code and signs out other sessions. It won’t change your mobile number.</p>
+          @if (backupError()) { <p role="alert">Couldn’t confirm sign-in. Check your connection and code. A used code won’t work again.</p> }
+          <button class="ui-btn ui-btn-primary ui-btn-block" [disabled]="busy()">Use code and sign in</button>
+        </form>
+      </details>
+    }
     @if (useRegistration()) {
       <app-phone-login [register]="true" (success)="authenticated.emit('patient')"  (pending)="busy.set($event)" (fallback)="usePassword()" />
     } @else if (usePhone()) {
@@ -200,7 +216,16 @@ export class PasswordLoginComponent implements OnChanges {
   continueAfterSignup(): void {
     if (!this.busy() && this.accountCreated()) this.authenticated.emit(this.auth.role()!);
   }
-  private readonly auth = inject(AuthFacade);
+  readonly auth = inject(AuthFacade);
+  readonly backupError = signal(false);
+  async redeem(input: HTMLInputElement) {
+    if(this.busy()) return;
+    this.busy.set(true); this.backupError.set(false);
+    const code=input.value.trim(); input.value="";
+    try { await this.auth.patientBackup(code); this.authenticated.emit("patient"); }
+    catch { this.backupError.set(true); input.focus(); }
+    finally { this.busy.set(false); }
+  }
   readonly form = inject(FormBuilder).nonNullable.group({
     email: ['', [Validators.required, Validators.email]],
     password: ['', Validators.required], confirm: [''], name: [''],

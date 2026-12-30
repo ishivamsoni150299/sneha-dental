@@ -38,7 +38,7 @@ try {
           delete out['transfer-encoding'];
           if(response.headers.has('set-cookie'))out['set-cookie']=response.headers.getSetCookie().join('\n');
           const data=Buffer.from(await response.arrayBuffer());
-          if(path.endsWith('/verify')&&response.ok){
+          if((path.endsWith("/verify")||path.endsWith("/redeem"))&&response.ok){
             const replay=await fetch('http://127.0.0.1:'+port+path,{method:'POST',redirect:'error',headers:{
               origin,'content-type':'application/json',cookie:headers.cookie??'',authorization:headers.authorization??''},body:req.postData()});
             if(replay.status!==400)errors.push('replay');
@@ -99,6 +99,31 @@ try {
     await type('mobile-code','123456');
     await menu.waitFor();
     await pause(350);
+    await menu.press('Enter');
+    await page.getByRole('button',{name:'Create backup code'}).click();
+    const secret=await page.locator('[data-backup]').textContent();
+    assert.ok(secret?.length===64);
+    await page.getByRole('button',{name:'Hide code'}).click();
+    const fixture=async (name,done)=>{
+      writeFileSync(dir+'/'+name,'1');
+      for(let n=0;n<25&&!existsSync(dir+'/'+done);n++)await pause(200);
+      assert.ok(existsSync(dir+'/'+done));
+    };
+    await fixture('cap','capped');
+    await menu.press('Enter');
+    await page.locator('.patient-visits-heading').getByRole('button',{name:'Sign out'}).click();
+    await page.getByText(/Texts are paused/).waitFor();
+    await page.getByText('Use a mobile backup code').click();
+    const saved=page.getByLabel('One-use backup code');
+    await saved.fill(secret);
+    await saved.press('Enter');
+    await menu.press('Enter');
+    await page.getByRole('button',{name:'Create backup code'}).click();
+    await page.getByText(/confirm creation/).waitFor();
+    await fixture('resetFixture','resetDone');
+    await menu.press('Enter');
+    await page.reload();
+    await menu.waitFor();
     await out();
     await page.getByRole('button',{name:'Continue with email'}).click();
     await page.getByLabel('Email address').fill('lab@example.test');

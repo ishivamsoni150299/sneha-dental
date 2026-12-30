@@ -59,8 +59,32 @@ export class AuthFacade {
   }
 
   readonly publicMobile = signal(false);
+  readonly backupEnabled = signal(false);
+  async patientBackup(code?: string): Promise<string> {
+    const current = this.sessionGeneration;
+    const create = code === undefined;
+    const valid = () => this.android && this.backupEnabled() && !this.exit.locked() &&
+      current === this.sessionGeneration && (create ? this.role()==='patient' && !this.currentUser()?.email : !this.currentUser());
+    if (!valid()) throw new Error('Unavailable');
+    const token = create ? await this.getFreshIdToken() : null;
+    if (!valid() || (create && !token)) throw new Error('Unavailable');
+    const response = await fetch('/api/auth/mobile/backup/'+(create?'create':'redeem'),{
+      method:'POST', credentials:'include', cache:'no-store', redirect:'error',signal:AbortSignal.timeout(15000),
+      headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},
+      body:JSON.stringify({code,consent:true})
+    });
+    if (!response.ok) throw new Error('Unavailable');
+    const data=await response.json();
+    if (!valid()) throw new Error('Unavailable');
+    if (create && typeof data.code==='string' && /^[A-Za-z0-9_-]{64}$/.test(data.code)) return data.code;
+    if (create || !data.user?.id || data.user.role!=='patient' || data.user.email || data.user.clinicId ||
+      !data.accessToken || !(data.expiresIn>0)) throw new Error('Unavailable');
+    this.applySession(data);
+    return '';
+  }
 
   private discoverMobile(response?: Response | null): void {
+    this.backupEnabled.set(this.android && !response?.redirected && response?.headers?.get("X-MDP-Mobile-Backup")==="patient-v1");
     const version = response?.headers?.get('X-MDP-Phone-Login');
     this.publicMobile.set(!response?.redirected && version === 'patient-in-v2');
     this.phoneEnabled.set(response?.status === 401 && !response.redirected &&

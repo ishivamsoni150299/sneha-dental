@@ -9,9 +9,9 @@
         <h1 class="ui-heading ui-heading-interface max-w-2xl">{{ androidApp ? 'My visits' : 'My appointments' }}</h1>
       </div>
       @if (step() === 'appointments') {
-        <details #accountMenu class="relative self-start" (keydown.escape)="accountMenu.open = false; accountToggle.focus()">
+        <details #accountMenu (toggle)="!accountMenu.open && backup.set('')" class="relative self-start" (keydown.escape)="accountMenu.open = false; accountToggle.focus()">
           <summary #accountToggle class="ui-btn ui-btn-ghost cursor-pointer">Account<i class="ph ph-caret-down" aria-hidden="true"></i></summary>
-          <div class="ui-card absolute right-0 z-50 mt-2 grid min-w-52 gap-1 p-2">
+          <div class="ui-card absolute right-0 z-50 mt-2 grid min-w-52 max-w-[76vw] max-h-[60dvh] overflow-auto gap-1 p-2">
             @if (androidApp && patientAuth.user()?.email) {
               <button type="button" class="ui-btn ui-btn-ghost" aria-haspopup="dialog"
                 (click)="accountMenu.open = false; accountToggle.focus(); mobileSetup.set(true)">Mobile sign-in</button>
@@ -20,6 +20,18 @@
               <a routerLink="/account/recovery" class="ui-btn ui-btn-ghost">Account recovery</a>
             } @else {
               <p class="ui-helper">Mobile only. You need this number and an available text code to sign in again.</p>
+              @if (access.backupEnabled?.()) {
+                @if (!backup()) {
+                  <p class="ui-helper">Within 3 minutes of text sign-in, save a one-use code for when texts stop. Replaces your old code.</p>
+                  <button type="button" class="ui-btn ui-btn-primary" [disabled]="generating()" (click)="createBackup()">Create backup code</button>
+                } @else if (backup()==='unavailable') {
+                  <p role="alert">Couldn’t confirm creation. Try after your next text sign-in.</p>
+                } @else {
+                  <p role="status">Save privately now. Valid 180 days. Hidden after 60 seconds.</p>
+                  <code class="select-text break-all" data-backup>{{ backup() }}</code>
+                  <button type="button" class="ui-btn" (click)="accountMenu.open=false; backup.set('')">Hide code</button>
+                }
+              }
             }
             <button type="button" (click)="logout()" class="ui-btn ui-btn-ghost">Sign out</button>
           </div>
