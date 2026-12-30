@@ -16,6 +16,7 @@ export class DentistListingCardComponent {
   private readonly marketplace = inject(MarketplaceService);
   readonly clinic = input.required<MarketplaceClinic>();
   readonly discoveryType = input<'dentists' | 'clinics'>('dentists');
+  readonly pending = input(false);
   readonly slots = input<MarketplaceAvailabilitySlot[]>([]);
   readonly availabilityError = input(false);
   readonly distance = input<number | null>(null);

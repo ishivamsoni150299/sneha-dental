@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, NgZone, OnInit, PLATFORM_ID, computed, inject, signal, viewChild, DOCUMENT } from '@angular/core';
+import { ChangeDetectorRef, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, NgZone, OnInit, PLATFORM_ID, computed, inject, signal, viewChild, viewChildren, effect, DOCUMENT } from '@angular/core';
 import { TreatmentGuideComponent, type TreatmentCostGuideItem } from './treatment-guide.component';
 import { DentistListingCardComponent } from './dentist-listing-card.component';
 import { isPlatformBrowser } from '@angular/common';
@@ -114,6 +114,7 @@ export class DentistDirectoryComponent implements OnInit {
     const preferences = (): DirectoryPreferences => this.appliedFilters ?? this.currentPreferences();
     const destroy = inject(DestroyRef);
     if (this.androidApp) {
+      this.watchTimes(destroy);
       const syncConnection = () => {
         const wasOffline = this.offline();
         this.offline.set(!navigator.onLine);
@@ -332,14 +333,16 @@ export class DentistDirectoryComponent implements OnInit {
   readonly totalCount = signal(0);
   readonly clinics = signal<MarketplaceClinic[]>([]);
   readonly providers = signal<MarketplaceProvider[]>([]);
-  readonly filteredProviders = computed(() => {
+  readonly filteredProviders = computed(() => this.matchingProviders().filter(p =>
+    !this.availableTodayOnly() || this.slotsFor(p.id).length > 0));
+  private readonly matchingProviders = computed(() => {
     if (this.discoveryType() !== 'dentists'
       || this.minRating() || this.gender() || this.userCoordinates()) return [];
     const search = this.searchTerm().trim().toLowerCase();
     return this.providers().filter(p => {
       // Clinic-affiliated dentists use the verified clinic cards and their real booking slugs.
       if (!p.isIndependent) return false;
-      if (this.availableTodayOnly() && !this.slotsFor(p.id).length) return false;
+
       if (!this.videoOnly() && p.isIndependent) return false;
       if (this.videoOnly() && !p.eligibleForVideo && !p.consultationModes?.includes('video')) {
         return false;
@@ -578,7 +581,9 @@ export class DentistDirectoryComponent implements OnInit {
     return chips;
   });
 
-  readonly filteredClinics = computed(() => {
+  readonly filteredClinics = computed(() => this.matchingClinics().filter(c =>
+    !this.availableTodayOnly() || this.slotsFor(c.id).length > 0));
+  private readonly matchingClinics = computed(() => {
     const search = this.searchTerm().trim().toLowerCase();
     const locality = this.locality().trim().toLowerCase();
     const serviceId = this.serviceId();
@@ -601,7 +606,7 @@ export class DentistDirectoryComponent implements OnInit {
           (!search || haystack.includes(search)) &&
           (!locality || `${profile.locality} ${clinic.city}`.toLowerCase().includes(locality)) &&
           (!serviceId || profile.serviceIds.includes(serviceId as MarketplaceDentalServiceId)) &&
-          (!this.availableTodayOnly() || this.slotsFor(clinic.id).length > 0) &&
+
           (this.maxFee() == null || (fee != null && fee <= this.maxFee()!)) &&
           (!this.minExperience() || (profile.experienceYears ?? 0) >= this.minExperience()) &&
           (!this.gender() || profile.gender === this.gender()) &&
@@ -672,19 +677,112 @@ export class DentistDirectoryComponent implements OnInit {
     await this.loadClinics();
   }
 
+  // The directory keeps every listing searchable. Only request detailed times for
+  // nearby cards unless an explicit availability filter needs the full set.
+  private readonly cards = viewChildren('timeCard', {read: ElementRef});
+  private readonly nearby = signal(new Set<string>());
+  private readonly requests = new Map<string, AbortController>();
+  private listingRead?: AbortController;
+  private readonly candidates = computed(() => [
+    ...this.matchingProviders().filter(p => p.acceptingNewPatients).map(p => ({id:p.id, slug:p.slug})),
+    ...this.matchingClinics().filter(c => c.marketplaceProfile?.acceptingNewPatients && c.marketplaceSlug)
+      .map(c => ({id:c.id, slug:c.marketplaceSlug!})),
+  ]);
+  readonly allTimes = computed(() => this.androidApp && (this.availableTodayOnly() || this.sortBy() === 'earliest'));
+  readonly checkingTimes = computed(() => this.allTimes() && this.candidates().some(c => this.pending(c.id)));
+  readonly missingTimes = computed(() => this.allTimes() && this.candidates().some(c => this.availabilityErrors()[c.id]));
+  pending(id: string): boolean {
+    return this.androidApp && !this.availabilityErrors()[id] && !this.upcomingAvailability()[id];
+  }
+
+  private watchTimes(destroy: DestroyRef): void {
+    const observe = typeof IntersectionObserver !== 'undefined';
+    if (observe) effect(cleanup => {
+      const observer = new IntersectionObserver(entries => {
+        const ids = new Set(this.nearby());
+        for (const entry of entries) {
+          const id = (entry.target as HTMLElement).dataset['listing'];
+          if (id) entry.isIntersecting ? ids.add(id) : ids.delete(id);
+        }
+        this.nearby.set(ids);
+      }, {rootMargin:'320px'});
+      this.nearby.set(new Set());
+      for (const card of this.cards()) observer.observe(card.nativeElement);
+      cleanup(() => observer.disconnect());
+    });
+    effect(() => {
+      const items = this.loading() || this.error() || this.offline() ? [] : this.candidates();
+      const visible = this.nearby();
+      const all = this.allTimes() || !observe;
+      const wanted = new Map<string, string[]>();
+      items.forEach(({id,slug}, index) => {
+        if (!this.pending(id) || !(all || index < 3 || visible.has(id))) return;
+        const ids = wanted.get(slug) ?? [];
+        if (!ids.includes(id)) ids.push(id);
+        wanted.set(slug,ids);
+      });
+      for (const [slug, controller] of this.requests) {
+        if (!items.some(item => item.slug === slug)) {
+          controller.abort();
+          this.requests.delete(slug);
+        }
+      }
+      for (const [slug,ids] of wanted) {
+        if (this.requests.size >= 4) break;
+        if (this.requests.has(slug)) continue;
+        const controller = new AbortController();
+        this.requests.set(slug,controller);
+        void this.readTimes(slug,ids,controller);
+      }
+    });
+    destroy.onDestroy(() => {
+      this.listingRead?.abort();
+      for (const controller of this.requests.values()) controller.abort();
+    });
+  }
+
+  private async readTimes(slug: string, ids: string[], controller: AbortController): Promise<void> {
+    const signal = controller.signal;
+    const timeout = window.setTimeout(() => {
+      if (!signal.aborted) {
+        controller.abort();
+        for (const id of ids) this.availabilityErrors.update(v => ({...v,[id]:true}));
+      }
+    },12000);
+    try {
+      const result = await this.marketplace.getAvailability(slug,7,undefined,signal);
+      if (signal.aborted) return;
+      const today = result.days.find(day => day.date === formatDateInTimeZone())?.slots.slice(0,4) ?? [];
+      const upcoming = result.days.find(day => day.slots.length)?.slots.slice(0,3) ?? [];
+      for (const id of ids) {
+        this.availability.update(v => ({...v,[id]:today}));
+        this.upcomingAvailability.update(v => ({...v,[id]:upcoming}));
+      }
+    } catch {
+      if (!signal.aborted) for (const id of ids) this.availabilityErrors.update(v => ({...v,[id]:true}));
+    } finally {
+      clearTimeout(timeout);
+      if (this.requests.get(slug) === controller) this.requests.delete(slug);
+    }
+  }
+
   private async loadClinics(): Promise<void> {
     if (this.offline()) {
       this.loading.set(false);
       this.error.set('Waiting for a connection.');
       return;
     }
+    this.listingRead?.abort();
+    const read = this.listingRead = new AbortController();
     this.loading.set(true);
     this.error.set(null);
     this.availability.set({}); this.upcomingAvailability.set({}); this.availabilityErrors.set({}); this.nextAppointments.set({});
     try {
       const [response, providers] = await Promise.all([
-        this.marketplace.getVerifiedClinics('india'), this.marketplace.getVerifiedProviders(),
+        this.androidApp ? this.marketplace.getVerifiedClinics('india', undefined, read.signal) : this.marketplace.getVerifiedClinics('india'),
+        this.androidApp ? this.marketplace.getVerifiedProviders(read.signal) : this.marketplace.getVerifiedProviders(),
       ]);
+      if (read.signal.aborted) return;
       this.providers.set(providers);
       this.clinics.set(response.dentists);
       this.totalCount.set(response.totalCount);
@@ -694,30 +792,36 @@ export class DentistDirectoryComponent implements OnInit {
         this.meta.updateTag({ name: 'robots', content: 'noindex,follow' });
         this.meta.updateTag({ name: 'googlebot', content: 'noindex,follow' });
       }
-      await Promise.all(response.dentists.map(async clinic => {
-        await this.checkAvailability(clinic);
-        try {
-          const reviews = await this.marketplace.getPublishedReviews(clinic.id);
-          const rating = reviews.length ? reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length : 0;
-          this.reviewStats.update(current => ({ ...current, [clinic.id]: { rating, count: reviews.length } }));
-        } catch {
-          this.reviewStats.update(current => ({ ...current, [clinic.id]: { rating: 0, count: 0 } }));
-        }
-      }));
-      await Promise.all(providers.map(async provider => {
-        try {
-          if (!provider.isIndependent) return;
-          const availability = await this.marketplace.getAvailability(provider.slug, 7);
-          this.availability.update(current => ({ ...current, [provider.id]: availability.days.find(day => day.date === formatDateInTimeZone())?.slots ?? [] }));
-          this.upcomingAvailability.update(current => ({ ...current, [provider.id]: availability.days.find(day => day.slots.length)?.slots.slice(0, 3) ?? [] }));
-          const next = availability.days.flatMap(day => day.slots)[0]?.startsAt;
-          if (next) this.nextAppointments.update(current => ({ ...current, [provider.id]: this.appointmentLabel(next) }));
-        } catch { this.availabilityErrors.update(current => ({ ...current, [provider.id]: true })); }
-      }));
+      if (this.androidApp) {
+        this.reviewStats.set(Object.fromEntries(response.dentists.map(c =>
+          [c.id, {rating:c.averageRating ?? 0, count:c.ratingCount ?? 0}])));
+      } else {
+        await Promise.all(response.dentists.map(async clinic => {
+          await this.checkAvailability(clinic);
+          try {
+            const reviews = await this.marketplace.getPublishedReviews(clinic.id);
+            const rating = reviews.length ? reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length : 0;
+            this.reviewStats.update(current => ({ ...current, [clinic.id]: { rating, count: reviews.length } }));
+          } catch {
+            this.reviewStats.update(current => ({ ...current, [clinic.id]: { rating: 0, count: 0 } }));
+          }
+        }));
+        await Promise.all(providers.map(async provider => {
+          try {
+            if (!provider.isIndependent) return;
+            const availability = await this.marketplace.getAvailability(provider.slug, 7);
+            this.availability.update(current => ({ ...current, [provider.id]: availability.days.find(day => day.date === formatDateInTimeZone())?.slots ?? [] }));
+            this.upcomingAvailability.update(current => ({ ...current, [provider.id]: availability.days.find(day => day.slots.length)?.slots.slice(0, 3) ?? [] }));
+            const next = availability.days.flatMap(day => day.slots)[0]?.startsAt;
+            if (next) this.nextAppointments.update(current => ({ ...current, [provider.id]: this.appointmentLabel(next) }));
+          } catch { this.availabilityErrors.update(current => ({ ...current, [provider.id]: true })); }
+        }));
+      }
       this.analytics.trackMarketplaceSearch({ results_count: this.resultCount() });
       this.trackResults();
-    } catch (error) {
-      console.error('[Marketplace] Directory load failed:', error);
+    } catch {
+      if (read.signal.aborted) return;
+      read.abort();
       this.error.set('Dentist listings could not be loaded. Please try again shortly.');
     } finally {
       this.loading.set(false);
@@ -1030,6 +1134,10 @@ export class DentistDirectoryComponent implements OnInit {
 
   async checkAvailability(clinic: MarketplaceClinic): Promise<void> {
     if (!clinic.marketplaceSlug) return;
+    if (this.androidApp) {
+      this.availabilityErrors.update(v => ({...v,[clinic.id]:false}));
+      return;
+    }
     try {
       this.availabilityErrors.update(current => ({...current, [clinic.id]: false}));
       const response = await this.marketplace.getAvailability(clinic.marketplaceSlug, 7);

@@ -133,7 +133,7 @@
         <p class="ui-caption result-summary" aria-live="polite">{{ loading() ? 'Finding dentists…' : error() ? 'Listings unavailable' : resultCount() + ' verified ' + (discoveryType() === 'dentists' ? (resultCount() === 1 ? 'dentist' : 'dentists') : (resultCount() === 1 ? 'clinic' : 'clinics')) }}</p>
       </div>
       <div class="results-controls">
-        @if (hasTodaySlots() || availableTodayOnly()) { <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm today-filter" (click)="availableTodayOnly.set(!availableTodayOnly()); findDentists()" [attr.aria-pressed]="availableTodayOnly()"><i class="ph" [class.ph-check]="availableTodayOnly()" [class.ph-calendar-blank]="!availableTodayOnly()" aria-hidden="true"></i> @if (videoOnly()) { <span class="sr-only">Available</span> Today } @else { Available today }</button> }
+        @if (hasTodaySlots() || availableTodayOnly() || (androidApp && resultCount() > 0)) { <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm today-filter" (click)="availableTodayOnly.set(!availableTodayOnly()); findDentists()" [attr.aria-pressed]="availableTodayOnly()"><i class="ph" [class.ph-check]="availableTodayOnly()" [class.ph-calendar-blank]="!availableTodayOnly()" aria-hidden="true"></i> @if (videoOnly()) { <span class="sr-only">Available</span> Today } @else { Available today }</button> }
         <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="toggleMobileFilter()" [attr.aria-expanded]="isMobileFilterOpen()" aria-haspopup="dialog" aria-controls="advanced-filters"><i class="ph ph-sliders-horizontal" aria-hidden="true"></i> Filters @if (displayedFilterChips().length) {<span class="filter-count">{{ displayedFilterChips().length }}</span>}</button>
         @if (resultCount() > 0 && (!videoOnly() || resultCount() > 1 || sortBy() !== 'recommended')) {
           <label class="result-sort"><span class="sr-only">Sort results</span><select class="ui-field" [value]="sortBy()" (change)="updateSort($event)"><option value="recommended">Recommended</option><option value="earliest">Earliest available</option><option value="rating">Highest rated</option><option value="experience">Most experienced</option><option value="fee">Fee: low to high</option>@if (userCoordinates()) {<option value="distance">Nearest</option>}</select></label>
@@ -173,20 +173,25 @@
     } @else if (error()) {
       <div class="empty-state" role="alert"><h2>We couldn’t load the directory.</h2><p>{{ error() }}</p><button type="button" class="ui-btn ui-btn-primary" (click)="retry()">Try again</button></div>
     } @else {
+      @if (checkingTimes()) {
+        <p role="status" class="ui-caption">Checking matching appointment times…</p>
+      } @else if (missingTimes()) {
+        <p role="status">Some times could not be checked. <button type="button" class="ui-btn" (click)="availabilityErrors.set({})">Retry times</button></p>
+      }
       <div class="dentist-list">
         @for (dentist of filteredProviders(); track dentist.id + ':' + dentist.locationId) {
-          <article class="dentist-row video-row">
+          <article #timeCard [attr.data-listing]="dentist.id" class="dentist-row video-row">
             <app-video-listing
               [name]="dentist.fullName" [photo]="dentist.photoUrl" [qualification]="dentist.qualification"
               [practice]="multiplePractices().has(dentist.id) ? dentist.locationName : ''"
               [profile]="['/dentist', dentist.slug]" [fee]="dentist.consultationFee"
               [booking]="['/dentists', dentist.bookingSlug || dentist.slug, 'book']" [query]="providerBookingQuery(dentist)"
-              [slots]="upcomingSlotsFor(dentist.id)" [failed]="!!availabilityErrors()[dentist.id]"
+              [pending]="pending(dentist.id)" [slots]="upcomingSlotsFor(dentist.id)" [failed]="!!availabilityErrors()[dentist.id]"
               [accepting]="dentist.acceptingNewPatients" />
           </article>
         }
         @for (clinic of filteredClinics(); track clinic.id) {
-          <app-dentist-listing-card
+          <app-dentist-listing-card #timeCard [attr.data-listing]="clinic.id" [pending]="pending(clinic.id)"
             [videoOnly]="videoOnly()"
             [bookingContext]="bookingContext()"
             [clinic]="clinic" [discoveryType]="discoveryType()" [slots]="upcomingSlotsFor(clinic.id)"
@@ -195,7 +200,7 @@
             [rating]="ratingFor(clinic.id)" [reviewCount]="reviewCountFor(clinic.id)" [compared]="isCompared(clinic.id)"
             (compareToggled)="toggleCompare(clinic.id)" (retryAvailability)="checkAvailability(clinic)" />
         }
-        @if (resultCount() === 0) {
+        @if (resultCount() === 0 && !checkingTimes() && !missingTimes()) {
           <div class="empty-state empty-state-helpful">
             <div class="empty-copy">
               @if (canWidenSearch()) {

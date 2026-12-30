@@ -26,7 +26,9 @@ import type { MarketplaceAvailabilitySlot } from '../../core/services/marketplac
       @if (!accepting()) {
         <p class="ui-body">Not accepting new patients</p>
       } @else {
-        @if (failed()) {
+        @if (pending()) {
+          <p class="ui-caption">Checking times…</p>
+        } @else if (failed()) {
           <p role="status" class="ui-caption">Times could not be loaded.</p>
         } @else if (slots().length) {
           <details class="listing-details" [open]="android">
@@ -63,6 +65,7 @@ export class VideoListingComponent {
   readonly profile = input.required<string[]>();
   readonly booking = input.required<string[]>();
   readonly query = input.required<Record<string, string>>();
+  readonly pending = input(false);
   readonly slots = input.required<MarketplaceAvailabilitySlot[]>();
   readonly initials = computed(() => this.name().replace(/^dr\.?\s+/i, '').split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase());
   readonly day = computed(() => appointmentDayLabel(formatDateInTimeZone(new Date(this.slots()[0].startsAt))));

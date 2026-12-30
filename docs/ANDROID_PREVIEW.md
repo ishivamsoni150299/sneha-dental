@@ -511,3 +511,19 @@ Run scripts/android-process-restart.mjs with Node and the extracted assets/publi
 Next P1 is measuring synthetic API latency and query plans on PostgreSQL 17 at representative queue sizes, including cold-start effects, before proposing indexes or infrastructure changes.
 
 Verified with Gradle 8.11.1, JDK 21 and API 35. Origin unit test and release lint passed. Signed DEX contained the Recents switch, WebView opt-out and pause/resume flag handling. Extracted assets matched 1.35 except empty Cordova placeholders. Restart, patient privacy, staff exit, patient navigation and simulated video checks passed using intercepted fixtures. The unchanged Angular suite last passed 451 tests in 1.35.
+
+### Lab 1.37 (38) — discovery request budget
+
+The directory previously fetched seven days of availability and full published reviews for every clinic at launch. Availability resolves the practice, accepting practitioners, schedules and booked slots. Repeating this work for off-screen results competes with checkout. ClinicQueryService already returns published rating aggregates maintained by ReviewController. Use those on Android and keep individual reviews on demand. Mili already limits its preview to three matches after an explicit request.
+
+Keep every verified listing page searchable. Request times for the first three eligible results and near-screen cards, group by slug and limit concurrency to four. Abort obsolete reads on filter changes or navigation. Explicit today/earliest still checks all eligible matches, with partial failure and retry states. Times are hints only. Checkout still re-reads availability and the server arbitrates holds. No persistent slot cache or API change.
+
+Run scripts/android-directory-load.mjs with Node and the extracted assets/public path (BASELINE=1 for 1.36). Intercepted Chromium at 360×740, 80 ms simulated per detail call, synthetic clinics, empty independent list. Single navigation to first visible slot per signed bundle per mode, milliseconds.
+
+| Clinics | List reads | Availability + reviews before → after | Clinic ms | Video ms |
+|---|---:|---|---|---|
+|10|2|20 → 3|1590 → 1082|1255 → 959|
+|50|3|100 → 3|1827 → 1120|1764 → 1014|
+|100|4|200 → 3|1950 → 1163|1963 → 1263|
+
+The request reduction is repeatable. Timings depend on host load (100 rows took 2371/2394 ms during a concurrent build). No production latency, SQL timing or device claim. Checks include last-card scroll, zero fee, published count, failed times and retry, today completeness and changing search during earliest sort. Next measure full-list sorting and multi-location practitioner availability on isolated PostgreSQL before considering a batch endpoint.

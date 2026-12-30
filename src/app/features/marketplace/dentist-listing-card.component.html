@@ -5,7 +5,7 @@
       [photo]="hasListingPhoto() ? listingImage() : undefined" [qualification]="clinic().doctorQualification"
       [profile]="profilePath()" [fee]="consultationFee()" [accepting]="!!clinic().marketplaceProfile?.acceptingNewPatients"
       [booking]="['/dentists', clinic().marketplaceSlug || '', 'book']" [query]="bookingQuery('video')"
-      [slots]="slots()" [failed]="availabilityError()">
+      [pending]="pending()" [slots]="slots()" [failed]="availabilityError()">
       <details class="listing-details col-span-full mx-4">
         <summary>Clinic details and shortlist <i class="ph ph-caret-down" aria-hidden="true"></i></summary>
         <div class="details-content">
@@ -64,7 +64,9 @@
       <p class="muted">Not accepting new patients</p>
       <a [routerLink]="profilePath()" class="ui-btn ui-btn-secondary">View profile</a>
     } @else {
-      @if (availabilityError()) {
+      @if (pending()) {
+        <p class="muted">Checking times…</p>
+      } @else if (availabilityError()) {
         <p class="muted">Times could not be loaded.</p>
         <button type="button" class="ui-btn ui-btn-secondary" (click)="retryAvailability.emit()">Retry times</button>
       } @else if (slots().length) {

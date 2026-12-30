@@ -87,11 +87,11 @@ export interface MarketplaceAvailability {
 
 @Injectable({ providedIn: 'root' })
 export class MarketplaceService {
-  async getVerifiedProviders(): Promise<MarketplaceProvider[]> {
+  async getVerifiedProviders(signal?: AbortSignal): Promise<MarketplaceProvider[]> {
     const providers: MarketplaceProvider[] = [];
     let total = 1;
     while (providers.length < total) {
-      const response = await fetch(`/api/v1/providers?limit=50&offset=${providers.length}`);
+      const response = await fetch(`/api/v1/providers?limit=50&offset=${providers.length}`, signal ? {signal} : undefined);
       if (!response.ok) throw new Error('Could not load verified dentist profiles.');
       const page = await response.json() as { providers: MarketplaceProvider[]; totalCount: number };
       if (!page.providers.length) break;
@@ -113,13 +113,14 @@ export class MarketplaceService {
   async getVerifiedClinics(
     region: MarketplaceRegionId,
     options?: { limit?: number; offset?: number },
+    signal?: AbortSignal,
   ): Promise<MarketplaceSearchResponse> {
     if (!options && region === 'india') {
       const dentists: MarketplaceClinic[] = [];
       const seen = new Set<string>();
       const limit = 50;
       while (true) {
-        const page = await this.getVerifiedClinics(region, { limit, offset: dentists.length });
+        const page = await this.getVerifiedClinics(region, { limit, offset: dentists.length }, signal);
         // Overlapping pages can hide a listing. Let the directory retry from
         // offset zero instead of showing a partial list or looping forever.
         for (const clinic of page.dentists) {
@@ -134,7 +135,7 @@ export class MarketplaceService {
     const params = new URLSearchParams({ region });
     if (options?.limit) params.set('limit', String(options.limit));
     if (options?.offset) params.set('offset', String(options.offset));
-    const response = await fetch(`/api/marketplace/clinics?${params}`);
+    const response = await fetch(`/api/marketplace/clinics?${params}`, signal ? {signal} : undefined);
     if (!response.ok) throw new Error('Could not load dentists.');
     const data = await response.json();
     return {
@@ -247,9 +248,10 @@ export class MarketplaceService {
     return response.json();
   }
 
-  async getAvailability(slug: string, days = 7, from?: string): Promise<MarketplaceAvailability> {
+  async getAvailability(slug: string, days = 7, from?: string, signal?: AbortSignal): Promise<MarketplaceAvailability> {
     const response = await fetch(
       `/api/v1/dentists/${encodeURIComponent(slug)}/availability?days=${days}${from ? `&from=${encodeURIComponent(from)}` : ''}`,
+      {signal,cache:'no-store'},
     );
     if (!response.ok) throw new Error('Could not load appointment times.');
     return await response.json() as MarketplaceAvailability;
