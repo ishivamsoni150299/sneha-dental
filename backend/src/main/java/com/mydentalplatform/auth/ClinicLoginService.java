@@ -99,7 +99,8 @@ public class ClinicLoginService {
             });
         AuthUser user = session.user();
         if (!user.enabled() || user.passwordMigrationRequired() ||
-            (user.passwordHash() == null && !(user.role() == UserRole.PATIENT && user.phoneVerified()))) {
+            (user.passwordHash() == null && !(user.role() == UserRole.PATIENT && (user.phoneVerified() ||
+                (user.clinicId()==null && user.email()==null && refreshTokenRepository.registeredPatient(user.id())))))) {
             throw new AuthException("This session is no longer valid.");
         }
 

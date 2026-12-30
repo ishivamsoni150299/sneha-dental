@@ -1,0 +1,102 @@
+package com.mydentalplatform.auth;
+
+import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import javax.crypto.KeyGenerator;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+class MobileIdentityTest {
+    private static MobileIdentity.Operation request(String purpose,String phone) {
+        return new MobileIdentity.Operation(purpose,phone,UUID.randomUUID(),UUID.randomUUID(),null);
+    }
+
+    @Test void humanProofMustMatchBothSiteAndAction() {
+        var verifier=new MobileHumanCheck("fixture");
+        String ok="{\"success\":true,\"hostname\":\"mobile-check.mydentalplatform.com\",\"action\":\"patient_mobile\"}";
+        assertTrue(verifier.accepted(ok.getBytes()));
+        for (String bad:List.of(ok.replace("true","false"),ok.replace("mobile-check","other"),
+             ok.replace("patient_mobile","other"),ok.replace("true","\"true\"")))
+            assertFalse(verifier.accepted(bad.getBytes()));
+    }
+
+    @Test void durableBudgetsPurposeBindingAndRedemption() throws Exception {
+        try (var pg=EmbeddedPostgres.builder().setPort(0).setServerConfig("search_path","dental,public").start();
+             var pool=Executors.newFixedThreadPool(5)) {
+            var ds=pg.getPostgresDatabase();
+            var db=new JdbcTemplate(ds);
+            db.execute("create role anon nologin; create role authenticated nologin");
+            Flyway.configure().dataSource(ds).schemas("dental").load().migrate();
+            var manager=new DataSourceTransactionManager(ds);
+            var store=new JdbcPhoneIdentityStore(db,manager,KeyGenerator.getInstance("HmacSHA256").generateKey());
+            var widget=mock(Msg91Widget.class);
+            var sent=new AtomicInteger();
+            when(widget.send(anyString())).thenAnswer(a->"test"+sent.incrementAndGet());
+            when(widget.prove(anyString(),anyString(),anyString())).thenAnswer(a->{
+                if (!"123456".equals(a.getArgument(1))) throw Msg91Widget.unavailable();
+                return "fixture."+a.getArgument(0);
+            });
+            var auth=mock(ClinicLoginService.class);
+            var mobile=new MobileIdentity(db,new TransactionTemplate(manager),store,widget,auth,5);
+            byte[] source=store.key("source");
+            var signup=request("signup","+919000000000");
+            var login=request("login",signup.phone());
+            db.update("insert into users(id,phone_e164,role) values (?,?, 'platform_admin')",UUID.randomUUID(),"+919000000001");
+            db.update("insert into users(id,phone_e164,role) values (?,?, 'patient')",UUID.randomUUID(),"+919000000002");
+            for (String number:List.of("+919000000001","+919000000002")) {
+                mobile.dispatch(request("signup",number),source);
+                mobile.dispatch(request("login",number),source);
+            }
+            mobile.dispatch(login,source);
+            assertEquals(0,sent.get());
+            mobile.dispatch(signup,source);
+            mobile.dispatch(request("signup",signup.phone()),source);
+            assertEquals(1,sent.get());
+            assertEquals(0,db.queryForObject("select count(*) from patient_mobile",Integer.class));
+            for (var bad:List.of(new MobileIdentity.Operation("login",signup.phone(),signup.id(),signup.client(),null),
+                    new MobileIdentity.Operation("signup",signup.phone(),signup.id(),UUID.randomUUID(),null)))
+                assertThrows(RuntimeException.class,()->mobile.verify(bad,"123456","Fixture"));
+            verify(widget,never()).prove(anyString(),anyString(),anyString());
+            var outcomes=new ArrayList<Future<Boolean>>();
+            for(int i=0;i<4;i++) outcomes.add(pool.submit(()->{
+                try { mobile.verify(signup,"123456","Fixture"); return true; }
+                catch(Exception expected) { return false; }
+            }));
+            int winners=0;
+            for(var outcome:outcomes) if(outcome.get()) winners++;
+            assertEquals(1,winners);
+            assertThrows(RuntimeException.class,()->mobile.verify(signup,"123456","Fixture"));
+            verify(auth,times(1)).verifiedLogin(argThat(u->u.role()==UserRole.PATIENT && !u.phoneVerified()
+                && u.email()==null && u.clinicId()==null),anyString());
+            db.execute("update patient_sms_attempt set spent_at=spent_at-interval '61 seconds'");
+            mobile.dispatch(request("signup",signup.phone()),source);
+            assertEquals(1,sent.get());
+            mobile.dispatch(login,source);
+            for(int i=0;i<6;i++) assertThrows(RuntimeException.class,()->mobile.verify(login,"000000",null));
+            verify(widget,times(5)).prove(anyString(),eq("000000"),anyString());
+            var expired=request("signup","+919000000003");
+            mobile.dispatch(expired,source);
+            db.execute("update patient_mobile_challenge set issued_at=issued_at-interval '6 minutes'");
+            assertThrows(RuntimeException.class,()->mobile.verify(expired,"123456","Fixture"));
+            var jobs=new ArrayList<Future<?>>();
+            for(int i=4;i<14;i++) {
+                var op=request("signup","+9190000000"+String.format("%02d",i));
+                jobs.add(pool.submit(()->mobile.dispatch(op,source)));
+            }
+            for (var job:jobs) job.get();
+            assertEquals(5,sent.get());
+            assertFalse(mobile.open());
+            db.execute("update patient_sms_attempt set spent_at=spent_at-interval '30 days'");
+            assertTrue(mobile.open());
+            db.execute("update phone_pilot_control set suspended=true");
+            assertFalse(mobile.open());
+        }
+    }
+}

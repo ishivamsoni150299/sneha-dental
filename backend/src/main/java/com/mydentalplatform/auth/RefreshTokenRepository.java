@@ -56,6 +56,12 @@ public class RefreshTokenRepository {
             tokenHash, Timestamp.from(now)).stream().findFirst();
     }
 
+    boolean registeredPatient(UUID id) {
+        return Boolean.TRUE.equals(jdbcTemplate.queryForObject("""
+            select exists(select 1 from patient_mobile where user_id=? and registered and revoked_at is null)
+            """, Boolean.class, id));
+    }
+
     public void revokeAndReplace(UUID tokenId, UUID replacementId, Instant revokedAt) {
         int updated = jdbcTemplate.update("""
             update refresh_tokens

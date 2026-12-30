@@ -38,7 +38,18 @@ public class VerifiedSessionFilter extends OncePerRequestFilter {
         if (authentication instanceof JwtAuthenticationToken auth) {
             try {
                 var jwt = auth.getToken();
-                boolean valid = Boolean.TRUE.equals(jdbc.queryForObject("""
+                boolean mobileOnly = "patient".equals(jwt.getClaimAsString("role")) &&
+                    jwt.getClaimAsString("email")==null && jwt.getClaimAsString("phone")!=null &&
+                    Boolean.FALSE.equals(jwt.getClaim("phone_verified"));
+                boolean valid = mobileOnly ? Boolean.TRUE.equals(jdbc.queryForObject("""
+                    select exists(select 1 from users u join refresh_tokens rt on rt.user_id=u.id
+                        join patient_mobile m on m.user_id=u.id
+                        where u.id=? and u.enabled and u.role='patient' and u.clinic_id is null
+                        and u.email is null and u.phone_e164=? and not u.phone_verified and u.password_hash is null
+                        and not u.password_migration_required and m.registered and m.revoked_at is null
+                        and rt.family_id=? and rt.revoked_at is null and least(rt.expires_at,rt.family_expires_at)>now())
+                    """,Boolean.class,UUID.fromString(jwt.getSubject()),jwt.getClaimAsString("phone"),
+                    UUID.fromString(jwt.getClaimAsString("sid")))) : Boolean.TRUE.equals(jdbc.queryForObject("""
                     select exists(select 1 from users u join refresh_tokens rt on rt.user_id = u.id
                     where u.id = ? and u.enabled
                       and (u.password_hash is not null and not u.password_migration_required or (? and u.role = 'patient' and u.phone_e164 = ?))

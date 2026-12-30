@@ -32,7 +32,7 @@ final class JdbcPhoneIdentityStore {
         quota.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
     }
 
-    private byte[] key(String value) {
+    byte[] key(String value) {
         try {
             var mac = Mac.getInstance("HmacSHA256");
             mac.init(lookupKey);
@@ -77,7 +77,7 @@ final class JdbcPhoneIdentityStore {
 
     boolean spend(String name, int max, int seconds) {
         byte[] bucket = key("quota:" + name);
-        if (name.equals("starts")) db.update("delete from phone_login_event where spent_at<clock_timestamp()-interval '2 hours'");
+        if (name.equals("starts") || name.equals("global-start")) db.update("delete from phone_login_event where spent_at<clock_timestamp()-interval '2 hours'");
         return Boolean.TRUE.equals(quota.execute(tx -> {
             // Transaction-scoped lock serializes even the first spend for an empty bucket.
             db.query("select pg_advisory_xact_lock(?)", (rs,n) -> true, ByteBuffer.wrap(bucket).getLong());
