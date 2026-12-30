@@ -144,7 +144,7 @@ public class AppointmentService {
               and (cast(? as uuid) is null or doctor_id is null or doctor_id = ?)
               and appointment_date = ?
               and appointment_time = ?
-              and expires_at > now()
+              and expires_at > clock_timestamp()
             """, request.clinicId(), selectedDoctorId, selectedDoctorId, request.date(), request.time());
         if (!existingHolds.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "That time is temporarily reserved by another patient. Please choose another slot.");
@@ -177,7 +177,7 @@ public class AppointmentService {
         List<Map<String, Object>> holds = jdbcTemplate.queryForList("""
             select hold_token, doctor_id from appointment_slot_holds
             where clinic_id = ? and (doctor_id is null or doctor_id = ?)
-              and appointment_date = ? and appointment_time = ? and expires_at > now()
+              and appointment_date = ? and appointment_time = ? and expires_at > clock_timestamp()
             for update
             """, clinicId, doctorId, date, time);
         String supplied = blankToNull(token);
@@ -317,6 +317,9 @@ public class AppointmentService {
         if (!date.atTime(time).isAfter(java.time.LocalDateTime.now(ScheduleRules.INDIA)))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a future appointment time.");
         if (doctorId == null) {
+            // No doctor row exists to lock. Serialize hold, booking and reschedule on this exact slot.
+            jdbcTemplate.query("select pg_advisory_xact_lock(hashtextextended(?, 0))",
+                (rs,n) -> true, "unassigned:" + clinicId + ":" + date + ":" + time);
             if (time.getSecond() != 0 || time.getNano() != 0 || time.getMinute() % 30 != 0)
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a 30-minute appointment slot.");
             return;
