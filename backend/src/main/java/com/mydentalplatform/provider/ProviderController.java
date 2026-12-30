@@ -90,6 +90,15 @@ public class ProviderController {
                    l.id AS location_id, l.name AS location_name, l.locality, l.city,
                    p.legacy_doctor_id, (select c.marketplace_slug from clinics c where c.id = l.clinic_id and c.marketplace_status = 'verified') as booking_slug,
                    m.consultation_fee, m.accepting_new_patients,
+                   -- Slug-only video availability and appointment writes resolve one accepting practice.
+                   -- Resolve before applying city filters so widening cannot change the quoted fee.
+                   CASE WHEN p.legacy_doctor_id IS NULL AND l.clinic_id IS NULL THEN
+                       l.id = (SELECT loc.id FROM provider_location_memberships membership
+                               JOIN practice_locations loc ON loc.id = membership.location_id
+                               WHERE membership.provider_id = p.id AND membership.status = 'active'
+                                 AND membership.accepting_new_patients AND loc.active
+                               ORDER BY loc.city, loc.name, loc.id LIMIT 1)
+                       ELSE true END AS video_location,
                    (SELECT coalesce(jsonb_agg(ps.service_id), '[]'::jsonb)::text
                     FROM provider_services ps WHERE ps.provider_id = p.id AND ps.active) AS service_ids,
                    -- // COMPAT(legacy-doctor)
@@ -98,7 +107,7 @@ public class ProviderController {
             JOIN provider_marketplace_listings ml ON ml.provider_id = p.id
             JOIN provider_location_memberships m ON m.provider_id = p.id
             JOIN practice_locations l ON l.id = m.location_id
-            """ + where + " ORDER BY p.full_name, l.city, l.name LIMIT ? OFFSET ?",
+            """ + where + " ORDER BY p.full_name, l.city, l.name, p.id, l.id LIMIT ? OFFSET ?",
             (rs, row) -> {
                 Map<String, Object> value = new LinkedHashMap<>();
                 value.put("id", rs.getObject("id", UUID.class));
@@ -123,9 +132,10 @@ public class ProviderController {
                 value.put("bookingDoctorId", rs.getString("legacy_doctor_id"));
                 boolean isIndependent = rs.getBoolean("is_independent");
                 value.put("isIndependent", isIndependent);
-                value.put("eligibleForVideo", true);
+                boolean video = rs.getBoolean("video_location");
+                value.put("eligibleForVideo", video);
                 value.put("eligibleForInClinic", !isIndependent);
-                value.put("consultationModes", isIndependent ? List.of("video") : List.of("in_person", "video"));
+                value.put("consultationModes", !video ? List.of() : isIndependent ? List.of("video") : List.of("in_person", "video"));
                 value.put("profilePath", "/dentist/" + rs.getString("slug"));
                 return value;
             }, pageParams.toArray());

@@ -175,7 +175,8 @@ public class ClinicQueryService {
             LEFT JOIN provider_location_memberships m ON m.provider_id = p.id AND m.status = 'active'
             LEFT JOIN practice_locations l ON l.id = m.location_id AND l.active = true
             WHERE p.slug = ? AND p.active = true AND p.verification_status = 'verified'
-            ORDER BY l.city, l.name
+            ORDER BY CASE WHEN p.legacy_doctor_id IS NULL AND m.accepting_new_patients AND l.active THEN 0 ELSE 1 END,
+                     l.city, l.name, l.id
             LIMIT 1
             """, (rs, rowNum) -> {
                 Map<String, Object> map = new LinkedHashMap<>();
