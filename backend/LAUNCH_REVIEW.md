@@ -56,3 +56,9 @@ No migration or app change. Rollback to 45084ed retains data and rotated UUIDs b
 ## P1 · Restore rehearsal
 
 [Runbook and evidence](DISASTER_RECOVERY.md). Isolated PostgreSQL V33 → V34 passed. Snapshot rollback revived a revoked session, a recovery code and a used challenge and understated SMS usage by one. Keep traffic and sends fenced until independently reconciled. Verify actual backup coverage and key custody next, then test the pre-traffic recovery gate. Production RPO/RTO remain unverified.
+
+## P1 · Free project continuity decision
+
+Operator metadata confirms Supabase Free on PostgreSQL 17 in Singapore. Automatic recovery coverage is absent and independent recovery remains unproven. The [encrypted backup design and reconciliation drill](DISASTER_RECOVERY.md) require owner-approved storage, separate key custody, scoped export access and a verified isolated restore before relying on the proposed 24-hour RPO and 8-hour RTO. No scheduled export exists from this work.
+
+PostgreSQL 17.12 synthetic quarantine ran twice without changing payment totals or restoring spent SMS capacity. The pre-traffic check kept identity, bookings, billing and SMS blocked. It is a test-only decision aid. Production egress and traffic fencing remain operational requirements. Next independent P1 is shared-device privacy after offline sign-out, process death and account switching.
