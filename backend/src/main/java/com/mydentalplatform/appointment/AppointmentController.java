@@ -43,11 +43,10 @@ public class AppointmentController {
     @org.springframework.transaction.annotation.Transactional
     Map<String, String> book(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody BookingRequest request,
         @org.springframework.web.bind.annotation.RequestHeader(value = "X-Booking-Verification", required = false) String proof) {
-        verification.consume(request.phone(), proof);
         UUID account = jwt != null && "patient".equals(jwt.getClaimAsString("role")) ? UUID.fromString(jwt.getSubject()) : null;
         if ("video".equals(request.consultationMode()) && account == null)
             throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.UNAUTHORIZED, "Sign in to your patient account before booking a video consultation.");
-        return Map.of("bookingRef", appointmentService.book(request, account));
+        return Map.of("bookingRef", appointmentService.submit(request, account, proof, verification));
     }
 
     @PostMapping("/public/appointments/hold-slot")

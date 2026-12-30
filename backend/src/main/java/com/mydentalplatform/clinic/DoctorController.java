@@ -74,15 +74,15 @@ public class DoctorController {
             where id = ? and clinic_id = ? and available = true
             """, (resultSet, rowNumber) -> parseJson(resultSet.getString("schedule")), doctorId, clinicId);
         if (schedules.isEmpty()) return List.of();
-        List<String> reserved = jdbcTemplate.queryForList("""
-            select to_char(appointment_time, 'HH24:MI') from appointment_slots
+        List<LocalTime> reserved = jdbcTemplate.queryForList("""
+            select appointment_time from appointment_slots
             where clinic_id = ? and doctor_id = ? and appointment_date = ?
-            """, String.class, clinicId, doctorId, date);
+            """, LocalTime.class, clinicId, doctorId, date);
         List<String> result = new ArrayList<>();
         for (LocalTime time : ScheduleRules.slots(schedules.getFirst(), date)) {
             if (!date.atTime(time).isAfter(java.time.LocalDateTime.now(ScheduleRules.INDIA))) continue;
             String slot = time.toString();
-            if (!reserved.contains(slot)) result.add(slot);
+            if (!ScheduleRules.overlaps(time, reserved)) result.add(slot);
         }
         return result;
     }

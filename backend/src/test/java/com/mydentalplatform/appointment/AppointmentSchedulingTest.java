@@ -32,7 +32,7 @@ class AppointmentSchedulingTest {
     @Test void reschedulesWithinTenantAndPreservesConfirmation() {
         service.reschedule(clinic, appointment, request(LocalTime.of(10, 0)));
         verify(jdbc).update(contains("insert into appointment_slots"), eq(clinic), eq(doctor), eq(appointment), eq(date), eq(LocalTime.of(10, 0)));
-        verify(jdbc).update(contains("updated_at = now() where id = ? and clinic_id = ?"), eq(doctor), eq(date), eq(LocalTime.of(10, 0)), eq(appointment), eq(clinic));
+        verify(jdbc).update(contains("updated_at = now() where id = ? and clinic_id = ?"), eq(doctor), eq(doctor), eq(date), eq(LocalTime.of(10, 0)), eq(appointment), eq(clinic));
     }
     @Test void reschedulesAnUnassignedClinicAppointmentWithoutInventingADoctor() {
         when(jdbc.queryForList(contains("consultation_mode from appointments"), eq(appointment), eq(clinic)))

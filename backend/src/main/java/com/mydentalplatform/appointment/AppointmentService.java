@@ -33,6 +33,45 @@ public class AppointmentService {
     private final NotificationService notificationService;
     private final com.mydentalplatform.video.VideoRoomClient video;
     private final SecureRandom random = new SecureRandom();
+    private static byte[] digest(String input) {
+        try {
+            return java.security.MessageDigest.getInstance("SHA-256")
+                .digest(input.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        } catch (java.security.NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
+    }
+
+    // Existing checkout holds are single-use, random operation identifiers. Never deduplicate by contact.
+    @Transactional
+    public String submit(AppointmentController.BookingRequest request, UUID patient, String proof,
+                         com.mydentalplatform.auth.BookingMobileVerification verification) {
+        String token=request.holdToken();
+        if (patient==null || token==null || token.isBlank()) {
+            verification.consume(request.phone(),proof);
+            return book(request,patient);
+        }
+        if (token.length()>64) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Invalid hold.");
+        byte[] key=digest("appointment:create:"+patient+":"+token);
+        byte[] fingerprint=digest(json(request)+"\n"+json(proof));
+        jdbcTemplate.query("select pg_advisory_xact_lock(?)",(rs,n)->true,java.nio.ByteBuffer.wrap(key).getLong());
+        var existing=jdbcTemplate.query("""
+            select case when r.fingerprint=? and r.expires_at>clock_timestamp()
+              and a.updated_at=r.booked_version and a.status='pending' then a.booking_ref end
+            from booking_receipts r join appointments a on a.id=r.appointment_id
+            where r.request_key=? and a.patient_id=? for update of a
+            """,(rs,n)->rs.getString(1),fingerprint,key,patient);
+        if (!existing.isEmpty()) {
+            if (existing.getFirst()!=null) return existing.getFirst();
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"Check My visits before submitting again.");
+        }
+        verification.consume(request.phone(),proof);
+        var ref=book(request,patient);
+        jdbcTemplate.update("delete from booking_receipts where expires_at<=clock_timestamp()");
+        if (jdbcTemplate.update("""
+            insert into booking_receipts(request_key,fingerprint,appointment_id,booked_version)
+            select ?,?,id,updated_at from appointments where clinic_id=? and patient_id=? and booking_ref=?
+            """,key,fingerprint,request.clinicId(),patient,ref)!=1) throw new IllegalStateException("Missing booking receipt");
+        return ref;
+    }
 
     @org.springframework.beans.factory.annotation.Autowired
     public AppointmentService(
@@ -78,7 +117,7 @@ public class AppointmentService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                 "Please choose a current or future appointment slot.");
         }
-        validateHold(request.clinicId(), selectedDoctorId, request.date(), request.time(), request.holdToken());
+        validateHold(request.clinicId(), selectedDoctorId, request.date(), request.time(), request.holdToken(),null);
         UUID appointmentId = UUID.randomUUID();
         String bookingRef = bookingRef(request.bookingRefPrefix());
         String phone = normalizePhone(request.phone());
@@ -133,7 +172,7 @@ public class AppointmentService {
         Boolean booked = jdbcTemplate.queryForObject("""
             select exists(select 1 from appointment_slots
                 where clinic_id = ? and doctor_id is not distinct from ?
-                  and appointment_date = ? and appointment_time = ?)
+                  and appointment_date = ? and abs(extract(epoch from (appointment_time - ?::time))) < 1800)
             """, Boolean.class, request.clinicId(), selectedDoctorId, request.date(), request.time());
         if (Boolean.TRUE.equals(booked)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "That time is already booked. Please choose another slot.");
@@ -143,7 +182,7 @@ public class AppointmentService {
             where clinic_id = ?
               and (cast(? as uuid) is null or doctor_id is null or doctor_id = ?)
               and appointment_date = ?
-              and appointment_time = ?
+              and abs(extract(epoch from (appointment_time - ?::time))) < 1800
               and expires_at > clock_timestamp()
             """, request.clinicId(), selectedDoctorId, selectedDoctorId, request.date(), request.time());
         if (!existingHolds.isEmpty()) {
@@ -173,16 +212,23 @@ public class AppointmentService {
     }
 
     /** Called after validateSlot takes the doctor lock, shared with hold creation and rescheduling. */
-    private void validateHold(UUID clinicId, UUID doctorId, LocalDate date, LocalTime time, String token) {
+    private void validateHold(UUID clinicId, UUID doctorId, LocalDate date, LocalTime time, String token, UUID moving) {
+        Boolean occupied=jdbcTemplate.queryForObject("""
+            select exists(select 1 from appointment_slots where clinic_id=? and doctor_id is not distinct from ?
+            and appointment_date=? and abs(extract(epoch from (appointment_time - ?::time))) < 1800
+            and appointment_id is distinct from ?::uuid)
+            """,Boolean.class,clinicId,doctorId,date,time,moving);
+        if (Boolean.TRUE.equals(occupied)) throw new ResponseStatusException(HttpStatus.CONFLICT,"That time overlaps another visit. Choose another slot.");
         List<Map<String, Object>> holds = jdbcTemplate.queryForList("""
-            select hold_token, doctor_id from appointment_slot_holds
+            select hold_token, doctor_id, appointment_time from appointment_slot_holds
             where clinic_id = ? and (doctor_id is null or doctor_id = ?)
-              and appointment_date = ? and appointment_time = ? and expires_at > clock_timestamp()
+              and appointment_date = ? and abs(extract(epoch from (appointment_time - ?::time))) < 1800 and expires_at > clock_timestamp()
             for update
             """, clinicId, doctorId, date, time);
         String supplied = blankToNull(token);
         if (supplied != null) {
             if (holds.size() == 1 && supplied.equals(holds.getFirst().get("hold_token"))
+                && java.sql.Time.valueOf(time).equals(holds.getFirst().get("appointment_time"))
                 && java.util.Objects.equals(doctorId, holds.getFirst().get("doctor_id"))) return;
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Your reservation expired or does not match this appointment. Choose the time again.");
         }
@@ -306,7 +352,7 @@ public class AppointmentService {
             if (!ScheduleRules.slots(schedule, date).contains(time)) continue;
             UUID id = (UUID) doctor.get("id");
             Boolean reserved = jdbcTemplate.queryForObject("""
-                select exists(select 1 from appointment_slots where clinic_id = ? and doctor_id = ? and appointment_date = ? and appointment_time = ?)
+                select exists(select 1 from appointment_slots where clinic_id = ? and doctor_id = ? and appointment_date = ? and abs(extract(epoch from (appointment_time - ?::time))) < 1800)
                 """, Boolean.class, clinicId, id, date, time);
             if (Boolean.FALSE.equals(reserved)) return id;
         }
@@ -350,7 +396,7 @@ public class AppointmentService {
         UUID targetDoctor = request.doctorId() == null
             ? resolveDoctor(clinicId, request.date(), request.time()) : request.doctorId();
         validateSlot(clinicId, targetDoctor, request.date(), request.time());
-        validateHold(clinicId, targetDoctor, request.date(), request.time(), null);
+        validateHold(clinicId, targetDoctor, request.date(), request.time(), null,appointmentId);
         if ("video".equals(rows.getFirst().get("consultation_mode"))) {
             validateVideoBooking(new AppointmentController.BookingRequest(clinicId, null, "", "", null,
                 "Video Consultation", request.date(), request.time(), targetDoctor, null,
@@ -363,9 +409,9 @@ public class AppointmentService {
                 values (?, ?, ?, ?, ?)
                 """, clinicId, targetDoctor, appointmentId, request.date(), request.time());
             jdbcTemplate.update("""
-                update appointments set doctor_id = ?, appointment_date = ?, appointment_time = ?,
+                update appointments set doctor_id = ?, provider_id = ?, appointment_date = ?, appointment_time = ?,
                     updated_at = now() where id = ? and clinic_id = ?
-                """, targetDoctor, request.date(), request.time(), appointmentId, clinicId);
+                """, targetDoctor, targetDoctor, request.date(), request.time(), appointmentId, clinicId);
         } catch (DuplicateKeyException error) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "That time was just booked. The original appointment is unchanged.", error);
         }
@@ -518,7 +564,7 @@ public class AppointmentService {
         if (changed) {
             if (doctorId == null) doctorId = resolveDoctor((UUID) current.get("rawClinicId"), date, time);
             validateSlot((UUID) current.get("rawClinicId"), doctorId, date, time);
-            validateHold((UUID) current.get("rawClinicId"), doctorId, date, time, null);
+            validateHold((UUID) current.get("rawClinicId"), doctorId, date, time, null,appointmentId);
         }
         try {
             if (changed) {
@@ -529,10 +575,10 @@ public class AppointmentService {
                     """, current.get("rawClinicId"), doctorId, appointmentId, date, time);
             }
             jdbcTemplate.update("""
-                update appointments set doctor_id = ?, service = coalesce(?, service), appointment_date = ?,
+                update appointments set provider_id = case when doctor_id is distinct from ?::uuid then ?::uuid else provider_id end, doctor_id = ?, service = coalesce(?, service), appointment_date = ?,
                     appointment_time = ?, message = coalesce(?, message), status = 'pending', updated_at = now()
                 where id = ?
-                """, doctorId, blankToNull(request.service()), date, time, blankToNull(request.message()), appointmentId);
+                """, doctorId, doctorId, doctorId, blankToNull(request.service()), date, time, blankToNull(request.message()), appointmentId);
         } catch (DuplicateKeyException error) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                 "That new time slot is no longer available.", error);

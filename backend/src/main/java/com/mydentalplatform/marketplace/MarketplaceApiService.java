@@ -1,5 +1,6 @@
 package com.mydentalplatform.marketplace;
 
+import com.mydentalplatform.appointment.ScheduleRules;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
@@ -104,12 +105,15 @@ public class MarketplaceApiService {
                 json(rs.getString("schedule"))), clinicId).stream()
             .filter(doctor -> verifiedIds.contains(doctor.id())).toList();
 
-        Set<String> reserved = new LinkedHashSet<>(jdbcTemplate.query("""
+        record Day(UUID doctor, LocalDate date) {}
+        Map<Day,List<LocalTime>> reserved = new java.util.HashMap<>();
+        jdbcTemplate.query("""
             select doctor_id, appointment_date, appointment_time from appointment_slots
             where clinic_id = ? and appointment_date between ? and ?
-            """, (rs, row) -> slotKey(rs.getObject("doctor_id", UUID.class),
-                rs.getObject("appointment_date", LocalDate.class),
-                rs.getObject("appointment_time", LocalTime.class)), clinicId, start, end));
+            """, rs -> {
+                var key = new Day(rs.getObject("doctor_id", UUID.class), rs.getObject("appointment_date", LocalDate.class));
+                reserved.computeIfAbsent(key, ignored -> new ArrayList<>()).add(rs.getObject("appointment_time", LocalTime.class));
+            }, clinicId, start, end);
 
         OffsetDateTime now = OffsetDateTime.now(INDIA);
         List<AvailabilityDay> result = new ArrayList<>();
@@ -119,7 +123,7 @@ public class MarketplaceApiService {
             for (DoctorSchedule doctor : doctors) {
                 for (LocalTime time : com.mydentalplatform.appointment.ScheduleRules.slots(doctor.schedule(), date)) {
                     if (date.equals(today) && !time.isAfter(now.toLocalTime())) continue;
-                    if (reserved.contains(slotKey(doctor.id(), date, time))) continue;
+                    if (ScheduleRules.overlaps(time, reserved.get(new Day(doctor.id(), date)))) continue;
                     String startsAt = OffsetDateTime.of(date, time, ZoneOffset.ofHoursMinutes(5, 30)).toString();
                     slots.add(new AvailabilitySlot(doctor.id(), doctor.name(), time, startsAt));
                 }
@@ -135,10 +139,14 @@ public class MarketplaceApiService {
         LocalDate today = LocalDate.now(INDIA);
         LocalDate start = from == null || from.isBefore(today) ? today : from;
         int range = Math.max(1, Math.min(days, 14));
-        var reserved = new LinkedHashSet<>(jdbcTemplate.queryForList("""
-            SELECT appointment_date::text || ' ' || to_char(appointment_time, 'HH24:MI') FROM appointment_slots
+        Map<LocalDate,List<LocalTime>> reserved = new java.util.HashMap<>();
+        jdbcTemplate.query("""
+            SELECT appointment_date, appointment_time FROM appointment_slots
             WHERE doctor_id = ? AND appointment_date BETWEEN ? AND ?
-            """, String.class, id, start, start.plusDays(range - 1)));
+            """, rs -> {
+                reserved.computeIfAbsent(rs.getObject("appointment_date", LocalDate.class), ignored -> new ArrayList<>())
+                    .add(rs.getObject("appointment_time", LocalTime.class));
+            }, id, start, start.plusDays(range - 1));
         Map<String, Object> schedule = json((String) provider.get("schedule"));
         List<AvailabilityDay> result = new ArrayList<>();
         var now = java.time.LocalDateTime.now(INDIA);
@@ -146,7 +154,7 @@ public class MarketplaceApiService {
             LocalDate date = start.plusDays(i);
             List<AvailabilitySlot> slots = new ArrayList<>();
             for (LocalTime time : com.mydentalplatform.appointment.ScheduleRules.slots(schedule, date)) {
-                if (!date.atTime(time).isAfter(now) || reserved.contains(date + " " + time)) continue;
+                if (!date.atTime(time).isAfter(now) || ScheduleRules.overlaps(time, reserved.get(date))) continue;
                 slots.add(new AvailabilitySlot(id, text(provider.get("full_name")), time,
                     date.atTime(time).atZone(INDIA).toOffsetDateTime().toString()));
             }
@@ -259,9 +267,6 @@ public class MarketplaceApiService {
         return date.getDayOfWeek().name().substring(0, 3).toLowerCase(Locale.ROOT);
     }
 
-    private String slotKey(UUID doctorId, LocalDate date, LocalTime time) {
-        return doctorId + "|" + date + "|" + time.withSecond(0).withNano(0);
-    }
 
     private LocalTime parseTime(Object value) {
         try { return LocalTime.parse(text(value)); } catch (RuntimeException ignored) { return null; }

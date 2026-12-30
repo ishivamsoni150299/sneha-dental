@@ -7,6 +7,11 @@ import org.springframework.web.server.ResponseStatusException;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ScheduleRulesTest {
+    @Test void shiftedGridStillRespectsThirtyMinuteVisits() {
+        var occupied=List.of(LocalTime.NOON);
+        for (int delta : new int[]{-30,-15,0,15,30})
+            assertEquals(Math.abs(delta)<30, ScheduleRules.overlaps(LocalTime.NOON.plusMinutes(delta),occupied));
+    }
     private Map<String, Object> schedule() {
         Map<String, Object> result = new HashMap<>();
         for (String day : List.of("mon", "tue", "wed", "thu", "fri", "sat", "sun"))

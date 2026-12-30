@@ -62,6 +62,55 @@ class SlotLifecycleTest {
             tx.executeWithoutResult(s->service.releaseHold(reservation.holdToken()));
             move.run();
             assertEquals(later,db.queryForObject("select appointment_time from appointment_slots",LocalTime.class));
+            UUID doctor=UUID.randomUUID(), second=UUID.randomUUID();
+            String day=date.getDayOfWeek().name().substring(0,3).toLowerCase(java.util.Locale.ROOT);
+            String hours="{\""+day+"\":{\"enabled\":true,\"start\":\"09:00\",\"end\":\"17:00\"}}";
+            for (var key:java.util.List.of(doctor,second)) {
+                db.update("insert into doctors(id,clinic_id,name,schedule) values (?,?,'Dentist',?::jsonb)",key,clinic,hours);
+                db.update("insert into providers(id,legacy_doctor_id,slug,full_name) values (?,?,?,'Dentist')",key,key,key.toString());
+            }
+            var slot=new AppointmentController.HoldSlotRequest(clinic,doctor,date,time);
+            var foreign=pool.submit(()->assertThrows(ResponseStatusException.class,()->tx.execute(s->
+                service.holdSlot(new AppointmentController.HoldSlotRequest(other,doctor,date,time)))));
+            var held=tx.execute(s->service.holdSlot(slot));
+            assertEquals(409,foreign.get().getStatusCode().value());
+            tx.executeWithoutResult(s->service.releaseHold(held.holdToken()));
+            tx.executeWithoutResult(s->service.reschedule(clinic,id,new AppointmentController.RescheduleRequest(date,time,doctor)));
+            assertEquals(doctor,db.queryForObject("select provider_id from appointments where id=?",UUID.class,id));
+            db.update("update doctors set schedule=?::jsonb where id=?",hours.replace("09:00","09:15"),doctor);
+            var overlap=new AppointmentController.HoldSlotRequest(clinic,doctor,date,time.plusMinutes(15));
+            assertThrows(ResponseStatusException.class,()->tx.execute(s->service.holdSlot(overlap)));
+            tx.execute(s->service.holdSlot(new AppointmentController.HoldSlotRequest(clinic,doctor,date,time.plusMinutes(45))));
+            tx.executeWithoutResult(s->service.reschedule(clinic,id,new AppointmentController.RescheduleRequest(date,time,second)));
+            assertEquals(second,db.queryForObject("select provider_id from appointments where id=?",UUID.class,id));
+            tx.execute(s->service.holdSlot(overlap));
+            var patient=UUID.randomUUID();
+            var another=UUID.randomUUID();
+            db.update("insert into users(id,role,email) values (?,'patient','a@example.test'),(?,'patient','b@example.test')",patient,another);
+            var check=org.mockito.Mockito.mock(com.mydentalplatform.auth.BookingMobileVerification.class);
+            var api=new AppointmentController(service,check);
+            var jwt=org.springframework.security.oauth2.jwt.Jwt.withTokenValue("fixture").header("alg","fixture")
+                .subject(patient.toString()).claim("role","patient").build();
+            var hour=time.plusHours(3);
+            var token2=tx.execute(s->service.holdSlot(new AppointmentController.HoldSlotRequest(clinic,second,date,hour))).holdToken();
+            var payload=new AppointmentController.BookingRequest(clinic,null,"Fixture","9000000000",null,
+                "Exam",date,hour,second,null,"clinic_website",null,null,null,"in_person",token2);
+            java.util.function.Supplier<String> send=()->tx.execute(s->api.book(jwt,payload,"fixture").get("bookingRef"));
+            var parallel=pool.submit(send::get);
+            var reference=send.get();
+            assertEquals(reference,parallel.get());
+            assertEquals(reference,send.get());
+            assertThrows(ResponseStatusException.class,()->tx.execute(s->api.book(jwt,payload,"other-proof")));
+            org.mockito.Mockito.verify(check).consume("9000000000","fixture");
+            var altered=new AppointmentController.BookingRequest(clinic,null,"Fixture","9000000000",null,
+                "Different",date,hour,second,null,"clinic_website",null,null,null,"in_person",token2);
+            assertThrows(ResponseStatusException.class,()->tx.execute(s->api.book(jwt,altered,"fixture")));
+            assertThrows(ResponseStatusException.class,()->tx.execute(s->service.submit(payload,another,"fixture",check)));
+            assertEquals(1,db.queryForObject("select count(*) from appointments where patient_id=?",Integer.class,patient));
+            UUID booked=db.queryForObject("select id from appointments where patient_id=?",UUID.class,patient);
+            tx.executeWithoutResult(s->service.patientCancel(booked,"9000000000"));
+            assertThrows(ResponseStatusException.class,send::get);
+            tx.execute(s->service.holdSlot(new AppointmentController.HoldSlotRequest(clinic,second,date,hour)));
         }
     }
 }

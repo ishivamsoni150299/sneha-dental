@@ -44,6 +44,12 @@ public final class ScheduleRules {
         }
     }
 
+    /** Called with reservations for one day and one doctor. Adjacent slots are valid. */
+    public static boolean overlaps(LocalTime start, List<LocalTime> reserved) {
+        return reserved != null && reserved.stream().anyMatch(other ->
+            Math.abs(start.toSecondOfDay() - other.toSecondOfDay()) < 1800);
+    }
+
     public static List<LocalTime> slots(Map<String, Object> schedule, LocalDate date) {
         try {
             if (schedule.get("daysOff") instanceof List<?> off && off.contains(date.toString())) return List.of();

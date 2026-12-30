@@ -151,8 +151,12 @@ class MarketplaceLaunchTest {
                 booking.put("time", "09:30");
                 request("POST", "/api/public/appointments", booking, patient, 409);
                 booking.put("time", "09:00");
-                request("POST", "/api/public/appointments", booking, patient, 200);
+                var firstRef = request("POST", "/api/public/appointments", booking, patient, 200).path("bookingRef").asText();
+                assertFalse(firstRef.isBlank());
+                assertEquals(firstRef, request("POST", "/api/public/appointments", booking, patient, 200).path("bookingRef").asText());
+                booking.put("time", "09:30");
                 request("POST", "/api/public/appointments", booking, patient, 409);
+                booking.put("time", "09:00");
                 request("POST", "/api/public/appointments/hold-slot", heldSlot, null, 409);
                 JsonNode visits = request("GET", "/api/patient/account/session", null, patient, 200).path("appointments");
                 assertEquals(1, visits.size(), "A duplicate request must not leave a partial booking");
