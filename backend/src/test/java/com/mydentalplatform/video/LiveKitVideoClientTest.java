@@ -19,7 +19,7 @@ class LiveKitVideoClientTest {
     final JdbcTemplate jdbc = mock(JdbcTemplate.class);
     final HttpClient http = mock(HttpClient.class);
     final LiveKitVideoClient client = new LiveKitVideoClient("wss://video.example.com", "operator-key", secret, new ObjectMapper(), jdbc, http);
-    final String room = "mdp-0123456789abcdef0123456789abcdef-1800000000";
+    final String room = "mdp-0123456789abcdef0123456789abcdef-1800000000-0123456789abcdef";
 
     @Test void issuesShortLivedRoomScopedTokensWithoutAdminOrRecordingGrants() {
         Instant now = Instant.now();

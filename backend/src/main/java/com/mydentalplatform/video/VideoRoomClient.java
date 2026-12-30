@@ -7,6 +7,7 @@ public interface VideoRoomClient {
     Session createSession(String roomName, Instant opens, Instant expires, boolean host);
 
     record Session(String url, String token, String expiresAt, String provider) {
+        @Override public String toString() { return "[private video session]"; }
         public Session(String url, String token, String expiresAt) { this(url, token, expiresAt, "daily"); }
     }
 }

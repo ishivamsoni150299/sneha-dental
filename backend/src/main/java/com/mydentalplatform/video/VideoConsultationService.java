@@ -1,6 +1,7 @@
 package com.mydentalplatform.video;
 
 import java.time.*;
+import org.springframework.security.oauth2.jwt.Jwt;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -19,22 +20,51 @@ public class VideoConsultationService {
         this.daily = daily;
     }
 
-    public VideoRoomClient.Session join(UUID appointmentId, UUID clinicId, String bookingRef, String phone) {
-        Visit visit = requireVisit(appointmentId, clinicId, bookingRef, phone);
-        Instant start = visit.date().atTime(visit.time()).atZone(INDIA).toInstant();
-        String room = "mdp-" + appointmentId.toString().replace("-", "") + "-" + start.getEpochSecond();
-        return daily.createSession(room, start.minusSeconds(600), start.plusSeconds(3600), clinicId != null);
+    // This suffix separates rooms when a visit is reassigned at the same time.
+    // It is a routing discriminator, never a credential. Keep room names under 64 chars.
+    static final String SCOPE_SQL = """
+        left(encode(sha256(convert_to(concat_ws(':', a.id, a.clinic_id,
+            coalesce(a.provider_id,a.doctor_id), a.patient_id), 'UTF8')), 'hex'),16)
+        """;
+
+    private VideoRoomClient.Session issue(UUID id, Jwt jwt, boolean host, java.util.function.Supplier<Visit> read) {
+        Visit before = read.get();
+        Instant start = before.date().atTime(before.time()).atZone(INDIA).toInstant();
+        String room = "mdp-" + id.toString().replace("-", "") + "-" + start.getEpochSecond() + "-" + before.scope();
+        requireSession(jwt);
+        var result = daily.createSession(room, start.minusSeconds(600), start.plusSeconds(3600), host);
+        // Never hold a connection or a database lock across an external call.
+        Visit after = read.get();
+        if (!before.date().equals(after.date()) || !before.time().equals(after.time()) || !before.scope().equals(after.scope()))
+            throw notFound();
+        requireSession(jwt);
+        validateAccess(after, Instant.now());
+        return result;
     }
 
-    public void checkAccess(UUID appointmentId, UUID clinicId, String bookingRef, String phone) {
-        requireVisit(appointmentId, clinicId, bookingRef, phone);
+    private void requireSession(Jwt jwt) {
+        if (jwt == null || jwt.getExpiresAt() == null || !Instant.now().isBefore(jwt.getExpiresAt())
+            || jwt.getClaimAsString("sid") == null || !Boolean.TRUE.equals(jdbc.queryForObject("""
+                select exists(select 1 from refresh_tokens r join users u on u.id=r.user_id
+                where r.family_id=? and u.id=? and u.enabled and not u.password_migration_required
+                and replace(u.role::text,'_','-')=? and u.clinic_id is not distinct from ?::uuid
+                and r.revoked_at is null and least(r.expires_at,r.family_expires_at)>clock_timestamp())
+                """, Boolean.class, UUID.fromString(jwt.getClaimAsString("sid")), UUID.fromString(jwt.getSubject()),
+                jwt.getClaimAsString("role"), jwt.getClaimAsString("clinic_id"))))
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Sign in again.");
     }
 
-    public VideoRoomClient.Session joinForProvider(UUID appointmentId, UUID dentistUserId) {
-        Visit visit = requireProviderVisit(appointmentId, dentistUserId);
-        Instant start = visit.date().atTime(visit.time()).atZone(INDIA).toInstant();
-        String room = "mdp-" + appointmentId.toString().replace("-", "") + "-" + start.getEpochSecond();
-        return daily.createSession(room, start.minusSeconds(600), start.plusSeconds(3600), true);
+    public VideoRoomClient.Session join(UUID appointmentId, UUID clinicId, String bookingRef, String phone, Jwt jwt) {
+        return issue(appointmentId, jwt, clinicId != null, () -> requireVisit(appointmentId, clinicId, bookingRef, phone, jwt));
+    }
+
+    public void checkAccess(UUID appointmentId, UUID clinicId, String bookingRef, String phone, Jwt jwt) {
+        requireVisit(appointmentId, clinicId, bookingRef, phone, jwt);
+    }
+
+    public VideoRoomClient.Session joinForProvider(UUID appointmentId, UUID dentistUserId, Jwt jwt) {
+        if (jwt == null || !"dentist".equals(jwt.getClaimAsString("role")) || !dentistUserId.toString().equals(jwt.getSubject())) throw notFound();
+        return issue(appointmentId, jwt, true, () -> requireProviderVisit(appointmentId, dentistUserId));
     }
 
     public void checkAccessForProvider(UUID appointmentId, UUID dentistUserId) {
@@ -44,13 +74,13 @@ public class VideoConsultationService {
     // COMPAT(legacy-doctor): remove once V23 migration is confirmed in all environments
     private Visit requireProviderVisit(UUID appointmentId, UUID dentistUserId) {
         var rows = jdbc.query("""
-            select a.consultation_mode, a.status::text, a.appointment_date, a.appointment_time
+            select a.consultation_mode, a.status::text, a.appointment_date, a.appointment_time, %s as scope
             from appointments a
             -- // COMPAT(legacy-doctor): remove once V23 migration is confirmed in all environments
             join providers p on (a.provider_id = p.id or (a.provider_id is null and a.doctor_id = p.legacy_doctor_id))
             where a.id = ? and p.user_id = ? and p.active = true
-            """, (rs, row) -> new Visit(rs.getString("consultation_mode"), rs.getString("status"),
-                rs.getObject("appointment_date", LocalDate.class), rs.getObject("appointment_time", LocalTime.class)),
+            """.formatted(SCOPE_SQL), (rs, row) -> new Visit(rs.getString("consultation_mode"), rs.getString("status"),
+                rs.getObject("appointment_date", LocalDate.class), rs.getObject("appointment_time", LocalTime.class), rs.getString("scope")),
             appointmentId, dentistUserId);
         if (rows.isEmpty()) throw notFound();
         Visit visit = rows.getFirst();
@@ -58,19 +88,24 @@ public class VideoConsultationService {
         return visit;
     }
 
-    private Visit requireVisit(UUID appointmentId, UUID clinicId, String bookingRef, String phone) {
+    private Visit requireVisit(UUID appointmentId, UUID clinicId, String bookingRef, String phone, Jwt jwt) {
         boolean host = clinicId != null;
+        if (host && (jwt == null || !"clinic-admin".equals(jwt.getClaimAsString("role"))
+            || !clinicId.toString().equals(jwt.getClaimAsString("clinic_id")))) throw notFound();
         String normalized = phone == null ? "" : phone.replaceAll("[^0-9]", "");
         if (!host && (normalized.length() < 10 || bookingRef == null || bookingRef.isBlank())) throw notFound();
+        if (!host && (jwt == null || !"patient".equals(jwt.getClaimAsString("role")))) throw notFound();
         String clause = host ? "a.clinic_id = ?" :
-            "upper(a.booking_ref) = upper(?) and right(regexp_replace(a.phone_e164, '[^0-9]', '', 'g'), 10) = ?";
+            "upper(a.booking_ref) = upper(?) and right(regexp_replace(a.phone_e164, '[^0-9]', '', 'g'), 10) = ? and (a.patient_id = ? or (a.patient_id is null and ?))";
         Object[] args = host ? new Object[]{appointmentId, clinicId} :
-            new Object[]{appointmentId, bookingRef.trim(), normalized.substring(normalized.length() - 10)};
+            new Object[]{appointmentId, bookingRef.trim(), normalized.substring(normalized.length() - 10),
+                UUID.fromString(jwt.getSubject()), Boolean.TRUE.equals(jwt.getClaim("phone_verified"))
+                    && com.mydentalplatform.auth.IndianPhoneNumber.parse(phone).e164().equals(jwt.getClaimAsString("phone"))};
         var rows = jdbc.query("""
-            select a.consultation_mode, a.status::text, a.appointment_date, a.appointment_time
+            select a.consultation_mode, a.status::text, a.appointment_date, a.appointment_time, %s as scope
             from appointments a where a.id = ? and
-            """ + clause, (rs, row) -> new Visit(rs.getString("consultation_mode"), rs.getString("status"),
-                rs.getObject("appointment_date", LocalDate.class), rs.getObject("appointment_time", LocalTime.class)), args);
+            """.formatted(SCOPE_SQL) + clause, (rs, row) -> new Visit(rs.getString("consultation_mode"), rs.getString("status"),
+                rs.getObject("appointment_date", LocalDate.class), rs.getObject("appointment_time", LocalTime.class), rs.getString("scope")), args);
         if (rows.isEmpty()) throw notFound();
         Visit visit = rows.getFirst();
         validateAccess(visit, Instant.now());
@@ -88,12 +123,12 @@ public class VideoConsultationService {
             "This video appointment has ended. Please contact the clinic to arrange another time.");
     }
 
-    public void setWaiting(UUID id, String bookingRef, String phone, UUID connection, boolean waiting) {
+    public void setWaiting(UUID id, String bookingRef, String phone, UUID connection, boolean waiting, Jwt jwt) {
         if (!waiting) {
             jdbc.update("delete from video_waiting where appointment_id = ? and connection_id = ?", id, connection);
             return;
         }
-        Visit visit = requireVisit(id, null, bookingRef, phone);
+        Visit visit = requireVisit(id, null, bookingRef, phone, jwt);
         jdbc.update("delete from video_waiting where expires_at <= now()");
         jdbc.update("""
             insert into video_waiting(appointment_id, connection_id, scheduled_at, expires_at)
@@ -156,5 +191,5 @@ public class VideoConsultationService {
         return new ResponseStatusException(HttpStatus.NOT_FOUND, "Appointment or clinic not found.");
     }
 
-    record Visit(String mode, String status, LocalDate date, LocalTime time) {}
+    record Visit(String mode, String status, LocalDate date, LocalTime time, String scope) {}
 }

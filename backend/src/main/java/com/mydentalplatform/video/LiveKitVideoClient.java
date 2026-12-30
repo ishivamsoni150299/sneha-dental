@@ -22,7 +22,7 @@ import tools.jackson.databind.ObjectMapper;
 @Component
 @ConditionalOnProperty(name = "VIDEO_PROVIDER", havingValue = "livekit")
 public class LiveKitVideoClient implements VideoRoomClient {
-    private static final Pattern ROOM = Pattern.compile("mdp-(test-)?([0-9a-f]{32})-([0-9]+)");
+    private static final Pattern ROOM = Pattern.compile("mdp-(test-)?([0-9a-f]{32})-([0-9]+)(?:-[0-9a-f]{16})?");
     private final String url;
     private final String apiKey;
     private final String secret;
@@ -65,6 +65,7 @@ public class LiveKitVideoClient implements VideoRoomClient {
             test ? null : java.sql.Timestamp.from(opens.plusSeconds(600)), java.sql.Timestamp.from(expires));
         request("CreateRoom", Map.of("name", name, "max_participants", 2, "empty_timeout", 300, "departure_timeout", 60),
             Map.of("roomCreate", true));
+        if (!Instant.now().isBefore(expires)) throw unavailable();
         return new Session(url, joinToken(name, opens, expires, host), expires.toString(), "livekit");
     }
 
@@ -106,12 +107,13 @@ public class LiveKitVideoClient implements VideoRoomClient {
             WHERE v.expires_at <= now()
                OR (v.appointment_id IS NOT NULL AND (a.id IS NULL OR a.consultation_mode <> 'video'
                    OR a.status::text NOT IN ('confirmed', 'checked_in')
-                   OR (a.appointment_date + a.appointment_time) AT TIME ZONE 'Asia/Kolkata' <> v.scheduled_at))
+                   OR (a.appointment_date + a.appointment_time) AT TIME ZONE 'Asia/Kolkata' <> v.scheduled_at
+                   OR (v.room_name ~ '-[0-9a-f]{16}$' AND right(v.room_name,16) <> %s)))
                OR (v.dentist_user_id IS NOT NULL AND NOT EXISTS (
                    SELECT 1 FROM providers p JOIN users u ON u.id = p.user_id
                    WHERE p.user_id = v.dentist_user_id AND p.active AND p.verification_status = 'verified' AND u.enabled))
             LIMIT 100
-            """, String.class);
+            """.formatted(VideoConsultationService.SCOPE_SQL), String.class);
         for (String name : names) {
             try {
                 if (cloudHosted()) {

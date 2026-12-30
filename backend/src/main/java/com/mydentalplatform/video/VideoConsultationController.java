@@ -27,12 +27,12 @@ public class VideoConsultationController {
     ResponseEntity<VideoRoomClient.Session> patient(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @Valid @RequestBody PatientAccess access) {
         com.mydentalplatform.auth.PatientIdentity.requirePhone(jwt, access.phone());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-            .body(video.join(id, null, access.bookingRef(), access.phone()));
+            .body(video.join(id, null, access.bookingRef(), access.phone(), jwt));
     }
 
     @PostMapping("/clinics/current/appointments/{id}/video/join")
     ResponseEntity<VideoRoomClient.Session> clinic(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(video.join(id, clinicId(jwt), null, null));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(video.join(id, clinicId(jwt), null, null, jwt));
     }
 
     @GetMapping("/clinics/current/video-settings")
@@ -51,19 +51,19 @@ public class VideoConsultationController {
     @PostMapping("/public/appointments/{id}/video/access")
     ResponseEntity<Void> patientAccess(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @Valid @RequestBody PatientAccess access) {
         com.mydentalplatform.auth.PatientIdentity.requirePhone(jwt, access.phone());
-        video.checkAccess(id, null, access.bookingRef(), access.phone());
+        video.checkAccess(id, null, access.bookingRef(), access.phone(), jwt);
         return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
     }
 
     @PostMapping("/clinics/current/appointments/{id}/video/access")
     ResponseEntity<Void> clinicAccess(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
-        video.checkAccess(id, clinicId(jwt), null, null);
+        video.checkAccess(id, clinicId(jwt), null, null, jwt);
         return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
     }
 
     @PostMapping("/providers/me/appointments/{id}/video/join")
     ResponseEntity<VideoRoomClient.Session> providerJoin(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(video.joinForProvider(id, dentistUserId(jwt)));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(video.joinForProvider(id, dentistUserId(jwt), jwt));
     }
 
     @PostMapping("/providers/me/appointments/{id}/video/access")

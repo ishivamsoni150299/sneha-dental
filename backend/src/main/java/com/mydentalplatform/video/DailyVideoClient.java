@@ -35,7 +35,7 @@ public class DailyVideoClient implements VideoRoomClient {
     public boolean configured() { return !apiKey.isEmpty(); }
 
     public Session createSession(String roomName, Instant opens, Instant expires, boolean host) {
-        if (!configured()) throw unavailable();
+        if (!configured() || Instant.now().isBefore(opens) || !Instant.now().isBefore(expires)) throw unavailable();
         try {
             var room = call("GET", "/rooms/" + roomName, null);
             if (room.statusCode() == 404) {
@@ -55,7 +55,9 @@ public class DailyVideoClient implements VideoRoomClient {
             String url = roomData.path("url").asText();
             URI uri = URI.create(url);
             if (!"https".equals(uri.getScheme()) || uri.getHost() == null ||
-                !uri.getHost().endsWith(".daily.co") || uri.getUserInfo() != null || uri.getPort() != -1) {
+                !uri.getHost().endsWith(".daily.co") || uri.getUserInfo() != null || uri.getPort() != -1 ||
+                !("/" + roomName).equals(uri.getRawPath()) || uri.getRawQuery() != null || uri.getRawFragment() != null ||
+                !Instant.now().isBefore(expires)) {
                 throw unavailable();
             }
             var token = call("POST", "/meeting-tokens", Map.of("properties", Map.of(
@@ -65,9 +67,9 @@ public class DailyVideoClient implements VideoRoomClient {
                 "user_name", host ? "Dentist" : "Patient", "enable_recording_ui", false,
                 "eject_at_token_exp", false)));
             if (token.statusCode() / 100 != 2) throw unavailable();
-            String value = mapper.readTree(token.body()).path("token").asText();
-            if (value.isBlank()) throw unavailable();
-            return new Session(url, value, expires.toString());
+            var value = mapper.readTree(token.body()).path("token");
+            if (!value.isString() || value.asText().isBlank() || !Instant.now().isBefore(expires)) throw unavailable();
+            return new Session(url, value.asText(), expires.toString());
         } catch (InterruptedException error) {
             Thread.currentThread().interrupt();
             throw unavailable();

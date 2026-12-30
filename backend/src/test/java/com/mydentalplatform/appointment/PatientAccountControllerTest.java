@@ -29,7 +29,7 @@ class PatientAccountControllerTest {
         controller.cancel(jwt(user, "patient"), appointment);
         controller.join(jwt(user, "patient"), appointment);
         verify(appointments).patientCancel(appointment, "+919999999999");
-        verify(video).join(appointment, null, "BK-PRIVATE", "+919999999999");
+        verify(video).join(eq(appointment), isNull(), eq("BK-PRIVATE"), eq("+919999999999"), argThat(j -> user.toString().equals(j.getSubject())));
     }
     @Test void staffCannotEnterPatientAccountApi() {
         var jdbc = mock(JdbcTemplate.class);

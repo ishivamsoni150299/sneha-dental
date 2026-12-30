@@ -81,7 +81,7 @@ class DeploymentSecurityTest {
             .andExpect(status().isForbidden());
         mvc.perform(post(route).with(jwt().jwt(token -> token.subject("7cdfacdd-1d6f-4e1d-b7d9-6c59c75428b0").claim("sid", "7cdfacdd-1d6f-4e1d-b7d9-6c59c75428b1").claim("role", "clinic-admin").claim("clinic_id", clinic.toString()))))
             .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"));
-        org.mockito.Mockito.verify(context.getBean(VideoConsultationService.class)).join(appointment, clinic, null, null);
+        org.mockito.Mockito.verify(context.getBean(VideoConsultationService.class)).join(org.mockito.Mockito.eq(appointment), org.mockito.Mockito.eq(clinic), org.mockito.Mockito.isNull(), org.mockito.Mockito.isNull(), org.mockito.Mockito.argThat(j -> clinic.toString().equals(j.getClaimAsString("clinic_id"))));
     }
 
     @org.junit.jupiter.api.Test

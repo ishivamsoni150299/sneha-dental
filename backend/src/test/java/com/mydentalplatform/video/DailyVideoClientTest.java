@@ -22,6 +22,22 @@ class DailyVideoClientTest {
         return response;
     }
 
+    @Test void rejectsExpiredRoomsMismatchedPathsAndNonStringTokens() throws Exception {
+        var http = mock(HttpClient.class);
+        var client = new DailyVideoClient("fixture",mapper,http);
+        var now = Instant.now();
+        assertThrows(ResponseStatusException.class, () -> client.createSession("room",now.minusSeconds(90),now,false));
+        verifyNoInteractions(http);
+        var wrong = response(200, mapper.writeValueAsString(java.util.Map.of("privacy","private","url","https://fixture.daily.co/other")));
+        var valid = response(200, mapper.writeValueAsString(java.util.Map.of("privacy","private","url","https://fixture.daily.co/room")));
+        var malformed = response(200, mapper.writeValueAsString(java.util.Map.of("token",123)));
+        when(http.send(any(),any(HttpResponse.BodyHandler.class))).thenReturn(wrong,valid,malformed);
+        assertThrows(ResponseStatusException.class, () -> client.createSession("room",now,now.plusSeconds(60),false));
+        verify(http).send(any(),any(HttpResponse.BodyHandler.class));
+        assertThrows(ResponseStatusException.class, () -> client.createSession("room",now,now.plusSeconds(60),false));
+        verify(http,times(3)).send(any(),any(HttpResponse.BodyHandler.class));
+    }
+
     @Test void createsPrivateRoomAndShortLivedRoomScopedPatientToken() throws Exception {
         var http = mock(HttpClient.class);
         var missing = response(404, "{}");

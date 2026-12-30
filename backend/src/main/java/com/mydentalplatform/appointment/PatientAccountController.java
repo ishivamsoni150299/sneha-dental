@@ -67,20 +67,20 @@ public class PatientAccountController {
     @PostMapping("/appointments/{id}/video/join")
     public ResponseEntity<VideoRoomClient.Session> join(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
         var row = owned(jwt, id);
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(video.join(id, null, (String)row.get("booking_ref"), (String)row.get("phone_e164")));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(video.join(id, null, (String)row.get("booking_ref"), (String)row.get("phone_e164"), jwt));
     }
     @PostMapping("/appointments/{id}/video/waiting")
     public ResponseEntity<Void> waiting(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
                                         @RequestParam UUID connection, @RequestParam boolean waiting) {
         var row = owned(jwt, id);
-        video.setWaiting(id, (String)row.get("booking_ref"), (String)row.get("phone_e164"), connection, waiting);
+        video.setWaiting(id, (String)row.get("booking_ref"), (String)row.get("phone_e164"), connection, waiting, jwt);
         return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
     }
 
     @PostMapping("/appointments/{id}/video/access")
     public ResponseEntity<Void> access(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
         var row = owned(jwt, id);
-        video.checkAccess(id, null, (String)row.get("booking_ref"), (String)row.get("phone_e164"));
+        video.checkAccess(id, null, (String)row.get("booking_ref"), (String)row.get("phone_e164"), jwt);
         return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
     }
     private Map<String, Object> summary(Map<String, Object> row) {
