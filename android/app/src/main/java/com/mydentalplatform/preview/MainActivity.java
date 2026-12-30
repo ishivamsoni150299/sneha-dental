@@ -4,6 +4,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.GeolocationPermissions;
 import android.webkit.PermissionRequest;
@@ -20,6 +21,28 @@ import java.io.ByteArrayInputStream;
 import java.util.Collections;
 
 public class MainActivity extends BridgeActivity {
+    private boolean securedForPause;
+
+    @Override
+    public void onPause() {
+        // Older releases lack a Recents-only switch. Never clear another policy's flag.
+        if (Build.VERSION.SDK_INT < 33 &&
+            (getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE) == 0) {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            securedForPause = true;
+        }
+        super.onPause();
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (securedForPause) {
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            securedForPause = false;
+        }
+    }
+
     private static boolean trusted(Uri uri) {
         return uri != null && PreviewOrigin.matches(uri.getScheme(), uri.getEncodedAuthority());
     }
@@ -28,8 +51,13 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle state) {
         registerPlugin(MobileCheckPlugin.class);
         super.onCreate(state);
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false);
         if (bridge == null) return; // Preserve Capacitor's missing-WebView screen.
         WebView web = bridge.getWebView();
+        // Keep Capacitor permission/plugin state, but never restore page history or form
+        // state from the view hierarchy ahead of the web session and pending-exit checks.
+        web.setSaveEnabled(false);
+        web.setSaveFromParentEnabled(false);
         applyKeyboardInsets(web);
         web.getSettings().setAllowFileAccess(false);
         web.getSettings().setAllowContentAccess(false);
