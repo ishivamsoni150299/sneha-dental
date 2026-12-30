@@ -17,7 +17,7 @@ import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
 import { RouterLink, Router, ActivatedRoute } from '@angular/router';
 import { Subscription } from 'rxjs';
 import {
-  AppointmentService,
+  AppointmentService, BookingUncertain,
   type BookingClinicContext,
 } from '../../core/services/appointment.service';
 import { ClinicConfigService } from '../../core/services/clinic-config.service';
@@ -121,6 +121,7 @@ export class AppointmentComponent implements OnInit, OnChanges, OnDestroy {
     this.holdToken.set(null);
     this.holdExpiresAt.set(null);
     this.holdExpired.set(true);
+    this.retryAction=undefined; this.canRetry.set(false);
     this.error.set('Your temporary reservation expired. Retry this time to check availability or choose another time.');
   }
   holdingSlot = signal(false);
@@ -423,6 +424,7 @@ export class AppointmentComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   ngOnDestroy() {
+    this.gone=true; this.retryAction=undefined;
     clearTimeout(this.expiryTimer);
     this.holdRequest++;
     this.slotRequest++;
@@ -617,7 +619,43 @@ export class AppointmentComponent implements OnInit, OnChanges, OnDestroy {
       : this.clinic.whatsappUrl(msg);
   }
 
+  readonly uncertain = signal(false);
+  readonly canRetry = signal(false);
+  readonly checking = signal(false);
+  readonly recoveryMessage = signal('');
+  private retryAction?: () => Promise<void>;
+  private gone = false;
+
+  private focusRecovery() {
+    setTimeout(() => {
+      if (!this.gone) this.document.getElementById(this.idPrefix+'-uncertain')?.focus();
+    });
+  }
+
+  async retryOriginal() {
+    if (this.submitting() || !this.retryAction || !this.canRetry()) return;
+    if (navigator.onLine === false) {
+      this.recoveryMessage.set('You’re offline. Reconnect before checking My visits or retrying.');
+      this.focusRecovery();
+      return;
+    }
+    const run = this.retryAction;
+    this.retryAction = undefined;
+    this.canRetry.set(false);
+    this.submitting.set(true);
+    this.checking.set(true);
+    try { await run(); }
+    catch { this.recoveryMessage.set('We still can’t confirm the request. Check My visits before choosing another time.'); }
+    finally {
+      this.submitting.set(false);
+      this.checking.set(false);
+      this.checkHoldExpiry();
+      this.focusRecovery();
+    }
+  }
+
   async onSubmit() {
+    if (this.uncertain()) return;
     if (this.bookingContext?.consultationMode === 'video' && !this.patientAuth.isSignedIn()) {
       this.error.set('Sign in to your patient account before booking a video consultation.');
       return;
@@ -652,8 +690,15 @@ export class AppointmentComponent implements OnInit, OnChanges, OnDestroy {
     this.submitting.set(true);
     this.error.set(null);
 
+    const val = this.form.value;
+    const guarded = this.simpleBooking && this.document.documentElement.hasAttribute('data-mdp-android');
+    const hold = this.holdToken();
+    const context = this.bookingContext;
+    const price = this.selectedServicePrice;
+    const owner = this.patientAuth.user()?.uid;
+    const started = performance.now();
+    const lifetime = Math.min(600000,this.remainingHoldMs());
     try {
-      const val = this.form.value;
       const doctor = this.selectedDoctor;
       const ref = await this.appointmentService.bookAppointment({
         name:       val.name!,
@@ -666,7 +711,8 @@ export class AppointmentComponent implements OnInit, OnChanges, OnDestroy {
         doctorName: doctor?.name,
         message:    val.message || undefined,
         patientUid: this.patientAuth.matchingPatientUid(val.phone!),
-      }, this.bookingContext ?? undefined, this.holdToken() ?? undefined, this.mobileVerification()?.proof() || undefined);
+      }, this.bookingContext ?? undefined, this.holdToken() ?? undefined, this.mobileVerification()?.proof() || undefined, guarded);
+      if (this.gone || (guarded && (this.holdToken()!==hold || this.patientAuth.user()?.uid!==owner))) return;
       this.holdToken.set(null);
       this.holdExpiresAt.set(null);
       const submission: BookingSubmission = {
@@ -694,6 +740,42 @@ export class AppointmentComponent implements OnInit, OnChanges, OnDestroy {
         info: submission,
       });
     } catch (e) {
+      if (this.gone) return;
+      if (e instanceof BookingUncertain) {
+        this.uncertain.set(true);
+        this.focusRecovery();
+        const slug=context?.attribution?.marketplaceSlug;
+        const replay=e.replay;
+        if (!owner || !context || !slug || !replay || !e.sameSession?.()) return;
+        const valid=()=>!this.gone && e.sameSession?.() && this.patientAuth.user()?.uid===owner &&
+          this.holdToken()===hold && this.remainingHoldMs()>0 && performance.now()-started<lifetime &&
+          Date.parse(val.date+'T'+val.time+'+05:30')>Date.now();
+        if (!valid()) return;
+        this.canRetry.set(true);
+        this.retryAction=async()=>{
+          if (!valid()) throw new Error();
+          const fresh=await Promise.race([
+            this.marketplace.getVerifiedClinicBySlug(slug),
+            new Promise<never>((_,reject)=>setTimeout(reject,10000))
+          ]);
+          if (!valid() || !fresh || fresh.id!==context.clinicId || !fresh.marketplaceProfile?.acceptingNewPatients) throw new Error();
+          const video=context.consultationMode==='video';
+          const fee=fresh.marketplaceProfile.videoConsultationFee;
+          const service=fresh.services?.find(item=>item.name===val.service);
+          const currentPrice=video ? (fee==null ? '' : '₹'+fee) : service?.price ?? '';
+          if (currentPrice!==price || (!video && (!service || context.consultationFee!==fresh.marketplaceProfile.consultationFee)) || (video && !fresh.isIndependent && !fresh.marketplaceProfile.videoConsultationEnabled)) {
+            this.recoveryMessage.set('The fee or service may have changed. Check My visits and review current details before booking again.');
+            return;
+          }
+          // The original hold is the only permitted reservation. An occupied slot may be our own receipt.
+          const ref=await replay();
+          if(this.gone || !e.sameSession?.() || this.holdToken()!==hold) return;
+          this.holdToken.set(null);
+          this.holdExpiresAt.set(null);
+          this.bookingCompleted.emit({ref,name:val.name!,date:val.date!,time:val.time!,service:val.service!,consultationMode:context.consultationMode});
+        };
+        return;
+      }
       const code = e instanceof Error && 'code' in e ? e.code : null;
       if (uid && (code === 'auth/invalid-credential' || code === 'auth/session-expired')) {
         const { name, phone } = this.form.getRawValue();

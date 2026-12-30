@@ -5,7 +5,7 @@ import { AuthFacade } from './auth-facade.service';
 export class AuthenticatedApiService {
   private readonly auth = inject(AuthFacade);
 
-  async fetch(input: RequestInfo | URL, init: RequestInit = {}, expectedPatientUid?: string): Promise<Response> {
+  async fetch(input: RequestInfo | URL, init: RequestInit = {}, expectedPatientUid?: string, allowRefreshReplay = true): Promise<Response> {
     const checkPatient = () => {
       if (expectedPatientUid && (this.auth.role() !== 'patient' || this.auth.currentUser()?.uid !== expectedPatientUid)) {
         throw Object.assign(new Error('Sign in again.'), { code: 'auth/session-expired' });
@@ -17,7 +17,7 @@ export class AuthenticatedApiService {
     headers.set('Authorization', `Bearer ${idToken}`);
 
     const response = await fetch(input, { ...init, headers, credentials: 'include' });
-    if (response.status !== 401) return response;
+    if (!allowRefreshReplay || response.status !== 401) return response;
     const refreshedToken = await this.auth.getFreshIdToken(true);
     checkPatient();
     headers.set('Authorization', `Bearer ${refreshedToken}`);

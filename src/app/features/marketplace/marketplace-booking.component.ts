@@ -52,7 +52,7 @@ export class MarketplaceBookingComponent implements OnInit {
   readonly selectedSlot = signal<SelectedSlot | null>(null);
   readonly editingTime = signal(false);
   private readonly slotPicker = viewChild(SlotPickerComponent);
-  private readonly appointmentForm = viewChild(AppointmentComponent);
+  readonly appointmentForm = viewChild(AppointmentComponent);
   readonly submitting = computed(() => !!(this.appointmentForm()?.submitting() || this.login()?.busy() || this.login()?.accountCreated()));
   readonly consultationMode = signal<'in_person' | 'video'>('in_person');
   readonly videoReady = signal(false);
@@ -166,6 +166,7 @@ export class MarketplaceBookingComponent implements OnInit {
         this.videoUnavailable.set(!this.videoReady() || (!clinic.isIndependent && !clinic.marketplaceProfile?.videoConsultationEnabled));
       }
       this.context.set({
+        consultationFee: clinic.marketplaceProfile?.consultationFee,
         clinicId: clinic.id,
         isIndependent: clinic.isIndependent,
         bookingRefPrefix: clinic.bookingRefPrefix || 'MDP',

@@ -7,6 +7,12 @@ import { AuthenticatedApiService } from './authenticated-api.service';
 import { AuthFacade } from './auth-facade.service';
 import { AnalyticsService } from './analytics.service';
 
+export class BookingUncertain extends Error {
+  constructor(readonly replay?: () => Promise<string>, readonly sameSession?: () => boolean) {
+    super('Request status unknown');
+  }
+}
+
 type Unsubscribe = () => void;
 
 export type PaymentStatus = 'paid' | 'unpaid' | 'partial';
@@ -35,6 +41,7 @@ export interface AppointmentAttribution {
 }
 
 export interface BookingClinicContext {
+  consultationFee?: number | null;
   consultationMode?: ConsultationMode;
   clinicId: string;
   isIndependent?: boolean;
@@ -295,6 +302,7 @@ export class AppointmentService {
     context?: BookingClinicContext,
     holdToken?: string,
     verificationProof?: string,
+    protectHeldSubmission = false,
   ): Promise<string> {
     if (!this.isBookable(data.date, data.time)) {
       throw new Error('Please choose a current or future appointment slot.');
@@ -303,7 +311,11 @@ export class AppointmentService {
     const clinicId = context?.clinicId ?? this.clinicId;
     const normalizedTime = normalizeTimeValue(data.time);
     const video = context?.consultationMode === 'video';
-    const uid = video ? this.auth.currentUser()?.uid : undefined;
+    const guarded = protectHeldSubmission && !!holdToken;
+    const version = this.auth.sessionVersion;
+    const uid = video || (guarded && this.auth.role() === 'patient') ? this.auth.currentUser()?.uid : undefined;
+    const sameSession = () => version === this.auth.sessionVersion && !!uid &&
+      this.auth.role() === 'patient' && this.auth.currentUser()?.uid === uid;
     await this.auth.authReady;
     if (video && (!uid || this.auth.role() !== 'patient')) {
       throw Object.assign(new Error('Sign in again.'), { code: 'auth/session-expired' });
@@ -327,6 +339,31 @@ export class AppointmentService {
       holdToken: holdToken ?? null,
       }),
     };
+    if (guarded) {
+      // Freeze the serialized body, including the deadline and consent, before sending.
+      // Never retain an Authorization header or silently replay a POST on 401.
+      const send = async (retry: boolean): Promise<string> => {
+        if (uid && !sameSession()) throw new BookingUncertain();
+        const init = {...request, signal:AbortSignal.timeout(20000)};
+        let response: Response;
+        const unknown = () => new BookingUncertain(!retry && sameSession() ? () => send(true) : undefined, sameSession);
+        try {
+          response = uid ? await this.api.fetch('/api/public/appointments',init,uid,false)
+            : await fetch('/api/public/appointments',init);
+        } catch { throw unknown(); }
+        if (uid && !sameSession()) throw new BookingUncertain();
+        if (response.status === 408 || response.status >= 500 || response.redirected) throw unknown();
+        if (!response.ok) {
+          if (response.status === 401 && uid) throw Object.assign(new Error('Sign in again.'), {code:'auth/session-expired'});
+          throw await this.error(response, 'Could not book this appointment.');
+        }
+        const result = await response.json().catch(() => null);
+        if (typeof result?.bookingRef !== 'string' || !result.bookingRef.trim()) throw unknown();
+        if (uid && !sameSession()) throw new BookingUncertain();
+        return result.bookingRef;
+      };
+      return send(false);
+    }
     const response = this.auth.role() === 'patient'
       ? await this.api.fetch('/api/public/appointments', request, uid)
       : await fetch('/api/public/appointments', request);

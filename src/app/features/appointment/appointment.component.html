@@ -1,6 +1,27 @@
-@if (simpleBooking) {
+@if (uncertain()) {
+  <section class="ui-card mx-auto grid max-w-lg gap-4 p-5" aria-live="polite">
+    <h2 id="{{idPrefix}}-uncertain" tabindex="-1" class="ui-heading ui-heading-interface scroll-mt-20">Request not confirmed</h2>
+    <p class="ui-body">Your request may have reached the clinic. Check before booking again.</p>
+    @if (holdExpired()) { <p class="ui-helper">The temporary hold ended. A submitted request may still appear in My visits.</p> }
+    @if (recoveryMessage()) { <p class="ui-helper" role="status">{{ recoveryMessage() }}</p> }
+    @if (checking()) {
+      <p role="status">Checking current details and sending the same request…</p>
+    } @else {
+      @if (patientAuth.isSignedIn()) {
+        <a class="ui-btn ui-btn-primary min-h-12" routerLink="/appointments">Check My visits</a>
+      } @else {
+        <p class="ui-body">Sign in to check your visits. For a guest request, check with the clinic.</p>
+        <a class="ui-btn ui-btn-primary min-h-12" routerLink="/account">Sign in</a>
+      }
+      @if (canRetry() && patientAuth.isSignedIn()) {
+        <p class="ui-helper">If nothing appears, retry once with the same time and details. This can submit the request if it didn’t arrive.</p>
+        <button type="button" class="ui-btn ui-btn-secondary min-h-12" (click)="retryOriginal()">Retry same request</button>
+      }
+    }
+  </section>
+} @else if (simpleBooking) {
   <section class="mx-auto max-w-2xl" [ngClass]="embedded ? 'pb-4' : 'px-4 pb-28 sm:px-6'" aria-labelledby="quick-booking-title">
-    <form id="{{ idPrefix }}-booking-fields" [formGroup]="form" (ngSubmit)="onSubmit()" [ngClass]="embedded ? 'space-y-4' : 'ui-card space-y-5 p-4 sm:p-6'" novalidate>
+    <form [attr.inert]="submitting() ? true : null" id="{{ idPrefix }}-booking-fields" [formGroup]="form" (ngSubmit)="onSubmit()" [ngClass]="embedded ? 'space-y-4' : 'ui-card space-y-5 p-4 sm:p-6'" novalidate>
       <div id="{{ idPrefix }}-booking-form">
         <h2 id="quick-booking-title" tabindex="-1" class="ui-heading-interface ui-heading scroll-mt-20">Your details</h2>
         @if (embedded) {

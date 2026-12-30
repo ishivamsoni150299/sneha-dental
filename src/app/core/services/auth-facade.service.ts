@@ -37,6 +37,7 @@ export class AuthFacade {
   private resolveReady!: () => void;
   private refreshRequest: Promise<string> | null = null;
   private sessionGeneration = 0;
+  get sessionVersion(): number { return this.sessionGeneration; }
   private readonly android = inject(DOCUMENT).documentElement.hasAttribute('data-mdp-android');
   private readonly exit = inject(AndroidStaffExit);
   private readonly phoneEnabled = signal(false);

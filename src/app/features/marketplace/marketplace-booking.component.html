@@ -124,7 +124,7 @@
                 </span>
               }
             </p>
-            <button type="button" [disabled]="submitting()" (click)="setEditingTime(!editingTime())" [attr.aria-expanded]="editingTime()" aria-controls="booking-time-picker" class="ui-btn ui-btn-secondary">{{ editingTime() ? 'Keep this time' : 'Change time' }}</button>
+            <button type="button" [disabled]="submitting() || appointmentForm()?.uncertain()" (click)="setEditingTime(!editingTime())" [attr.aria-expanded]="editingTime()" aria-controls="booking-time-picker" class="ui-btn ui-btn-secondary">{{ editingTime() ? 'Keep this time' : 'Change time' }}</button>
           </div>
         }
         <div id="booking-time-picker" [hidden]="selectedSlot() && !editingTime()" class="mt-5 rounded-2xl border border-ui-line bg-white p-5 shadow-sm sm:p-6">

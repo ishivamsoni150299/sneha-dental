@@ -486,7 +486,7 @@ describe('MarketplaceBookingComponent', () => {
     await form.onSubmit(); fixture.detectChanges();
     expect(TestBed.inject(AppointmentService).bookAppointment).toHaveBeenCalledWith(
       jasmine.objectContaining({ name: 'Test Patient', phone: '9876543210', service: 'Other / Not Sure', doctorId: 'doctor-1', time: '10:00' }),
-      jasmine.objectContaining({ source: 'marketplace' }), 'test-hold', undefined,
+      jasmine.objectContaining({ source: 'marketplace' }), 'test-hold', undefined, false,
     );
     expect(fixture.nativeElement.textContent).toContain('Your request was sent');
     expect(fixture.nativeElement.textContent).toContain('Pending clinic confirmation');

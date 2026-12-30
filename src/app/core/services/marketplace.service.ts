@@ -149,7 +149,7 @@ export class MarketplaceService {
     const normalizedSlug = slug.trim().toLowerCase();
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(normalizedSlug)) return null;
 
-    const response = await fetch(`/api/marketplace/clinics/${encodeURIComponent(normalizedSlug)}`);
+    const response = await fetch(`/api/marketplace/clinics/${encodeURIComponent(normalizedSlug)}`,{cache:"no-store"});
     if (response.status === 404) {
       return allowProviderFallback ? this.getVerifiedProviderBySlug(normalizedSlug) : null;
     }
@@ -163,7 +163,7 @@ export class MarketplaceService {
     const normalizedSlug = slug.trim().toLowerCase();
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(normalizedSlug)) return null;
     try {
-      const response = await fetch(`/api/v1/providers/${encodeURIComponent(normalizedSlug)}`);
+      const response = await fetch(`/api/v1/providers/${encodeURIComponent(normalizedSlug)}`,{cache:"no-store"});
       if (response.status === 404) return null;
       if (!response.ok) throw new Error('Could not load this dentist.');
       const provider = await response.json() as {

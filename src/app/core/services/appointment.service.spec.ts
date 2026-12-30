@@ -11,7 +11,7 @@
 
 import { TestBed } from '@angular/core/testing';
 import {
-  AppointmentService,
+  AppointmentService, BookingUncertain,
   calculateConfirmationDeadline,
   isClinicOpenAt,
 } from './appointment.service';
@@ -33,6 +33,7 @@ describe('AppointmentService', () => {
   let service: AppointmentService;
   let api: jasmine.SpyObj<AuthenticatedApiService>;
   let role: AuthRole | null;
+  let owner = "patient-a";
   const buildAppointment = (date: string) => ({
     id: 'appt-1',
     clinicId: 'clinic-001',
@@ -51,7 +52,7 @@ describe('AppointmentService', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: ClinicConfigService, useValue: MOCK_CONFIG },
-        { provide: AuthFacade, useValue: { authReady: Promise.resolve(), role: () => role } },
+        { provide: AuthFacade, useValue: { authReady: Promise.resolve(), role: () => role, currentUser: () => ({uid: owner}) } },
         { provide: AuthenticatedApiService, useValue: api },
       ],
     });
@@ -180,6 +181,26 @@ describe('AppointmentService', () => {
 
   describe('API boundary (mock transport; server isolation is tested in backend/E2E)', () => {
     const future = () => new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+    it('will not resend a timed-out held booking after switching patients', async () => {
+      role = 'patient';
+      api.fetch.and.rejectWith(new DOMException('Timeout','TimeoutError'));
+      const attempt = await service.bookAppointment(buildAppointment(future()),undefined,'slot','proof',true)
+        .catch((error: BookingUncertain) => error);
+      if (!(attempt instanceof BookingUncertain) || !attempt.replay) return fail('Missing recovery');
+      owner='patient-b';
+      try { await expectAsync(attempt.replay()).toBeRejected(); }
+      finally { owner='patient-a'; }
+      expect(api.fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not offer replay for guest or direct requests', async () => {
+      spyOn(globalThis,'fetch').and.rejectWith(new TypeError('offline'));
+      const attempt = await service.bookAppointment(buildAppointment(future()),undefined,'slot',undefined,true)
+        .catch((error: BookingUncertain) => error);
+      expect(attempt instanceof BookingUncertain && !attempt.replay).toBeTrue();
+      await expectAsync(service.bookAppointment(buildAppointment(future()),undefined,undefined,undefined,true))
+        .toBeRejectedWithError(TypeError);
+    });
 
     it('does not attach a clinic-admin identity to a public patient booking', async () => {
       role = 'clinic-admin';

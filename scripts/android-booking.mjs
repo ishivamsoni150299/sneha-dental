@@ -25,6 +25,9 @@ try {
     const pending = new Promise(resolve => { release = resolve; });
     const doctorName = 'Dr. Test Dentist';
     let role = 'patient';
+    const attempts=[];
+    let price=400;
+
     await page.route('**/*', route => {
       const req = route.request();
       const { origin: host, pathname: path } = new URL(req.url());
@@ -38,11 +41,23 @@ try {
       }});
       if (path === '/api/public/appointments/hold-slot' && req.method() === 'POST') return route.fulfill({json:{holdToken:'fixture',expiresAt:new Date(Date.now()+600000).toISOString()}});
       if (path === '/api/public/appointments/hold-slot/fixture' && req.method() === 'DELETE') return route.fulfill({status:204});
+      if (process.env.INTERRUPTED && path==='/api/public/appointments' && req.method()==='POST') {
+        attempts.push(req.postData());
+        if(attempts.length===1) {
+          if(width===320) {
+            // Simulate a committed receipt whose response arrives after the client timeout.
+            return new Promise(resolve=>setTimeout(resolve,1200)).then(()=>
+              route.fulfill({json:{bookingRef:'BK-TEST'}}).catch(()=>{}));
+          }
+          return route.abort('connectionreset');
+        }
+        return route.fulfill({json:{bookingRef:'BK-TEST'}});
+      }
       if (req.method() !== 'GET') { errors.push(path); return route.abort(); }
       if (path === '/api/marketplace/clinics/mobile-fixture') return route.fulfill({status:404,json:{}});
       if (path === '/api/v1/providers/mobile-fixture') return route.fulfill({json:{
         id:'fixture',slug:'mobile-fixture',fullName:doctorName,isIndependent:true,
-        practiceLocations:[{consultationFee:400,acceptingNewPatients:true}]
+        practiceLocations:[{consultationFee:price,acceptingNewPatients:true}]
       }});
       if (path.endsWith('/video-consultations/status')) return route.fulfill({json:{available:true}});
       if (path.endsWith('/availability')) return pending.then(() => route.fulfill({json:{days:[{date, slots:['10:00','10:30','11:00'].map(time=>({
@@ -109,6 +124,52 @@ try {
     assert.equal(await page.evaluate(()=>document.activeElement.id),'appointment-phone');
     await page.evaluate(() => document.documentElement.toggleAttribute('data-ime', false));
     await page.setViewportSize({width,height:740});
+    if (process.env.INTERRUPTED) {
+      await page.locator('#appointment-phone').fill('9000000000');
+      await consent.check();
+      const send=page.locator('#appointment-booking-fields button[type=submit]');
+      if(width===320) await page.evaluate(()=>{
+        const timeout=AbortSignal.timeout.bind(AbortSignal);
+        AbortSignal.timeout=ms=>timeout(ms===20000?450:ms);
+      });
+      await send.evaluate(b=>{b.click();b.click();});
+      const retry=page.getByRole('button',{name:'Retry same request'});
+      await retry.waitFor();
+      await page.waitForFunction(()=>document.activeElement?.id==='appointment-uncertain');
+      assert.equal(attempts.length,1);
+      assert.ok(await change.isDisabled());
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+      if(width===320) {
+        await page.evaluate(()=>Object.defineProperty(navigator,'onLine',{value:false,configurable:true}));
+        await retry.press('Enter');
+        await page.getByText(/You’re offline/).waitFor();
+        assert.equal(attempts.length,1);
+        await page.evaluate(()=>delete navigator.onLine);
+      }
+      if(width===412) {
+        await page.evaluate(()=>{const now=Date.now();Date.now=()=>now+700000;document.dispatchEvent(new Event('visibilitychange'));});
+        await page.getByText(/temporary hold ended/).waitFor();
+        assert.equal(await retry.count(),0);
+        await page.reload();
+        await time.waitFor();
+        assert.equal(await retry.count(),0);
+        assert.equal(attempts.length,1);
+      } else {
+        if(width===360) price=600;
+        await retry.press('Enter');
+        if(width===360) {
+          await page.getByText(/fee or service may have changed/).waitFor();
+          assert.equal(attempts.length,1);
+        } else {
+          await page.locator('#booking-receipt-title').waitFor();
+          assert.ok(attempts.length===2 && attempts[0]===attempts[1]);
+        }
+      }
+      assert.ok(await page.evaluate(()=>![JSON.stringify(sessionStorage),JSON.stringify(localStorage)].some(v=>v.includes('Synthetic Patient')||v.includes('9000000000'))));
+      assert.deepEqual(errors,[]);
+      console.log('PASS interrupted',width);
+      await page.close();continue;
+    }
     const optional = page.locator('#appointment-booking-fields details summary');
     await optional.press('Enter');
     await back();
