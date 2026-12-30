@@ -13,6 +13,7 @@ function patientAuth(signedIn: boolean) {
   return {
     role: signal(signedIn ? 'patient' : null),
     isSignedIn: signal(signedIn),
+    user: signal(signedIn ? { email: "fixture@example.test" } : null),
     ready: Promise.resolve(),
     sendVerificationCode: jasmine.createSpy('sendVerificationCode'),
     confirmVerificationCode: jasmine.createSpy('confirmVerificationCode'),

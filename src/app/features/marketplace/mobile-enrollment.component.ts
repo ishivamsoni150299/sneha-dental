@@ -24,7 +24,7 @@ import { ModalDirective } from '../../shared/directives/modal.directive';
       <article>
         <div class="flex items-center justify-between gap-2">
           <h2 id="mobile-title" class="ui-heading ui-heading-interface">Mobile sign-in</h2>
-          <button type="button" class="ui-btn ui-btn-ghost" (click)="dismiss.emit()">Close</button>
+          <button type="button" class="ui-btn ui-btn-ghost shrink-0" (click)="dismiss.emit()">Close</button>
         </div>
         @if (stage() === 'checking') {
           <p role="status">Checking availability…</p>
@@ -33,9 +33,9 @@ import { ModalDirective } from '../../shared/directives/modal.directive';
         } @else if (stage() === 'done') {
           <p role="status" tabindex="-1" data-result>Number linked. Wait a minute before signing out to try mobile sign-in. Email still works.</p>
         } @else if (stage() === 'expired') {
-          <p role="status" tabindex="-1" data-result>Code expired. Use email and check with the pilot organizer before trying again.</p>
+          <p role="status" tabindex="-1" data-result>Code expired. Use email and try again later.</p>
         } @else if (stage() === 'start') {
-          <p class="ui-body">For invited patients only. Link your own number to this account.</p>
+          <p class="ui-body">Link your own mobile number to this patient account.</p>
           <form (submit)="$event.preventDefault(); start(mobile, password, permission)" autocomplete="off">
             <label class="ui-label" for="link-phone">Indian mobile number</label>
             <input #mobile class="ui-field" id="link-phone" type="tel" maxlength="18" autocomplete="tel-national"
@@ -58,7 +58,7 @@ import { ModalDirective } from '../../shared/directives/modal.directive';
         }
         @if (error()) { <p role="alert" class="ui-alert ui-alert-danger">{{ error() }}</p> }
         @if (stage() === 'off' || stage() === 'start') {
-          <details><summary>My account ID</summary><p class="ui-helper">Private pilot settings only. Do not share this ID in chat.</p><code class="select-text">{{ owner }}</code></details>
+          <details><summary>My account ID</summary><p class="ui-helper">Keep this ID private.</p><code class="select-text">{{ owner }}</code></details>
         }
       </article>
     </dialog>
@@ -126,7 +126,7 @@ export class MobileEnrollmentComponent {
     this.busy.set(true);
     const started = Date.now();
     try {
-      const pending = this.auth.mobileEnrollment(this.owner,'start',this.signalFor(20000),
+      const pending = this.auth.mobileEnrollment(this.owner,'start',this.signalFor(85000),
         {phone, password:password.value, consent:true});
       password.value = '';
       const id = await pending;
@@ -139,7 +139,7 @@ export class MobileEnrollmentComponent {
       this.timer = setTimeout(() => this.expire(),this.deadline - Date.now() + 10);
       this.focus('#link-code');
     } catch {
-      this.error.set('Could not confirm a code was sent. Keep using email. Check your invitation before retrying.');
+      this.error.set('Could not confirm a code was sent. Keep using email. Check your details before retrying.');
       this.focus('#link-password');
     } finally { this.busy.set(false); }
   }

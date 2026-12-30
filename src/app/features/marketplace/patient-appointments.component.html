@@ -12,11 +12,15 @@
         <details #accountMenu class="relative self-start" (keydown.escape)="accountMenu.open = false; accountToggle.focus()">
           <summary #accountToggle class="ui-btn ui-btn-ghost cursor-pointer">Account<i class="ph ph-caret-down" aria-hidden="true"></i></summary>
           <div class="ui-card absolute right-0 z-50 mt-2 grid min-w-52 gap-1 p-2">
-            @if (androidApp && patientAuth.isSignedIn()) {
+            @if (androidApp && patientAuth.user()?.email) {
               <button type="button" class="ui-btn ui-btn-ghost" aria-haspopup="dialog"
                 (click)="accountMenu.open = false; accountToggle.focus(); mobileSetup.set(true)">Mobile sign-in</button>
             }
-            <a routerLink="/account/recovery" class="ui-btn ui-btn-ghost">Account recovery</a>
+            @if (!androidApp || patientAuth.user()?.email) {
+              <a routerLink="/account/recovery" class="ui-btn ui-btn-ghost">Account recovery</a>
+            } @else {
+              <p class="ui-helper">Mobile only. You need this number and an available text code to sign in again.</p>
+            }
             <button type="button" (click)="logout()" class="ui-btn ui-btn-ghost">Sign out</button>
           </div>
         </details>

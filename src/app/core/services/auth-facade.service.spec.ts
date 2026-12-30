@@ -149,7 +149,7 @@ describe('Android patient phone capability', () => {
   beforeEach(() => { TestBed.configureTestingModule({}); });
   afterEach(() => { document.documentElement.removeAttribute('data-mdp-android'); });
 
-  for (const [android, version] of [[false,'patient-in-v1'],[true,'patient-in-v2'],[true,'']] as const) {
+  for (const [android, version] of [[false,'patient-in-v1'],[false,'patient-in-v2'],[true,'patient-in-v3'],[true,'']] as const) {
     it(`keeps phone requests disabled for android=${  android  } and version=${  version}`, async () => {
       document.documentElement.toggleAttribute('data-mdp-android', android);
       const fetchSpy = spyOn(globalThis,'fetch').and.resolveTo(new Response('{}',{status:401,headers:{[header]:version}}));

@@ -58,6 +58,30 @@ export class AuthFacade {
     return this.currentUser() !== null;
   }
 
+  readonly publicMobile = signal(false);
+
+  private discoverMobile(response?: Response | null): void {
+    const version = response?.headers?.get('X-MDP-Phone-Login');
+    this.publicMobile.set(!response?.redirected && version === 'patient-in-v2');
+    this.phoneEnabled.set(response?.status === 401 && !response.redirected &&
+      (this.publicMobile() || version === 'patient-in-v1'));
+    this.registrationEnabled.set(this.phoneEnabled() &&
+      (this.publicMobile() || response?.headers?.get('X-MDP-Phone-Registration') === 'patient-v1'));
+  }
+
+  private async humanProof(signal: AbortSignal) {
+    const response = await fetch('/api/auth/mobile/config', {signal, cache:'no-store', redirect:'error', credentials:'omit'});
+    if (!response.ok) throw new Error('Unavailable');
+    const config = await response.json();
+    if (signal.aborted || config.version !== 2 || !/^[a-zA-Z0-9_-]{10,100}$/.test(config.site)) throw new Error('Unavailable');
+    const native = (window as Window & {Capacitor?: {Plugins?: {MobileCheck?: {
+      verify(options: {site:string}): Promise<{token:string}>
+    }}}}).Capacitor?.Plugins?.MobileCheck;
+    const result = await native?.verify({site:config.site});
+    if (signal.aborted || !result?.token || result.token.length > 2048) throw new Error('Unavailable');
+    return result.token;
+  }
+
   // A route check never authorizes enrollment. Spring checks the pilot, account and session family.
   async mobileEnrollment(owner: string, action: 'check' | 'start' | 'verify', signal: AbortSignal,
     payload?: {phone: string; consent: true; password?: string; challengeId?: string; code?: string}) {
@@ -72,10 +96,14 @@ export class AuthFacade {
     const token = await this.getFreshIdToken();
     check();
     const probe = action === 'check';
-    const response = await fetch(`/api/auth/phone-enrollment/${  probe ? 'start' : action}`, {
+    const all = this.publicMobile();
+    const proof = all && action === 'start' ? await this.humanProof(signal) : undefined;
+    check();
+    const base = all ? 'mobile/link' : 'phone-enrollment';
+    const response = await fetch(`/api/auth/${base}/${probe ? 'start' : action}`, {
       method: probe ? 'OPTIONS' : 'POST', cache: 'no-store', credentials: 'include', redirect: 'error', signal,
       headers: { Authorization: `Bearer ${  token}`, ...(!probe ? {'Content-Type':'application/json'} : {}) },
-      body: probe ? undefined : JSON.stringify(payload),
+      body: probe ? undefined : JSON.stringify({...payload,proof}),
     });
     check();
     if (probe) {
@@ -100,18 +128,22 @@ export class AuthFacade {
   private enrolledHere = false;
 
   async patientPhoneRequest(action: 'start' | 'retry' | 'verify', phone: string, signal: AbortSignal,
-    challengeId?: string, code?: string, registrationConsent?: 'patient-v1') {
+    challengeId?: string, code?: string, registrationConsent?: 'patient-v1', name?: string) {
     const generation = this.sessionGeneration;
     const registration = registrationConsent !== undefined;
     const valid = () => this.phoneEnabled() && (!registration || (registrationConsent === 'patient-v1' && this.registrationEnabled()))
       && !this.currentUser() && !signal.aborted && generation === this.sessionGeneration;
     if (!valid()) throw new Error('Unavailable');
     if (action === 'retry' && (!challengeId || registration)) throw new Error('Unavailable');
-    const path = registration ? 'phone-registration' : 'phone-login';
+    const all = this.publicMobile();
+    const path = all ? (registration ? 'mobile/signup' : 'mobile/login') : registration ? 'phone-registration' : 'phone-login';
+    const proof = all && action === 'start' ? await this.humanProof(signal) : undefined;
+    if (!valid() || all !== this.publicMobile() || (all && action === 'retry')) throw new Error('Unavailable');
     const response = await fetch(`/api/auth/${path}/${action}`, {
       method: 'POST', credentials: 'include', cache: 'no-store', redirect: 'error',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({phone, consentVersion: registrationConsent, ...(action === 'start' ? {} : {challengeId}), ...(action === 'verify' ? {code} : {})}), signal,
+      body: JSON.stringify(all ? {phone,consent:true,proof,...(action === 'verify' ?
+        {challengeId,code,...(registration ? {name} : {})} : {})} : {phone, consentVersion: registrationConsent, ...(action === 'start' ? {} : {challengeId}), ...(action === 'verify' ? {code} : {})}), signal,
     });
     if (!valid()) throw new Error('Unavailable');
     if (response.status === 429) {
@@ -124,7 +156,7 @@ export class AuthFacade {
       if (response.status !== 202 || !challengeId) throw new Error('Unavailable');
       return {id:challengeId, ttl:0, retry:60};
     }
-    if (registration && action === 'verify') {
+    if (!all && registration && action === 'verify') {
       if (response.status !== 204) throw new Error('Unavailable');
       return null; // Acknowledges phone proof only. Never apply a registration session.
     }
@@ -230,13 +262,13 @@ export class AuthFacade {
     await this.refreshRequest?.catch(() => undefined);
     try {
       const response = await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
-      if (this.enrolledHere && this.android && response.status === 204) {
+      if ((this.publicMobile() || this.enrolledHere) && this.android && response.status === 204) {
         // Anonymous capability discovery only. Never refresh the departing user's cookie.
         this.phoneEnabled.set(false);
         this.registrationEnabled.set(false);
         const status = await fetch('/api/auth/refresh', { method:'POST', credentials:'omit', redirect:'error',
           cache:'no-store', signal:AbortSignal.timeout(4000) }).catch(() => null);
-        this.phoneEnabled.set(status?.status === 401 && status.headers.get('X-MDP-Phone-Login') === 'patient-in-v1');
+        this.discoverMobile(status);
       }
     } finally {
       this.clearSession();
@@ -296,10 +328,7 @@ export class AuthFacade {
       throw error;
     });
     if (path === '/api/auth/refresh' && this.android) {
-      this.phoneEnabled.set(response.status === 401 && !response.redirected &&
-        response.headers?.get('X-MDP-Phone-Login') === 'patient-in-v1');
-      this.registrationEnabled.set(this.phoneEnabled() &&
-        response.headers?.get('X-MDP-Phone-Registration') === 'patient-v1');
+      this.discoverMobile(response);
     }
     const data = await response.json().catch(() => ({})) as AuthResponse & { code?: string; message?: string };
     if (signup && (response.status >= 500 || response.status === 408 ||

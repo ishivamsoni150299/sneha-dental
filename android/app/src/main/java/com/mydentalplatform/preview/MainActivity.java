@@ -26,6 +26,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle state) {
+        registerPlugin(MobileCheckPlugin.class);
         super.onCreate(state);
         if (bridge == null) return; // Preserve Capacitor's missing-WebView screen.
         WebView web = bridge.getWebView();

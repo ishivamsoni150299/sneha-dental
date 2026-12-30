@@ -13,7 +13,7 @@ import { AccountRecoveryComponent } from '../../../features/professional/account
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (useRegistration()) {
-      <app-phone-login [register]="true" (pending)="busy.set($event)" (fallback)="usePassword()" />
+      <app-phone-login [register]="true" (success)="authenticated.emit('patient')"  (pending)="busy.set($event)" (fallback)="usePassword()" />
     } @else if (usePhone()) {
       <app-phone-login (pending)="busy.set($event)" (success)="authenticated.emit('patient')"
         (fallback)="usePassword()" />

@@ -20,7 +20,13 @@ import { AuthFacade } from '../../../core/services/auth-facade.service';
             aria-describedby="mobile-help" class="ui-field" [formControl]="number" [readOnly]="busy()" maxlength="18" [attr.aria-invalid]="!!error()">
         </div>
         <p id="mobile-help" class="ui-helper">{{ register() ? 'New patients only. If you already have an account, choose Sign in.' : 'Enter your linked Indian mobile number for patient sign-in.' }}</p>
+        @if (auth.publicMobile?.() && !register()) {
+          <p class="ui-helper">We’ll send one text after a security check. To link an email account, use email first, then My visits → Account.</p>
+        }
         @if (register()) {
+          @if (auth.publicMobile?.()) {
+            <p class="ui-helper">Mobile only. If you lose this number or texts are paused, you won’t be able to sign back in. Choose email for password recovery.</p>
+          }
           <label class="flex min-h-12 items-center gap-3">
             <input type="checkbox" class="shrink-0" [formControl]="consent" [attr.disabled]="busy() ? true : null" data-registration-consent>
             <span>I agree to receive a verification text and create a new patient account with this number.</span>
@@ -32,6 +38,10 @@ import { AuthFacade } from '../../../core/services/auth-facade.service';
           <button class="ui-link" type="button" data-phone-change (click)="change()" [disabled]="busy()">Change number</button>
         </div>
         @if (remaining()) {
+          @if (register() && auth.publicMobile?.()) {
+            <label for="patient-name" class="ui-label">Your name</label>
+            <input id="patient-name" autocomplete="name" class="ui-field" required maxlength="80" [formControl]="patientName" [readOnly]="busy()">
+          }
           <label for="mobile-code" class="ui-label">6-digit code</label>
           <input id="mobile-code" class="ui-field" type="text" autocomplete="one-time-code" inputmode="numeric"
             enterkeyhint="done" maxlength="6" [formControl]="code" [readOnly]="busy()" aria-describedby="code-help" [attr.aria-invalid]="!!error()">
@@ -59,7 +69,8 @@ import { AuthFacade } from '../../../core/services/auth-facade.service';
   `,
 })
 export class PhoneLoginComponent {
-  private readonly auth = inject(AuthFacade);
+  readonly auth = inject(AuthFacade);
+  readonly patientName = new FormControl('', {nonNullable:true});
   private readonly ref = inject(ElementRef) as ElementRef<HTMLElement>;
   private readonly injector = inject(Injector);
   private readonly destroy = inject(DestroyRef);
@@ -109,7 +120,7 @@ export class PhoneLoginComponent {
   }
   change() {
     if (!this.challenge() || this.busy()) return;
-    this.consent.reset();
+    this.patientName.reset(); this.consent.reset();
     this.challenge.set(''); this.expiry.set(0); this.code.reset(); this.error.set('');
     this.focus('#mobile-login');
   }
@@ -129,30 +140,33 @@ export class PhoneLoginComponent {
       this.error.set('Confirm your consent to register or use email instead.');
       this.focus('[data-registration-consent]'); return;
     }
+    if (verify && this.register() && this.auth.publicMobile?.() && !this.patientName.value.trim()) {
+      this.error.set('Enter your name.'); this.focus('#patient-name'); return;
+    }
     if (verify && !/^\d{6}$/.test(this.code.value)) {
       this.error.set('Enter all six digits.'); this.focus('#mobile-code'); return;
     }
     this.busy.set(true); this.pending.emit(true); this.error.set('');
     const controller = new AbortController();
     const cancel = () => controller.abort();
-    const timeout = setTimeout(cancel,30000);
+    const timeout = setTimeout(cancel,85000);
     this.abort.signal.addEventListener('abort',cancel);
     try {
-      const retrying = !verify && !this.register() && !!this.challenge() && this.remaining() > 0;
+      const retrying = !verify && !this.auth.publicMobile?.() && !this.register() && !!this.challenge() && this.remaining() > 0;
       const requestedAt = this.elapsed();
       const result = await this.auth.patientPhoneRequest(verify ? 'verify' : retrying ? 'retry' : 'start', `+91${this.digits()}`,
-        controller.signal, this.challenge(), this.code.value, this.register() ? 'patient-v1' : undefined);
+        controller.signal, this.challenge(), this.code.value, this.register() ? 'patient-v1' : undefined, this.patientName.value.trim());
       if (this.destroy.destroyed) return;
       this.code.reset();
-      if (!result && this.register()) {
-        this.number.reset(); this.consent.reset(); this.challenge.set(''); this.expiry.set(0);
+      if (!result && this.register() && !this.auth.publicMobile?.()) {
+        this.number.reset(); this.patientName.reset(); this.consent.reset(); this.challenge.set(''); this.expiry.set(0);
         this.acknowledged.set(true); this.focus('[data-proof]'); return;
       }
       if (!result) { this.success.emit(); return; }
       const now = this.elapsed();
       if (!retrying) this.expiry.set(requestedAt+result.ttl*1000);
       this.resend.set(now+result.retry*1000);
-      this.now.set(now); this.challenge.set(result.id); this.focus('#mobile-code');
+      this.now.set(now); this.challenge.set(result.id); this.focus(this.register() && this.auth.publicMobile?.() ? '#patient-name' : '#mobile-code');
     } catch (err) {
       if (this.destroy.destroyed) return;
       const retry = (err as {retry?:number}).retry;
