@@ -95,6 +95,27 @@ class MobileIdentityTest {
             assertFalse(mobile.open());
             db.execute("update patient_sms_attempt set spent_at=spent_at-interval '30 days'");
             assertTrue(mobile.open());
+            var pending=request("login",signup.phone());
+            mobile.dispatch(pending,source);
+            assertEquals(6,sent.get());
+            mobile.invalidatePendingLogins(db.queryForObject("select user_id from patient_mobile",UUID.class));
+            assertThrows(RuntimeException.class,()->mobile.verify(pending,"123456",null));
+            verify(widget,times(1)).prove(anyString(),eq("123456"),anyString());
+            db.execute("update patient_sms_attempt set spent_at=spent_at-interval '61 seconds'");
+            var fresh=request("login",signup.phone());
+            mobile.dispatch(fresh,source);
+            mobile.verify(fresh,"123456",null);
+            verify(auth,times(2)).verifiedLogin(any(),anyString());
+            db.execute("update patient_sms_attempt set spent_at=spent_at-interval '61 seconds'");
+            var inFlight=request("login",signup.phone());
+            mobile.dispatch(inFlight,source);
+            doAnswer(call->{
+                mobile.invalidatePendingLogins(db.queryForObject("select user_id from patient_mobile",UUID.class));
+                return "fixture.inflight";
+            }).when(widget).prove(anyString(),eq("123456"),eq(signup.phone()));
+            assertThrows(RuntimeException.class,()->mobile.verify(inFlight,"123456",null));
+            verify(widget,times(3)).prove(anyString(),eq("123456"),anyString());
+            verify(auth,times(2)).verifiedLogin(any(),anyString());
             db.execute("update phone_pilot_control set suspended=true");
             assertFalse(mobile.open());
         }

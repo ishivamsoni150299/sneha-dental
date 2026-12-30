@@ -141,6 +141,7 @@ final class MobileAccessController implements WebMvcConfigurer {
                 update account_recovery_codes set consumed_at=now()
                 where user_id=? and code_hash=? and consumed_at is null and created_at>now()-interval '180 days'
                 """,user.id(),hash)!=1) throw unavailable();
+            identity.invalidatePendingLogins(user.id());
             db.update("update refresh_tokens set revoked_at=now() where user_id=? and revoked_at is null",user.id());
             return sessions.verifiedLogin(user,"mobile-backup");
         });

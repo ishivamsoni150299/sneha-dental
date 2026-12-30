@@ -102,6 +102,12 @@ final class MobileIdentity {
         } catch (RuntimeException ignored) { /* No automatic provider retry or refund after ambiguous delivery. */ }
     }
 
+    // Called inside backup redemption. A proof in flight also checks binding under lock before login.
+    void invalidatePendingLogins(UUID user) {
+        if (db.update("update patient_mobile set binding=? where user_id=? and registered and revoked_at is null",
+                UUID.randomUUID(),user)!=1) throw unavailable();
+    }
+
     ClinicLoginService.LoginResult verify(Operation op,String code,String name) throws Exception {
         if (!store.active() || code==null || !code.matches("[0-9]{6}")) throw unavailable();
         if ("signup".equals(op.purpose()) && (name==null || name.isBlank() || name.length()>80 || name.chars().anyMatch(Character::isISOControl))) throw unavailable();
@@ -110,6 +116,9 @@ final class MobileIdentity {
         var claim=db.queryForObject("""
             update patient_mobile_challenge set attempts=attempts+1,attempt_id=?
             where phone_key=? and challenge=? and client_key=? and purpose=? and not consumed
+              and (purpose<>'login' or exists (select 1 from patient_mobile m
+                  where m.user_id=patient_mobile_challenge.owner_id and m.binding=patient_mobile_challenge.binding
+                  and m.revoked_at is null))
               and attempt_id is null and provider_id is not null and attempts<5 and issued_at>clock_timestamp()-interval '5 minutes'
               and family is not distinct from ?::uuid and (?::uuid is null or owner_id=?)
             returning owner_id,binding,provider_id
