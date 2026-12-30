@@ -36,6 +36,9 @@ final class MobileAccessController implements WebMvcConfigurer {
     private final MobileHumanCheck human;
     private final String site;
     private final AuthController auth;
+    private final TokenService tokens;
+    private final ClinicLoginService sessions;
+    private final TransactionTemplate tx;
     private final Semaphore checking=new Semaphore(6);
     private final ExecutorService worker=new ThreadPoolExecutor(2,2,0,TimeUnit.SECONDS,new ArrayBlockingQueue<>(8),
         Thread.ofPlatform().daemon().factory(),new ThreadPoolExecutor.DiscardPolicy());
@@ -47,11 +50,12 @@ final class MobileAccessController implements WebMvcConfigurer {
     }
 
     MobileAccessController(JdbcTemplate db, PlatformTransactionManager manager, PasswordEncoder passwords,
-                           ClinicLoginService sessions,AuthController auth,
+                           ClinicLoginService sessions,AuthController auth,TokenService tokens,
                            org.springframework.beans.factory.ObjectProvider<PatientWidgetController> pilot) {
         this.db=db;
         this.passwords=passwords;
         this.auth=auth;
+        this.tokens=tokens; this.sessions=sessions; this.tx=new TransactionTemplate(manager);
         if (pilot.getIfAvailable()!=null) throw unavailable();
         try {
             int cap=Integer.parseInt(required("MDP_MOBILE_LIMIT_30D"));
@@ -75,6 +79,7 @@ final class MobileAccessController implements WebMvcConfigurer {
         registry.addInterceptor(new HandlerInterceptor() {
             @Override public boolean preHandle(HttpServletRequest request,HttpServletResponse response,Object handler) {
                 try {
+                    response.setHeader("X-MDP-Mobile-Backup","patient-v1");
                     if (identity.open()) response.setHeader("X-MDP-Phone-Login","patient-in-v2");
                 } catch (RuntimeException ignored) { /* Always preserve email. */ }
                 return true;
@@ -82,6 +87,65 @@ final class MobileAccessController implements WebMvcConfigurer {
         }).addPathPatterns("/api/auth/refresh");
     }
 
+    // Recovery is independent of the send budget.
+    record Backup(String code,Boolean consent) {
+        @Override public String toString(){return "[redacted]";}
+    }
+
+    private static final String ELIGIBLE="""
+        from users u join patient_mobile m on u.id=m.user_id
+        where u.enabled and u.role='patient' and u.clinic_id is null and u.email is null
+          and u.password_hash is null and not u.password_migration_required
+          and not u.phone_verified and u.phone_e164 is not null and m.registered and m.revoked_at is null
+        """;
+
+    @PostMapping("/backup/create")
+    ResponseEntity<?> create(@AuthenticationPrincipal Jwt jwt,@RequestBody Backup input,HttpServletRequest request) throws Exception {
+        source(request);
+        var owner=actor("link",jwt);
+        if (!Boolean.TRUE.equals(input.consent()) || !store.active() ||
+            !store.spend("backup-create:"+owner.user(),4,3600)) throw unavailable();
+        return tx.execute(status->{
+            db.queryForObject("select u.id "+ELIGIBLE+" and u.id=? for update of u,m",UUID.class,owner.user());
+            // Only the original, unrotated OTP session may issue once. Never trust a client user-agent.
+            var issued=db.queryForObject("""
+                select created_at from refresh_tokens r where user_id=? and family_id=?
+                and user_agent='android-mobile' and revoked_at is null and least(expires_at,family_expires_at)>now()
+                and created_at>now()-interval '3 minutes'
+                and not exists(select 1 from refresh_tokens old where old.family_id=r.family_id and old.id<>r.id)
+                for update
+                """,java.sql.Timestamp.class,owner.user(),owner.family());
+            var code=tokens.createRefreshToken(java.time.Instant.now()).value();
+            if (db.update("""
+                insert into account_recovery_codes(user_id,code_hash) values (?,?)
+                on conflict(user_id) do update set code_hash=excluded.code_hash,created_at=now(),consumed_at=null
+                where account_recovery_codes.created_at < ?
+                """,owner.user(),tokens.hashRefreshToken("mobile-backup:"+code),issued)!=1) throw unavailable();
+            return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("code",code));
+        });
+    }
+
+    @PostMapping("/backup/redeem")
+    ResponseEntity<?> redeem(@RequestBody Backup input,HttpServletRequest request,@AuthenticationPrincipal Jwt jwt) throws Exception {
+        var ip=source(request);
+        if (jwt!=null || !Boolean.TRUE.equals(input.consent()) || input.code()==null ||
+            !input.code().matches("[A-Za-z0-9_-]{64}") || !store.active() ||
+            !store.spend("backup:"+ip,5,900) || !store.spend("backup-total",40,600)) throw unavailable();
+        var result=tx.execute(status->{
+            String hash=tokens.hashRefreshToken("mobile-backup:"+input.code());
+            var user=db.queryForObject("select u.* "+ELIGIBLE+"""
+                 and u.id in (select user_id from account_recovery_codes where code_hash=? and consumed_at is null)
+                 for update of u,m
+                """,AuthUserRepository::mapUser,hash);
+            if (db.update("""
+                update account_recovery_codes set consumed_at=now()
+                where user_id=? and code_hash=? and consumed_at is null and created_at>now()-interval '180 days'
+                """,user.id(),hash)!=1) throw unavailable();
+            db.update("update refresh_tokens set revoked_at=now() where user_id=? and revoked_at is null",user.id());
+            return sessions.verifiedLogin(user,"mobile-backup");
+        });
+        return auth.loginResponse(result);
+    }
     @GetMapping("/config")
     ResponseEntity<?> config() {
         if (!identity.open()) throw unavailable();

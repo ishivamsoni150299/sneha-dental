@@ -68,7 +68,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/public/**", "/api/marketplace/**", "/api/v1/**", "/openapi.yaml").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/auth/mobile/config").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/mobile/login/start","/api/auth/mobile/login/verify",
-                    "/api/auth/mobile/signup/start","/api/auth/mobile/signup/verify").permitAll()
+                    "/api/auth/mobile/signup/start","/api/auth/mobile/signup/verify","/api/auth/mobile/backup/redeem").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/phone-login/start", "/api/auth/phone-login/retry", "/api/auth/phone-login/verify").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/public/contacts", "/api/public/dentist-requests").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/public/video-tests/join").permitAll()

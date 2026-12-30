@@ -92,6 +92,8 @@ final class MobileIdentity {
     void dispatch(Operation op,byte[] source) {
         try {
             if (!Boolean.TRUE.equals(tx.execute(status->reserve(op,source))) || !store.active()) return;
+            int remaining=cap-db.queryForObject("select count(*) from patient_sms_attempt where spent_at>now()-interval '30 days'",Integer.class);
+            if (remaining<=5) org.slf4j.LoggerFactory.getLogger(MobileIdentity.class).warn("Patient SMS budget low. Remaining reservations {}",remaining);
             String request=provider.send(op.phone());
             db.update("""
                 update patient_mobile_challenge set provider_id=? where challenge=? and not consumed

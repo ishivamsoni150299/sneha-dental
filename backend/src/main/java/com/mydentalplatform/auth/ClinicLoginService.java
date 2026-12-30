@@ -108,7 +108,7 @@ public class ClinicLoginService {
         TokenService.RefreshToken replacement = new TokenService.RefreshToken(candidate.value(), candidate.hash(),
             candidate.expiresAt().isBefore(session.familyExpiresAt()) ? candidate.expiresAt() : session.familyExpiresAt());
         java.util.UUID replacementId = refreshTokenRepository.create(
-            user.id(), replacement.hash(), replacement.expiresAt(), userAgent, session.familyId(), session.familyExpiresAt());
+            user.id(), replacement.hash(), replacement.expiresAt(), "android-mobile".equals(userAgent) ? "rotated" : userAgent, session.familyId(), session.familyExpiresAt());
         refreshTokenRepository.revokeAndReplace(session.tokenId(), replacementId, now);
         return new LoginResult(
             tokenService.createAccessToken(user, now, session.familyId()),
