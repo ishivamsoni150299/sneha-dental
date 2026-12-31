@@ -585,7 +585,7 @@ app-admin-expired .clinic-admin-shell app-billing-status button { font-size:.875
   html[data-mdp-android] .marketplace-shell:not(:has(app-account-recovery, .booking-checkout)) .patient-tab-bar {
     display:flex; flex-wrap:wrap;
   }
-  html[data-mdp-android] .patient-tab-bar a { flex:1 1 4.5rem; }
+  html[data-mdp-android] .patient-tab-bar a { flex:1 1 4rem; }
   html[data-mdp-android] .platform-admin-shell main { padding-bottom:130px; }
   @container (max-width:18rem) {
     html[data-mdp-android] .platform-mobile-nav > .grid { grid-template-columns:repeat(2,minmax(0,1fr)); }

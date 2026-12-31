@@ -62,6 +62,7 @@ export class AppointmentComponent implements OnInit, OnChanges, OnDestroy {
   readonly mobileVerification = viewChild(BookingOtpComponent);
   @Input() idPrefix = 'appointment';
   @Input() embedded = false;
+  @Input() requestedService = '';
   @Input() bookingContext: BookingClinicContext | null = null;
   @Input() preselectedSlot: { doctorId: string; doctorName: string; date: string; time: string } | null = null;
   @Output() readonly bookingCompleted = new EventEmitter<BookingSubmission>();
@@ -318,7 +319,7 @@ export class AppointmentComponent implements OnInit, OnChanges, OnDestroy {
 
   ngOnInit() {
     // Pre-fill service from ?service= query param
-    const preService = this.route.snapshot.queryParamMap.get('service');
+    const preService = this.embedded ? this.requestedService : this.route.snapshot.queryParamMap.get('service');
     if (preService) {
       const match = this.services.find(s => s.toLowerCase() === preService.toLowerCase()) ?? preService;
       this.form.patchValue({ service: match });

@@ -195,24 +195,24 @@ export class PlatformAgentComponent {
   async send(text = this.input): Promise<string> {
     const trimmed = text.trim().slice(0, 2000);
     if (this.androidCare() && !this.finding() && !this.result() && !this.busy() && trimmed) {
-      if (/^(?:my appointments|my visits|मेरी अपॉइंटमेंट)[.!?]?$/i.test(trimmed)) {
+      if (/^(?:show |check |open )?(?:my appointments?|my visits?|मेरी अपॉइंटमेंट)[.!?]?$/i.test(trimmed)) {
         await this.choose({title:'My appointments', path:'/appointments'});
         return 'Opening My appointments.';
       }
-      const care = /डेंटिस्ट|रूट कैनाल|वीडियो|\b(dentist|root canal|cleaning|braces|implants?|extraction|filling|scaling|video)\b/i.test(trimmed);
+      const care = /डेंटिस्ट|रूट कैनाल|वीडियो|\b(dentist|root canal|cleaning|braces|implants?|extraction|filling|scaling|video|book|appointment|available slots)\b/i.test(trimmed);
       if (care || !this.available() || !this.auth.currentUser()) this.finding.set(true);
     }
     if (this.finding() && !this.bookingCard?.selected() && !this.bookingSent() && !this.busy() && trimmed) {
       const criteria = careRequest(trimmed, this.bookingCard?.applied ?? this.pendingSearch);
       this.input = '';
-      if (!/video|वीडियो/i.test(trimmed)) this.pendingSearch = criteria;
-      if (!criteria.locality || /video|वीडियो/i.test(trimmed)) {
-        const message = /video|वीडियो/i.test(trimmed) ? 'For video visits, open Search and choose Video consultation.' : 'Which city or area?';
+      this.pendingSearch = criteria;
+      if (!criteria.locality && !criteria.video && !criteria.dentist) {
+        const message = 'Which city or area?';
         this.error.set(message);
         return message;
       }
       this.error.set('');
-      const message = 'Checking in-clinic times. Nothing is reserved.';
+      const message = 'Choose a time to continue. Nothing is reserved.';
       this.result.set({status:'booking', message, booking:criteria});
       this.revealTask();
       return message;

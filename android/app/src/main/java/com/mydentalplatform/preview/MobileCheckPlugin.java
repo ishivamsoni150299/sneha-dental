@@ -50,16 +50,30 @@ public final class MobileCheckPlugin extends Plugin {
                 "<p>Complete the check to request a text. You can cancel and use email instead.</p>"+
                 "<form><div class='cf-turnstile' data-size='compact' data-action='patient_mobile' data-sitekey='"+site+"'></div></form>",
                 "text/html","UTF-8",null);
-            web.postDelayed(modal::dismiss,60000);
+            web.postDelayed(() -> {
+                if (done.compareAndSet(false,true)) {
+                    call.reject("Check timed out");
+                    modal.dismiss();
+                }
+            },60000);
             web.postDelayed(new Runnable(){
                 @Override public void run(){
                     if (done.get() || !modal.isShowing()) return;
-                    web.evaluateJavascript("document.querySelector('[name=cf-turnstile-response]')?.value", value -> {
+                    // Read the widget API even if the hidden form input is absent.
+                    // Treat the opaque response as data. Only server Siteverify can accept it.
+                    web.evaluateJavascript("document.querySelector('[name=cf-turnstile-response]')?.value || window.turnstile?.getResponse?.()", value -> {
                         if (done.get() || !modal.isShowing()) return;
-                        if (value!=null && value.matches("\"[a-zA-Z0-9._-]{10,2048}\"")) {
+                        String token = "";
+                        if (value != null && value.startsWith("\"")) {
+                            try {
+                                Object decoded = new org.json.JSONTokener(value).nextValue();
+                                if (decoded instanceof String text) token = text;
+                            } catch (org.json.JSONException ignored) { /* No usable response yet. */ }
+                        }
+                        if (!token.trim().isEmpty() && token.length() <= 2048) {
                             done.set(true);
                             JSObject result=new JSObject();
-                            result.put("token",value.substring(1,value.length()-1));
+                            result.put("token",token);
                             call.resolve(result);
                             modal.dismiss();
                         } else web.postDelayed(this,400);

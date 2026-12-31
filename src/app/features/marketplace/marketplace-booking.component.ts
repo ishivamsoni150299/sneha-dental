@@ -30,6 +30,13 @@ import { AnalyticsService } from '../../core/services/analytics.service';
 })
 export class MarketplaceBookingComponent implements OnInit {
   @Input() embeddedSlug: string | null = null;
+  @Input() offeredSlot?: {doctorId:string;startsAt:string};
+  @Input() requestedService = '';
+  readonly selectedService = computed(() => {
+    const id = this.clinic()?.marketplaceProfile?.serviceIds?.find(value => value === this.requestedService);
+    return id ? this.marketplace.serviceLabel(id) : '';
+  });
+  @Input() requestedVideo = false;
   @Input() initialDate = '';
   @Input() preferredPeriod: 'any' | 'morning' | 'afternoon' | 'evening' = 'any';
   @Output() readonly requestSent = new EventEmitter<BookingSubmission>();
@@ -161,7 +168,7 @@ export class MarketplaceBookingComponent implements OnInit {
       if (clinic.marketplaceProfile?.videoConsultationEnabled || clinic.isIndependent) {
         this.videoReady.set(await this.marketplace.videoAvailable());
       }
-      if (clinic.isIndependent || this.route.snapshot.queryParamMap.get('mode') === 'video') {
+      if (clinic.isIndependent || (this.embeddedSlug ? this.requestedVideo : this.route.snapshot.queryParamMap.get('mode') === 'video')) {
         this.consultationMode.set('video');
         this.videoUnavailable.set(!this.videoReady() || (!clinic.isIndependent && !clinic.marketplaceProfile?.videoConsultationEnabled));
       }
@@ -187,10 +194,10 @@ export class MarketplaceBookingComponent implements OnInit {
       });
       this.analytics.trackBeginBooking({ consultation_mode: this.consultationMode() });
       const params = this.route.snapshot.queryParamMap;
-      let date = params.get('date');
-      let time = params.get('time');
-      const doctorId = params.get('doctorId');
-      const startsAt = params.get('startsAt');
+      let date = this.embeddedSlug ? null : params.get('date');
+      let time = this.embeddedSlug ? null : params.get('time');
+      const doctorId = this.embeddedSlug ? this.offeredSlot?.doctorId : params.get('doctorId');
+      const startsAt = this.embeddedSlug ? this.offeredSlot?.startsAt : params.get('startsAt');
       if (!date && startsAt) {
         const instant = new Date(startsAt);
         if (Number.isFinite(instant.getTime()) && instant.getTime() > Date.now()) {
@@ -203,7 +210,9 @@ export class MarketplaceBookingComponent implements OnInit {
         try {
           const availability = await this.marketplace.getAvailability(slug, 1, date);
           const slot = availability.days.find(day => day.date === date)?.slots.find(slot => slot.doctorId === doctorId && slot.time.slice(0, 5) === time?.slice(0, 5));
-          if (slot && Date.parse(slot.startsAt) > Date.now()) this.selectedSlot.set({ doctorId: slot.doctorId, doctorName: slot.doctorName, date, time: slot.time });
+          if (slot && Date.parse(slot.startsAt) > Date.now() && (!this.offeredSlot ||
+              (availability.dentistSlug === slug && Date.parse(slot.startsAt) === Date.parse(this.offeredSlot.startsAt)
+                && verifiedDoctors.some(doctor => doctor.id === slot.doctorId)))) this.selectedSlot.set({ doctorId: slot.doctorId, doctorName: slot.doctorName, date, time: slot.time });
           else this.slotNotice.set('That time is no longer available. Choose another below.');
         } catch {
           this.slotNotice.set('We could not check that time. Choose an available time below.');

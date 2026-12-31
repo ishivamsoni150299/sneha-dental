@@ -172,7 +172,7 @@
           </section>
         } @else {
         <app-appointment
-          [embedded]="!!embeddedSlug"
+          [embedded]="!!embeddedSlug" [requestedService]="selectedService()"
           [idPrefix]="embeddedSlug ? 'mili-appointment' : 'appointment'"
           [hidden]="editingTime()"
           [bookingContext]="bookingContext"

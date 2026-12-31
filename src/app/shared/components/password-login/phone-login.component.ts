@@ -19,13 +19,10 @@ import { AuthFacade } from '../../../core/services/auth-facade.service';
           <input id="mobile-login" type="tel" inputmode="tel" autocomplete="tel-national" enterkeyhint="send"
             aria-describedby="mobile-help" class="ui-field" [formControl]="number" [readOnly]="busy()" maxlength="18" [attr.aria-invalid]="!!error()">
         </div>
-        <p id="mobile-help" class="ui-helper">{{ register() ? 'New patients only. If you already have an account, choose Sign in.' : 'Enter your linked Indian mobile number for patient sign-in.' }}</p>
-        @if (auth.publicMobile?.() && !register()) {
-          <p class="ui-helper">We’ll send one text after a security check. To link an email account, use email first, then My visits → Account.</p>
-        }
+        <p id="mobile-help" class="ui-helper">{{ register() ? 'New patients only. If you already have an account, choose Sign in.' : 'Use your linked number. Security check first.' }}</p>
         @if (register()) {
           @if (auth.publicMobile?.()) {
-            <p class="ui-helper">Mobile only. if you lose this number or texts are paused, you’ll need a saved backup code from My visits → Account. Choose email for password recovery.</p>
+            <p class="ui-helper">Mobile only. Save a backup code in My visits → Account in case texts stop. For password recovery, choose email.</p>
           }
           <label class="flex min-h-12 items-center gap-3">
             <input type="checkbox" class="shrink-0" [formControl]="consent" [attr.disabled]="busy() ? true : null" data-registration-consent>
@@ -63,7 +60,7 @@ import { AuthFacade } from '../../../core/services/auth-facade.service';
           {{ wait() ? 'Resend in ' + wait() + 's' : 'Resend code' }}
         </button>
       }
-      <button type="button" class="ui-link text-sm justify-self-center" [disabled]="busy()" (click)="fallback.emit()">Continue with email</button>
+      <button type="button" class="ui-link min-h-12 text-sm justify-self-center" [disabled]="busy()" (click)="fallback.emit()">Continue with email</button>
     </form>
     }
   `,
@@ -169,11 +166,23 @@ export class PhoneLoginComponent {
       this.now.set(now); this.challenge.set(result.id); this.focus(this.register() && this.auth.publicMobile?.() ? '#patient-name' : '#mobile-code');
     } catch (err) {
       if (this.destroy.destroyed) return;
-      const retry = (err as {retry?:number}).retry;
+      const retry = (err as {retry?:number} | null)?.retry;
+      const messages: Record<string,string> = {
+        M0: 'Security check unavailable. Update the app or use email.',
+        M1: 'Couldn’t load mobile sign-in. Check your connection.',
+        M2: 'Security check cancelled. No code requested.',
+        M3: 'Security check timed out. No code requested.',
+        M4: 'The server declined the request. Use email if linked.',
+        M5: 'Connection interrupted. Wait for a text before trying again.',
+        M6: 'Security check unavailable. No code requested.',
+        M7: 'Mobile service unavailable. Wait before trying again.',
+      };
+      const stage = (err as {message?:string} | null)?.message ?? '';
+      const message = Object.hasOwn(messages, stage) ? messages[stage] + ' (' + stage + ')' : 'Couldn’t confirm the request. Wait before trying again.';
       if (retry) this.limit.set(this.elapsed()+retry*1000);
       this.code.reset();
       this.error.set(retry ? 'Too many attempts. Wait before trying again.' :
-        verify ? 'Could not verify the code. Check it or request another.' : 'Could not request a code. Try again or use email.');
+        verify ? 'Could not verify the code. Check it or request another.' : message);
       this.focus(this.challenge() ? '#mobile-code' : '#mobile-login');
     } finally {
       clearTimeout(timeout); this.abort.signal.removeEventListener('abort',cancel);

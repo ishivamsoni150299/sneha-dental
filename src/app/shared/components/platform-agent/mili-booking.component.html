@@ -3,6 +3,7 @@
   @else if (!receipt()) { <button type="button" [disabled]="checkout?.submitting()" data-care-back (click)="back()">← Change dentist</button> }
   <button type="button" [disabled]="checkout?.submitting() || updating" data-care-back (click)="close()">{{ receipt() ? 'Done' : 'Close booking' }}</button>
 </div>
+@if (!preview || selected()) {
 <ol class="task-steps" aria-label="Appointment progress">
   @for (label of steps; track label; let index = $index) {
     <li [attr.aria-current]="step() === index ? 'step' : null" [class.current]="step() === index" [class.complete]="step() > index">
@@ -12,19 +13,21 @@
     </li>
   }
 </ol>
+}
 <p class="step-guidance" tabindex="-1" role="status">
   @if (selected(); as dentist) {
-    @if (!receipt()) { <strong>{{ dentist.dentistName || dentist.clinicName }} · </strong> }
+    @if (!receipt()) { <strong>{{ offered(dentist.slug)?.doctorName || dentist.dentistName || dentist.clinicName }} · </strong> }
   }
   {{ checkout?.submitting() ? 'Sending your request. Please keep this page open…' : preview && !selected() ? 'Times are rechecked when you continue. Nothing is reserved.' : guidance[step()] }}
 </p>
 @if (selected(); as dentist) {
-  <app-marketplace-booking [embeddedSlug]="dentist.slug" [initialDate]="applied.date" [preferredPeriod]="applied.period" (requestSent)="complete($event)" />
+  <app-marketplace-booking [embeddedSlug]="dentist.slug" [requestedService]="requestedService" [offeredSlot]="chosenSlot" [requestedVideo]="!!applied.video" [initialDate]="applied.date" [preferredPeriod]="applied.period" (requestSent)="complete($event)" />
 } @else {
   <div class="search-chips" aria-label="Current search">
     <span>{{ applied.locality || 'India' }}</span>
     @if (applied.query) { <span>{{ applied.query }}</span> }
-    <span>{{ dateLabel() }}</span><span>{{ applied.period === 'any' ? 'Any time' : applied.period }}</span>
+    @if (applied.dentist) { <span>Dr {{ applied.dentist }}</span> }
+    <span>{{ dateLabel() }} {{ applied.time }}</span>@if (!applied.time) { <span>{{ applied.period === 'any' ? 'Any time' : applied.period }}</span> }
     <button type="button" [disabled]="updating" [attr.aria-expanded]="editingSearch()" (click)="editingSearch.set(!editingSearch())">{{ editingSearch() ? 'Hide filters' : 'Edit search' }}</button>
   </div>
   @if (editingSearch()) {
@@ -53,7 +56,7 @@
   @else {
     <div class="choices">
       @for (dentist of choices(); track dentist.id) {
-        <article><div class="dentist-avatar" aria-hidden="true">{{ (dentist.dentistName || dentist.clinicName).slice(0, 1) }}</div><h4>{{ dentist.dentistName || dentist.clinicName }}</h4><p>{{ dentist.clinicName }} · {{ dentist.locality || dentist.city }}</p>@if (preview) { <p class="care-time" role="status">In-clinic · {{ times()[dentist.slug] ?? 'Checking times…' }}</p> }<p>{{ dentist.consultationFee == null ? 'Confirm fee with the practice' : '₹' + dentist.consultationFee + ' consultation' }}</p><button class="primary" type="button" [disabled]="updating" (click)="select(dentist)">{{ preview && times()[dentist.slug] === 'No matching times' ? 'Check other dates' : preview ? 'Check times' : 'Choose a time' }}</button></article>
+        <article><div class="dentist-avatar" aria-hidden="true">{{ (dentist.dentistName || dentist.clinicName).slice(0, 1) }}</div><h4>{{ offered(dentist.slug)?.doctorName || dentist.dentistName || dentist.clinicName }}</h4><p>{{ dentist.clinicName }} · {{ dentist.locality || dentist.city }}</p>@if (preview) { <p class="care-time" role="status">{{ applied.video ? 'Video' : 'In-clinic' }} · {{ times()[dentist.slug] ?? 'Checking times…' }}</p> }<p>{{ dentist.consultationFee == null ? 'Confirm fee with the practice' : '₹' + dentist.consultationFee + ' consultation' }}</p><button class="primary" type="button" [disabled]="updating" (click)="select(dentist)">{{ offered(dentist.slug) ? 'Continue with this time' : preview && times()[dentist.slug] === 'No matching times' ? 'Check other dates' : preview ? 'Check times' : 'Choose a time' }}</button></article>
       }
     </div>
     <div class="paging">@if (offset() > 0) { <button type="button" (click)="find(offset() - pageSize)">Previous</button> } @if (offset() + pageSize < total()) { <button type="button" (click)="find(offset() + pageSize)">More dentists</button> }</div>

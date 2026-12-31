@@ -112,16 +112,27 @@ export class AuthFacade {
   }
 
   private async humanProof(signal: AbortSignal) {
-    const response = await fetch('/api/auth/mobile/config', {signal, cache:'no-store', redirect:'error', credentials:'omit'});
-    if (!response.ok) throw new Error('Unavailable');
-    const config = await response.json();
-    if (signal.aborted || config.version !== 2 || !/^[a-zA-Z0-9_-]{10,100}$/.test(config.site)) throw new Error('Unavailable');
+    // Only fixed categories cross the UI boundary. Never forward bridge or provider details.
+    let site: string;
+    try {
+      const response = await fetch('/api/auth/mobile/config', {signal, cache:'no-store', redirect:'error', credentials:'omit'});
+      if (!response.ok) throw new Error();
+      const config = await response.json();
+      if (signal.aborted || config.version !== 2 || !/^[a-zA-Z0-9_-]{10,100}$/.test(config.site)) throw new Error();
+      site = config.site;
+    } catch { throw new Error('M1'); }
     const native = (window as Window & {Capacitor?: {Plugins?: {MobileCheck?: {
       verify(options: {site:string}): Promise<{token:string}>
     }}}}).Capacitor?.Plugins?.MobileCheck;
-    const result = await native?.verify({site:config.site});
-    if (signal.aborted || !result?.token || result.token.length > 2048) throw new Error('Unavailable');
-    return result.token;
+    if (!native?.verify) throw new Error('M0');
+    try {
+      const result = await native.verify({site});
+      if (signal.aborted || !result?.token || result.token.length > 2048) throw new Error();
+      return result.token;
+    } catch (error) {
+      const reason = (error as {message?:string} | null)?.message;
+      throw new Error(reason === 'Check cancelled' ? 'M2' : reason === 'Check timed out' ? 'M3' : 'M6');
+    }
   }
 
   // A route check never authorizes enrollment. Spring checks the pilot, account and session family.
@@ -183,7 +194,7 @@ export class AuthFacade {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(all ? {phone,consent:true,proof,...(action === 'verify' ?
         {challengeId,code,...(registration ? {name} : {})} : {})} : {phone, consentVersion: registrationConsent, ...(action === 'start' ? {} : {challengeId}), ...(action === 'verify' ? {code} : {})}), signal,
-    });
+    }).catch(() => { throw new Error('M5'); });
     if (!valid()) throw new Error('Unavailable');
     if (response.status === 429) {
       const retry = Number(response.headers.get('Retry-After'));
@@ -199,7 +210,7 @@ export class AuthFacade {
       if (response.status !== 204) throw new Error('Unavailable');
       return null; // Acknowledges phone proof only. Never apply a registration session.
     }
-    if (response.status !== (action === 'start' ? 202 : 200)) throw new Error('Unavailable');
+    if (response.status !== (action === 'start' ? 202 : 200)) throw new Error(response.status >= 500 ? 'M7' : 'M4');
     const data = await response.json();
     if (!valid()) throw new Error('Unavailable');
     if (action === 'start') {

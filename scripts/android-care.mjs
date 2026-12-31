@@ -41,9 +41,14 @@ try {
       }
       if(path==='/api/agent/status')return route.fulfill({json:{available:mode!=='down'}});
       if(path==='/api/v1/providers')return route.fulfill({json:{providers:[],totalCount:0}});
+      if(path==='/api/public/video-consultations/status')return route.fulfill({json:{available:true}});
+      if(path==='/api/marketplace/clinics')return route.fulfill({json:[{
+        id:'c1',name:'Example Dental',doctorName:'Dr. Example',city:'Noida',marketplaceSlug:'free',
+        marketplaceProfile:{acceptingNewPatients:true,videoConsultationEnabled:true,videoConsultationFee:400,serviceIds:['root-canal']}
+      }]});
       if(path==='/api/marketplace/clinics/free')return route.fulfill({json:{
         id:'c1',name:'Example Dental',marketplaceSlug:'free',marketplaceVerifiedDoctorIds:['d1'],
-        marketplaceProfile:{acceptingNewPatients:true,consultationFee:0}
+        marketplaceProfile:{acceptingNewPatients:true,consultationFee:0,videoConsultationEnabled:true,videoConsultationFee:400,serviceIds:['root-canal']}
       }});
       if(path==='/api/public/clinics/c1/doctors')return route.fulfill({json:[{id:'d1',name:'Dr. Example',available:true}]});
       if(path==='/api/v1/dentists'){
@@ -57,7 +62,7 @@ try {
         const slug=path.split('/').at(-2);
         if(slug==='offline')return route.fulfill({status:503,json:{}});
         return route.fulfill({json:{dentistSlug:slug,timezone:'Asia/Kolkata',days:[{date:date(1),slots:stale||slug==='none'?[]:[
-          {time:'18:00',startsAt:date(-1)+'T18:00:00+05:30'},{time:'19:00',startsAt:date(1)+'T19:00:00+05:30'}
+          {time:'18:00',startsAt:date(-1)+'T18:00:00+05:30'},{doctorId:'d1',doctorName:'Dr. Example',time:'19:00',startsAt:date(1)+'T19:00:00+05:30'}
         ]}]}});
       }
       if(path.endsWith('/slots'))return route.fulfill({json:['11:00','11:30']});
@@ -74,7 +79,7 @@ try {
     const back=()=>page.evaluate(()=>window.backPress({canGoBack:true}));
     role='guest'; mode='down';
     await page.goto(origin+'/mili');
-    await page.locator('.task-menu').waitFor();
+    await page.locator('#mili-command').waitFor();
     await snap('guest');
     const direct=page.locator('#mili-command');
     if(baseline) {
@@ -85,17 +90,40 @@ try {
     await direct.waitFor();
     assert.equal(await page.getByRole('button',{name:'Start talking'}).count(),0);
     assert.ok(await direct.evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight &&
-      el.getBoundingClientRect().bottom<=document.querySelector('.task-menu').getBoundingClientRect().top));
+      !document.querySelector('.task-menu,.guest-sign-in')));
     await page.evaluate(()=>document.documentElement.style.fontSize='200%');
     await snap('guest-large');
     await page.evaluate(()=>document.documentElement.style.fontSize='');
+    await direct.fill('I want to book an appointment for tomorrow');
+    await direct.press('Enter');
+    await page.getByText('Which city or area?').waitFor();
+    assert.equal(lookups,0);
+    await direct.fill('Noida');
+    await direct.press('Enter');
+    await page.locator('.care-time').filter({hasText:/7:00/}).waitFor();
+    assert.equal(search.get('locality'),'noida');
+    await snap('tomorrow');
+    await page.goto(origin+'/mili');
+    await direct.fill('Book a video appointment with Dr Example tomorrow at 7 pm in Noida');
+    await direct.press('Enter');
+    await page.locator('.care-time').filter({hasText:/Video.*7:00/}).waitFor();
+    const options=page.locator('app-mili-booking .choices');
+    assert.match(await options.innerText(),/₹400/);
+    const priorCalls=lookups;
+    await options.getByRole('button',{name:'Continue with this time'}).click();
+    await page.locator('app-mili-booking .selected-time').waitFor();
+    assert.ok(lookups>priorCalls);
+    await page.getByRole('region',{name:'Sign in to continue'}).waitFor();
+    await snap('video');
+    await page.goto(origin+'/mili');
+    lookups=0;
     await direct.fill('राठ में आज शाम dentist चाहिए');
     await direct.press('Enter');
     await page.locator('.care-time').filter({hasText:'No matching times'}).first().waitFor();
     assert.equal(search.get('locality'),'Rath');
     assert.ok(lookups>0&&lookups<=3);
     await back();
-    await page.getByRole('button',{name:/^My appointments/}).click();
+    await direct.fill('My appointments'); await direct.press('Enter');
     await page.waitForURL(u=>u.pathname==='/account' && u.searchParams.get('returnUrl')==='/appointments');
     await page.getByLabel('Email address').waitFor();
     assert.equal(sessions,0);
@@ -104,7 +132,7 @@ try {
     await direct.fill('कल शाम Noida में root canal चाहिए');
     await direct.press('Enter');
     await page.locator('.care-time').filter({hasText:/7:00/}).waitFor();
-    assert.equal(search.get('query'),'root canal');
+    assert.equal(search.get('serviceId'),'root-canal');
     mode='visits'; lookups=0;
     await page.goto(origin+'/dentists');
     const field=page.locator('#dentist-locality');
@@ -144,7 +172,8 @@ try {
       await menu.waitFor();
     }
     await page.goto(origin+'/mili');
-    await page.getByRole('button',{name:/^Find a dentist/}).click();
+    lookups=0; // exclude availability reads by the intervening directory
+    await direct.focus();
     await snap('find');
     if(!baseline){
       const input=page.locator('#mili-command');
@@ -165,7 +194,7 @@ try {
       await input.press('Enter');
       await page.locator('.care-time').filter({hasText:/7:00/}).waitFor();
       assert.equal(search.get('locality'),'noida');
-      assert.equal(search.get('query'),'root canal');
+      assert.equal(search.get('serviceId'),'root-canal');
       assert.ok(lookups<=6);
       const cards=page.locator('app-mili-booking .choices');
       assert.match(await cards.innerText(),/₹0/);
@@ -185,7 +214,7 @@ try {
       await cards.waitFor();
       assert.doesNotMatch(await cards.innerText(),/7:00/);
       await back();
-      await page.locator('.task-menu').waitFor();
+      await page.locator('#mili-command').waitFor();
     }
     assert.deepEqual(errors,[]);
     console.log('PASS care',width);

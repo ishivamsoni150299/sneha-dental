@@ -37,7 +37,7 @@
             @if (caption() && voice() !== 'off') { <p class="caption" aria-live="off">{{ caption() }}</p> }
             <form (ngSubmit)="send()">
               <label for="mili-command">{{ finding() ? 'City, treatment or preferred time' : hasTask() ? 'Keep going with Mili' : 'What would you like to do?' }}</label>
-              <div class="command-row"><input #command id="mili-command" name="command" [(ngModel)]="input" maxlength="2000" autocomplete="off" enterkeyhint="send" [placeholder]="finding() ? 'Noida कल शाम root canal' : hasTask() ? commandPlaceholder() : androidCare() ? 'City or treatment…' : 'Tell me what you need…'" aria-label="Or type your request" [disabled]="busy() || editing()"><button class="primary send-button" type="submit" aria-label="Send" title="Send request" [disabled]="busy() || editing() || !input.trim()"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 12 6-6 6 6M12 6v13"/></svg></button></div>
+              <div class="command-row"><input #command id="mili-command" name="command" [(ngModel)]="input" maxlength="2000" autocomplete="off" enterkeyhint="send" [placeholder]="finding() ? 'Noida कल शाम root canal' : hasTask() ? commandPlaceholder() : androidCare() ? 'Ask Mili…' : 'Tell me what you need…'" aria-label="Or type your request" [disabled]="busy() || editing()"><button class="primary send-button" type="submit" aria-label="Send" title="Send request" [disabled]="busy() || editing() || !input.trim()"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 12 6-6 6 6M12 6v13"/></svg></button></div>
             </form>
             @if (available() && auth.currentUser()) {
             <div class="voice-controls">
@@ -52,9 +52,9 @@
           </div>
       }
       @if (!hasTask() && androidCare() && (!auth.currentUser() || (availabilityChecked() && !available()))) {
-        <p class="ui-caption" role="status">{{ auth.currentUser() ? 'Voice unavailable. Type a city or treatment.' : 'Type a city or treatment. No sign-in needed.' }}</p>
+        <p class="ui-caption" role="status">{{ auth.currentUser() ? 'Voice unavailable. Type a city or treatment.' : 'Try “Book a dentist tomorrow in Noida”' }}</p>
       }
-      @if (!hasTask()) {
+      @if (!hasTask() && !androidCare()) {
         @if (!androidCare() && auth.currentUser() && availabilityChecked() && !available()) {
           <p class="ui-caption" role="status">Voice and chat are unavailable right now. Choose a task below to continue.</p>
         }
@@ -66,9 +66,6 @@
             </button>
           }
         </div>
-      }
-      @if (!hasTask() && androidCare() && !auth.currentUser()) {
-        <button type="button" class="guest-sign-in" (click)="signIn()">Sign in to your account</button>
       }
       @if (finding() && !result() && error()) { <p role="alert">{{ error() }}</p> }
       @if (result() || busy() || (!finding() && error())) {

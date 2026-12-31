@@ -1,12 +1,12 @@
 import { Component, DestroyRef, ElementRef, Injector, afterNextRender, Input, OnChanges, OnInit, SimpleChanges, Output, EventEmitter, ViewChild, inject, signal } from '@angular/core';
-import type { MarketplaceAvailability } from '../../../core/services/marketplace.service';
+import { MarketplaceService, type MarketplaceAvailability, type MarketplaceAvailabilitySlot } from '../../../core/services/marketplace.service';
 import { FormsModule } from '@angular/forms';
 import { MarketplaceBookingComponent } from '../../../features/marketplace/marketplace-booking.component';
 import { RequestDentistComponent } from '../../../features/marketplace/request-dentist.component';
 import { BookingSubmission } from '../../../features/appointment/appointment.component';
 import { formatDateInTimeZone } from '../../../core/utils/date-input';
 
-export interface BookingCriteria { query: string; locality: string; date: string; period: 'any' | 'morning' | 'afternoon' | 'evening' }
+export interface BookingCriteria { video?: boolean; time?: string; dentist?: string; query: string; locality: string; date: string; period: 'any' | 'morning' | 'afternoon' | 'evening' }
 interface DentistChoice { id: string; slug: string; clinicName: string; dentistName: string; city: string; locality: string; consultationFee: number | null; acceptingNewPatients: boolean }
 
 @Component({
@@ -14,6 +14,14 @@ interface DentistChoice { id: string; slug: string; clinicName: string; dentistN
   templateUrl: './mili-booking.component.html', styleUrl: './mili-booking.component.css',
 })
 export class MiliBookingComponent implements OnChanges, OnInit {
+  private readonly marketplace = inject(MarketplaceService);
+  private readonly slots = new Map<string,MarketplaceAvailabilitySlot>();
+  chosenSlot?: MarketplaceAvailabilitySlot;
+  private readonly services: Record<string,string> = {
+    'root canal':'root-canal', cleaning:'cleaning-scaling', scaling:'cleaning-scaling',
+    braces:'braces-orthodontics', implant:'dental-implants', implants:'dental-implants',
+    filling:'tooth-fillings', extraction:'tooth-extraction',
+  };
   readonly today = formatDateInTimeZone();
   readonly lastDate = formatDateInTimeZone(new Date(Date.now() + 90 * 86400000));
   @Input() criteria: BookingCriteria = { query: '', locality: '', date: '', period: 'any' };
@@ -100,14 +108,11 @@ export class MiliBookingComponent implements OnChanges, OnInit {
     this.checking?.abort();
     const request = ++this.request;
     const checking = this.checking = new AbortController();
-    this.times.set({});
+    this.slots.clear(); this.chosenSlot = undefined; this.times.set({});
     this.selected.set(null); this.loading.set(true); this.error.set(''); this.receipt.set(null);
     this.applied = { ...this.search }; this.offset.set(offset);
-    const params = new URLSearchParams({ query: this.search.query.trim(), locality: this.search.locality.trim(), acceptingNewPatients: 'true', limit: String(this.pageSize), offset: String(offset) });
     try {
-      const response = await fetch(`/api/v1/dentists?${params}`, { signal: this.preview ? AbortSignal.any([checking.signal, AbortSignal.timeout(10000)]) : this.abort.signal });
-      if (!response.ok) throw new Error('Dentists could not be loaded. Please try again.');
-      const result = await response.json() as { dentists: DentistChoice[]; totalCount: number };
+      const result = await this.matches(offset, checking.signal);
       if (request !== this.request) return;
       this.choices.set(result.dentists.filter(item => item.acceptingNewPatients && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(item.slug)).slice(0,this.pageSize));
       this.total.set(result.totalCount);
@@ -122,6 +127,43 @@ export class MiliBookingComponent implements OnChanges, OnInit {
     finally { if (request === this.request) this.loading.set(false); }
   }
 
+  private async matches(offset: number, signal: AbortSignal): Promise<{dentists:DentistChoice[];totalCount:number}> {
+    const criteria = this.applied;
+    const term = criteria.query.trim().toLowerCase();
+    const service = this.preview && Object.hasOwn(this.services,term) ? this.services[term] : '';
+    const query = criteria.dentist || (service ? '' : term);
+    const limit = this.pageSize;
+    if (this.preview) signal = AbortSignal.any([signal,AbortSignal.timeout(10000)]);
+    if (this.preview && criteria.video) {
+      const [clinics, providers] = await Promise.all([
+        this.marketplace.getVerifiedClinics('india',undefined,signal),this.marketplace.getVerifiedProviders(signal)
+      ]);
+      const matches = (city:string, name:string, services:string[] = []) =>
+        city.toLowerCase().includes(criteria.locality.trim().toLowerCase()) && name.toLowerCase().includes(query)
+        && (!service || services.includes(service));
+      const all: DentistChoice[] = [];
+      for (const p of providers) {
+        if (!p.isIndependent || !p.eligibleForVideo || !p.acceptingNewPatients ||
+            !matches([p.city,p.locality].join(' '),p.fullName,p.serviceIds)) continue;
+        all.push({id:p.id,slug:p.slug,clinicName:p.locationName,dentistName:p.fullName,city:p.city,
+          locality:p.locality || '',consultationFee:p.consultationFee ?? null,acceptingNewPatients:true});
+      }
+      for (const c of clinics.dentists) {
+        const profile=c.marketplaceProfile;
+        if (!profile?.videoConsultationEnabled || !profile.acceptingNewPatients || !c.marketplaceSlug ||
+            !matches([c.city,profile.locality].join(' '),[c.name,c.doctorName].join(' '),profile.serviceIds)) continue;
+        all.push({id:c.id,slug:c.marketplaceSlug,clinicName:c.name,dentistName:c.doctorName || '',city:c.city || '',
+          locality:profile.locality || '',consultationFee:profile.videoConsultationFee ?? null,acceptingNewPatients:true});
+      }
+      return {dentists:all.slice(offset,offset+limit),totalCount:all.length};
+    }
+    const params = new URLSearchParams({query,locality:criteria.locality.trim(),acceptingNewPatients:'true',limit:String(limit),offset:String(offset)});
+    if (service) params.set('serviceId',service);
+    const response=await fetch('/api/v1/dentists?'+params,{signal:this.preview ? signal : this.abort.signal,cache:'no-store'});
+    if (!response.ok) throw new Error('Dentists could not be loaded. Please try again.');
+    return response.json();
+  }
+
   private async previewTime(slug: string, criteria: BookingCriteria, signal: AbortSignal): Promise<string> {
     const unknown = 'Availability unverified';
     const params = new URLSearchParams({days: criteria.date ? '1' : '7'});
@@ -134,22 +176,37 @@ export class MiliBookingComponent implements OnChanges, OnInit {
       const data = await response.json() as MarketplaceAvailability;
       if (data.dentistSlug !== slug || data.timezone !== 'Asia/Kolkata') return unknown;
       const first = data.days.filter(day => !criteria.date || day.date === criteria.date)
-        .flatMap(day => day.slots).map(slot => Date.parse(slot.startsAt))
-        .filter(time => {
-          if (!(time > Date.now())) return false;
+        .flatMap(day => day.slots).filter(slot => {
+          const time = Date.parse(slot.startsAt);
+          if (!(time > Date.now()) || !slot.doctorId || !slot.doctorName) return false;
+          if (criteria.dentist && !slot.doctorName.toLowerCase().includes(criteria.dentist)) return false;
           const local = new Date(time + 330 * 60000);
+          const hhmm = local.toISOString().slice(11,16);
+          if (slot.time.slice(0,5) !== hhmm || (criteria.time && criteria.time !== hhmm)) return false;
           if (criteria.date && local.toISOString().slice(0,10) !== criteria.date) return false;
           const hour = local.getUTCHours();
           return criteria.period === 'any' || criteria.period === (hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening');
-        }).sort((a,b)=>a-b)[0];
-      return first ? `${new Intl.DateTimeFormat('en-IN',{day:'numeric',month:'short',hour:'numeric',
-        minute:'2-digit',timeZone:'Asia/Kolkata'}).format(first)  } IST` : 'No matching times';
+        }).sort((a,b)=>Date.parse(a.startsAt)-Date.parse(b.startsAt))[0];
+      if (!first) return 'No matching times';
+      if (signal.aborted) return unknown;
+      this.slots.set(slug,first);
+      return new Intl.DateTimeFormat('en-IN',{day:'numeric',month:'short',hour:'numeric',
+        minute:'2-digit',timeZone:'Asia/Kolkata'}).format(new Date(first.startsAt)) + ' IST';
     } catch { return unknown; }
   }
+
+  get requestedService() {
+    const term = this.applied.query.trim().toLowerCase();
+    return this.preview && Object.hasOwn(this.services, term) ? this.services[term] : '';
+  }
+
+  offered(slug: string) { return this.slots.get(slug); }
 
   select(choice: DentistChoice): void {
     if (this.updating) return;
     if (this.preview) {
+      this.chosenSlot = this.offered(choice.slug);
+      this.slots.clear();
       this.checking?.abort();
       this.request++;
       this.times.set(Object.fromEntries(this.choices().map(item => [item.slug, 'Recheck availability'])));
