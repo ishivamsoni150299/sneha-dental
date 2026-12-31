@@ -134,6 +134,17 @@ try {
     await page.locator('.care-time').filter({hasText:/7:00/}).waitFor();
     assert.equal(search.get('serviceId'),'root-canal');
     mode='visits'; lookups=0;
+    await page.goto(origin+'/mili');
+    search=undefined;
+    await direct.fill('मुझे कल शाम 7 pm अपॉइंटमेंट बुक करनी है');
+    await direct.press('Enter');
+    await page.getByText('Which city or area?').waitFor();
+    assert.equal(search,undefined);
+    await direct.fill('नोएडा'); await direct.press('Enter');
+    await page.locator('.care-time').filter({hasText:/7:00/}).waitFor();
+    assert.equal(search.get('locality'),'Noida');
+    assert.match(await page.locator('.search-chips').innerText(),/19:00/);
+    lookups=0;
     await page.goto(origin+'/dentists');
     const field=page.locator('#dentist-locality');
     await field.waitFor();

@@ -199,7 +199,7 @@ export class PlatformAgentComponent {
         await this.choose({title:'My appointments', path:'/appointments'});
         return 'Opening My appointments.';
       }
-      const care = /डेंटिस्ट|रूट कैनाल|वीडियो|\b(dentist|root canal|cleaning|braces|implants?|extraction|filling|scaling|video|book|appointment|available slots)\b/i.test(trimmed);
+      const care = /अपॉइंटमेंट|अपॉइंटमेन्ट|डेंटिस्ट|रूट कैनाल|वीडियो|\b(dentist|root canal|cleaning|braces|implants?|extraction|filling|scaling|video|book|appointment|available slots)\b/i.test(trimmed);
       if (care || !this.available() || !this.auth.currentUser()) this.finding.set(true);
     }
     if (this.finding() && !this.bookingCard?.selected() && !this.bookingSent() && !this.busy() && trimmed) {

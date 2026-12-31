@@ -19,7 +19,7 @@ export function careRequest(text: string, previous?: BookingCriteria, now = Date
   const time = clock ? (clock[4] ?? String(Number(clock[1]) % 12 + (clock[3] === 'pm' ? 12 : 0)).padStart(2,'0')) +
     ':' + (clock[5] ?? clock[2] ?? '00') : previous?.time;
   const area = words.replace(named?.[0] ?? '', ' ').replace(clock?.[0] ?? '', ' ')
-    .replace(/वीडियो|अपॉइंटमेंट|बुक|करना|है|\b(i|want|need|would|like|to|book|appointment|appointments|an|for|with|schedule|at|on|available|slots?|video|consultation|in[- ]clinic|in person|dental|visit)\b/g,' ')
+    .replace(/मुझे|वीडियो|अपॉइंटमेंट|अपॉइंटमेन्ट|बुक|करना|करनी|है|\b(i|want|need|would|like|to|book|appointment|appointments|an|for|with|schedule|at|on|available|slots?|video|consultation|in[- ]clinic|in person|dental|visit)\b/g,' ')
     .replace(/राठ/g,'Rath').replace(/नोएडा/g,'Noida')
     .replace(/आज|कल|शाम|सुबह|दोपहर|में|चाहिए|डेंटिस्ट|रूट कैनाल|\b(root canal|dentist|a|find|in|near|today|tomorrow|evening|morning|afternoon|aaj|kal|shaam|sham|subah|dopahar|mein|me|chahiye|please)\b/gi,' ')
     .replace(treatment ?? '', ' ').replace(/[.,!?।]/g,' ').replace(/\s+/g,' ').trim();
