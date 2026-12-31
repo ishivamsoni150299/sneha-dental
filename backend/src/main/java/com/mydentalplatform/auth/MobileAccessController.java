@@ -187,7 +187,7 @@ final class MobileAccessController implements WebMvcConfigurer {
         if (!Boolean.TRUE.equals(body.consent()) || !identity.open() || !store.spend("global-start",60,60)
                 || !store.spend("start:"+ip,12,600) || !checking.tryAcquire()) throw unavailable();
         try {
-            if (!human.valid(body.proof()) || !store.burnProviderProof(store.key("human:"+body.proof()))) throw unavailable();
+            if (!human.verifyOnce(body.proof(), () -> store.burnProviderProof(store.key("human:"+body.proof())))) throw unavailable();
             if (owner!=null) {
                 if (body.password()==null || body.password().length()>128 || !store.spend("reauth:"+owner.user(),5,900))
                     throw unavailable();
