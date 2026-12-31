@@ -128,6 +128,46 @@ class BillingCancellationTest {
         assertEquals(409, assertThrows(ResponseStatusException.class, () -> billing.create(clinic, "pro", "monthly")).getStatusCode().value());
         assertEquals(1, creates);
     }
+    @Test void wrongChargeCannotActivateOrConsumeEvent() throws Exception {
+        String id = create();
+        snapshots.put(id, snapshot(id, "active", "starter"));
+        var payment = new HashMap<String,Object>(Map.of("id", "pay_" + clinic.toString().replace("-", ""),
+            "status", "captured", "currency", "INR", "amount", 99900, "created_at", Instant.now().getEpochSecond()));
+        String event = UUID.randomUUID().toString();
+        for (Object amount : List.of(1, 249900, 99900.5, new java.math.BigInteger("18446744073709651516"))) {
+            payment.put("amount", amount);
+            assertThrows(ResponseStatusException.class, () -> send("subscription.charged", id, event, payment));
+        }
+        payment.put("amount", 99900);
+        payment.put("subscription_id", "sub_Other");
+        assertThrows(ResponseStatusException.class, () -> send("subscription.charged", id, event, payment));
+        payment.put("subscription_id", id);
+        payment.put("currency", "USD");
+        assertThrows(ResponseStatusException.class, () -> send("subscription.charged", id, event, payment));
+        assertNotEquals("active", status());
+        assertEquals(0, jdbc.queryForObject("select count(*) from webhook_events where clinic_id = ?", Integer.class, clinic));
+        assertEquals(0, jdbc.queryForObject("select count(*) from billing_payments where clinic_id = ?", Integer.class, clinic));
+        payment.put("currency", "INR");
+        send("subscription.charged", id, event, payment);
+        assertEquals("active", status());
+    }
+
+    @Test void reconcileRequiresInvoiceIdentityAndMatchingOrder() {
+        String id = create();
+        snapshots.put(id, snapshot(id, "active", "starter"));
+        String ref = "pay_" + clinic.toString().replace("-", "");
+        var payment = new HashMap<String,Object>(Map.of("id", ref, "status", "captured", "currency", "INR",
+            "amount", 99900, "created_at", Instant.now().getEpochSecond(), "order_id", "order_A"));
+        snapshots.put(ref, payment);
+        invoices = List.of(Map.of("subscription_id", id, "payment_id", ref, "status", "paid"));
+        assertThrows(ResponseStatusException.class, () -> billing.refresh(clinic));
+        payment.put("invoice_id", "inv_A");
+        invoices = List.of(Map.of("id", "inv_A", "order_id", "order_B", "subscription_id", id, "payment_id", ref, "status", "paid"));
+        assertThrows(ResponseStatusException.class, () -> billing.refresh(clinic));
+        assertNotEquals("active", status());
+        assertEquals(0, jdbc.queryForObject("select count(*) from billing_payments where clinic_id = ?", Integer.class, clinic));
+    }
+
     @Test void activationAndRenewalStorePeriodAndCapturedPaymentOnce() throws Exception {
         String id = create();
         snapshots.put(id, snapshot(id, "active", "starter"));

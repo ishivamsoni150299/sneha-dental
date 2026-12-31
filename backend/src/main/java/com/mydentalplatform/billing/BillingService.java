@@ -132,9 +132,17 @@ public class BillingService {
             if (!(item instanceof Map<?, ?> invoice) || !"paid".equals(invoice.get("status")) || !id.equals(invoice.get("subscription_id"))) continue;
             String paymentId = text(invoice.get("payment_id"));
             if (!paymentId.matches("pay_[A-Za-z0-9]+")) continue;
-            if (jdbc.queryForObject("select count(*) from billing_payments where provider = 'razorpay' and payment_reference = ?", Integer.class, paymentId) > 0) continue;
+            String invoiceId = text(invoice.get("id"));
+            if (!invoiceId.matches("inv_[A-Za-z0-9]+"))
+                throw problem(HttpStatus.BAD_GATEWAY, "Missing subscription invoice identity.");
+            var existing = jdbc.queryForList("select clinic_id, subscription_id, amount_paise from billing_payments where provider = 'razorpay' and payment_reference = ?", paymentId);
+            if (!existing.isEmpty()) {
+                requireSameCharge(row, existing.getFirst());
+                continue;
+            }
             var payment = provider("GET", "/payments/" + paymentId, null);
-            if (!paymentId.equals(payment.get("id")) || !Objects.equals(invoice.get("id"), payment.get("invoice_id")))
+            if (!paymentId.equals(payment.get("id")) || !invoiceId.equals(payment.get("invoice_id"))
+                || (invoice.get("order_id") != null && !invoice.get("order_id").equals(payment.get("order_id"))))
                 throw problem(HttpStatus.BAD_GATEWAY, "Payment does not match its subscription invoice.");
             recordCharge(row, payment);
         }
@@ -311,8 +319,10 @@ public class BillingService {
                 """, hash(eventId == null || eventId.isBlank() ? raw : eventId), event, clinicId, hash(raw));
             if (inserted == 0) return Map.of("ok", true, "duplicate", true);
             // Under the clinic lock, fetch current provider state instead of applying an out-of-order event snapshot.
-            applySnapshot(row, provider("GET", "/subscriptions/" + id, null));
-            if ("subscription.charged".equals(event)) recordCharge(row, nested(body, "payload", "payment", "entity"));
+            var snapshot = provider("GET", "/subscriptions/" + id, null);
+            if (!id.equals(snapshot.get("id"))) throw problem(HttpStatus.BAD_GATEWAY, "Subscription response mismatch.");
+            var current = applySnapshot(row, snapshot);
+            if ("subscription.charged".equals(event)) recordCharge(current, nested(body, "payload", "payment", "entity"));
             return Map.of("ok", true);
         });
     }
@@ -356,37 +366,55 @@ public class BillingService {
         return subscription(localId);
     }
 
+    // JSON fractional and oversized values must never be rounded or narrowed into a valid price.
+    private static boolean exactInteger(Object value, long expected) {
+        return (value instanceof Integer || value instanceof Long) && ((Number) value).longValue() == expected;
+    }
+
+    private static long planPaise(Map<String, Object> row) {
+        Integer price = AMOUNTS.get(row.get("plan"));
+        if (price == null) throw problem(HttpStatus.CONFLICT, "Subscription pricing needs review.");
+        return price * 100L;
+    }
+
+    private static void requireSameCharge(Map<String, Object> row, Map<String, Object> recorded) {
+        if (!Objects.equals(row.get("clinic_id"), recorded.get("clinic_id")) || !Objects.equals(row.get("id"), recorded.get("subscription_id")) ||
+            !exactInteger(recorded.get("amount_paise"), planPaise(row)))
+            throw problem(HttpStatus.CONFLICT, "Payment reference is already associated with a different subscription or amount.");
+    }
+
     private void recordCharge(Map<String, Object> row, Map<String, Object> payment) {
         String ref = text(payment.get("id"));
-        if (!ref.matches("pay_[A-Za-z0-9]+") || !"captured".equals(payment.get("status")) || !"INR".equals(payment.get("currency")) || !(payment.get("amount") instanceof Number amount) || amount.longValue() <= 0)
+        long amount = planPaise(row);
+        if (!ref.matches("pay_[A-Za-z0-9]+") || !"captured".equals(payment.get("status")) || !"INR".equals(payment.get("currency")) || !exactInteger(payment.get("amount"), amount)
+            || (payment.get("subscription_id") != null && !payment.get("subscription_id").equals(row.get("provider_subscription_id"))))
             throw problem(HttpStatus.BAD_REQUEST, "Subscription charge is missing captured payment details.");
         OffsetDateTime paidAt = epoch(payment.get("created_at"));
         if (paidAt == null) throw problem(HttpStatus.BAD_REQUEST, "Payment date is missing.");
         jdbc.update("""
             insert into billing_payments (clinic_id, subscription_id, provider, payment_reference, amount_paise, paid_at)
             values (?, ?, 'razorpay', ?, ?, ?) on conflict (provider, payment_reference) do nothing
-            """, row.get("clinic_id"), row.get("id"), ref, amount.longValue(), paidAt);
+            """, row.get("clinic_id"), row.get("id"), ref, amount, paidAt);
         var recorded = jdbc.queryForMap("select clinic_id, subscription_id, amount_paise from billing_payments where provider = 'razorpay' and payment_reference = ?", ref);
-        if (!Objects.equals(row.get("clinic_id"), recorded.get("clinic_id")) || !Objects.equals(row.get("id"), recorded.get("subscription_id")) ||
-            ((Number) recorded.get("amount_paise")).longValue() != amount.longValue())
-            throw problem(HttpStatus.CONFLICT, "Payment reference is already associated with a different subscription or amount.");
+        requireSameCharge(row, recorded);
         jdbc.update("""
             update clinic_private_accounts set billing_config = billing_config || cast(? as jsonb), updated_at = now()
             where clinic_id = ? and (billing_config ->> 'lastPaymentDate' is null or billing_config ->> 'lastPaymentDate' <= ?)
-            """, encode(Map.of("lastPaymentDate", paidAt.toString(), "lastPaymentAmount", new java.math.BigDecimal(amount.toString()).movePointLeft(2), "lastPaymentRef", ref)), row.get("clinic_id"), paidAt.toString());
+            """, encode(Map.of("lastPaymentDate", paidAt.toString(), "lastPaymentAmount", java.math.BigDecimal.valueOf(amount, 2), "lastPaymentRef", ref)), row.get("clinic_id"), paidAt.toString());
     }
 
     private void validatePlan(String plan) {
         var p = provider("GET", "/plans/" + planId(plan), null);
         var item = nested(p, "item");
-        if (!planId(plan).equals(p.get("id")) || !"monthly".equals(p.get("period")) || !(p.get("interval") instanceof Number i) || i.intValue() != 1 || !"INR".equals(item.get("currency")) || !(item.get("amount") instanceof Number a) || a.longValue() != AMOUNTS.get(plan) * 100L)
+        if (!planId(plan).equals(p.get("id")) || !"monthly".equals(p.get("period")) || !exactInteger(p.get("interval"), 1) || !"INR".equals(item.get("currency")) || !exactInteger(item.get("amount"), AMOUNTS.get(plan) * 100L))
             throw problem(HttpStatus.SERVICE_UNAVAILABLE, "The Razorpay plan does not match monthly pricing. Contact billing support.");
     }
     private void validateIdentity(Map<String, Object> row, Map<String, Object> entity) {
         String expected = text(row.get("provider_subscription_id")), plan = text(row.get("provider_plan_id"));
         if (plan.isBlank()) plan = planId(text(row.get("plan")));
         var notes = nested(entity, "notes");
-        if ((!expected.isBlank() && !expected.equals(entity.get("id"))) || !plan.equals(entity.get("plan_id")) || !row.get("clinic_id").toString().equals(text(notes.get("clinicId"))) || !row.get("plan").equals(notes.get("plan")) || !"monthly".equals(notes.get("billingCycle")))
+        if ((notes.get("checkoutId") != null && !row.get("id").toString().equals(notes.get("checkoutId")))
+            || (!expected.isBlank() && !expected.equals(entity.get("id"))) || !plan.equals(entity.get("plan_id")) || !row.get("clinic_id").toString().equals(text(notes.get("clinicId"))) || !row.get("plan").equals(notes.get("plan")) || !"monthly".equals(notes.get("billingCycle")))
             throw problem(HttpStatus.BAD_REQUEST, "Subscription identity does not match the clinic checkout.");
     }
     private Map<String, Object> provider(String method, String path, Map<String, Object> payload) {
