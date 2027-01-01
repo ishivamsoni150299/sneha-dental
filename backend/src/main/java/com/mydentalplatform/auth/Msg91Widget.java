@@ -30,7 +30,7 @@ final class Msg91Widget {
     }
 
     String send(String phone) {
-        return requestId(post("sendOtp", Map.of("widgetId",widget,"identifier",phone.substring(1))));
+        return post("sendOtp", Map.of("widgetId",widget,"identifier",phone.substring(1)));
     }
 
     String retry(String id) {
@@ -50,22 +50,65 @@ final class Msg91Widget {
         return id;
     }
 
+    // Only fixed categories may reach logs. A reserved attempt can have an unknown delivery outcome.
+    private enum Failure {
+        REQUEST, CONNECT_TIMEOUT, TIMEOUT, TRANSPORT, INTERRUPTED, HTTP_400, HTTP_401, HTTP_403,
+        HTTP_429, HTTP_5XX, HTTP_OTHER, OVERSIZE, PARSE, SHAPE, API_WIDGET, API_AUTH,
+        API_CAPTCHA, API_IDENTIFIER, API_ERROR, INVALID_RECEIPT
+    }
+
     private String post(String operation, Map<String,String> payload) {
+        boolean send="sendOtp".equals(operation);
+        Failure failure=Failure.REQUEST;
         try {
             var request=HttpRequest.newBuilder(root.resolve(operation)).timeout(Duration.ofSeconds(6))
                 .header("authkey",key).header("Content-Type","application/json").header("Accept","application/json")
                 .POST(HttpRequest.BodyPublishers.ofByteArray(mapper.writeValueAsBytes(payload))).build();
+            failure=Failure.TRANSPORT;
             var response=http.send(request,HttpResponse.BodyHandlers.ofByteArray());
-            if (response.statusCode()!=200 || response.body().length>16384) throw unavailable();
-            var json=mapper.readTree(response.body());
-            if (!"success".equals(json.path("type").asString("")) || !json.path("message").isString()
-                    || json.path("hasError").asBoolean(false) || "fail".equals(json.path("status").asString("")))
+            int status=response.statusCode();
+            if (status!=200) {
+                failure=switch(status) {
+                    case 400 -> Failure.HTTP_400;
+                    case 401 -> Failure.HTTP_401;
+                    case 403 -> Failure.HTTP_403;
+                    case 429 -> Failure.HTTP_429;
+                    default -> status>=500 && status<600 ? Failure.HTTP_5XX : Failure.HTTP_OTHER;
+                };
                 throw unavailable();
-            return json.path("message").asString();
+            }
+            failure=Failure.OVERSIZE;
+            if (response.body().length>16384) throw unavailable();
+            failure=Failure.PARSE;
+            var json=mapper.readTree(response.body());
+            failure=Failure.SHAPE;
+            String type=json.path("type").asString("");
+            if ("error".equals(type) || json.path("hasError").asBoolean(false) || "fail".equals(json.path("status").asString(""))) {
+                failure=switch(json.path("message").asString("")) {
+                    case "Invalid Widget Id" -> Failure.API_WIDGET;
+                    case "AuthenticationFailure" -> Failure.API_AUTH;
+                    case "Invalid Captcha Token." -> Failure.API_CAPTCHA;
+                    case "Invalid Email/Mobile" -> Failure.API_IDENTIFIER;
+                    default -> Failure.API_ERROR;
+                };
+                throw unavailable();
+            }
+            if (!"success".equals(type) || !json.path("message").isString()) throw unavailable();
+            String message=json.path("message").asString();
+            failure=Failure.INVALID_RECEIPT;
+            return send ? requestId(message) : message;
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
-            throw unavailable();
-        } catch (Exception ignored) { throw unavailable(); }
+            failure=Failure.INTERRUPTED;
+        } catch (java.net.http.HttpConnectTimeoutException ignored) {
+            failure=Failure.CONNECT_TIMEOUT;
+        } catch (java.net.http.HttpTimeoutException ignored) {
+            failure=Failure.TIMEOUT;
+        } catch (Exception ignored) {
+            // Preserve the current stage without exception details or provider data.
+        }
+        if (send) org.slf4j.LoggerFactory.getLogger(Msg91Widget.class).warn("Mobile widget send category={}",failure);
+        throw unavailable();
     }
 
     static AuthException unavailable() { return new AuthException("Cannot complete verification."); }
