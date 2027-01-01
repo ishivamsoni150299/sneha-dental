@@ -152,7 +152,12 @@ public class AppointmentController {
         return ResponseEntity.noContent().build();
     }
 
-    public record RescheduleRequest(@NotNull LocalDate date, @NotNull LocalTime time, UUID doctorId) {}
+    public record RescheduleRequest(@NotNull LocalDate date, @NotNull LocalTime time, UUID doctorId,
+                                    @Size(max = 40) String expectedUpdatedAt) {
+        public RescheduleRequest(LocalDate date, LocalTime time, UUID doctorId) {
+            this(date, time, doctorId, null);
+        }
+    }
 
     public record HoldSlotRequest(
         @NotNull UUID clinicId,

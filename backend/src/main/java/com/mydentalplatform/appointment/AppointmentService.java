@@ -381,13 +381,22 @@ public class AppointmentService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Choose a time within the doctor's available hours, outside breaks and days off.");
     }
 
+    private static void requireReviewedVersion(Map<String, Object> row, String expected) {
+        // Compare the exact queue version under the tenant-scoped lock, before releasing slots or notifying.
+        if (expected != null && !expected.equals(
+                ((java.sql.Timestamp) row.get("updated_at")).toInstant().toString())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Appointment changed. Review the latest visit.");
+        }
+    }
+
     @Transactional
     public void reschedule(UUID clinicId, UUID appointmentId, AppointmentController.RescheduleRequest request) {
         List<Map<String, Object>> rows = jdbcTemplate.queryForList("""
-            select doctor_id, status::text as status, consultation_mode from appointments
+            select doctor_id, status::text as status, updated_at, consultation_mode from appointments
             where id = ? and clinic_id = ? for update
             """, appointmentId, clinicId);
         if (rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Appointment not found.");
+        requireReviewedVersion(rows.getFirst(), request.expectedUpdatedAt());
         if (!List.of("pending", "confirmed").contains(rows.getFirst().get("status")))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Only pending or confirmed appointments can be rescheduled.");
         if (request.doctorId() == null && rows.getFirst().get("doctor_id") != null) {
@@ -629,11 +638,7 @@ public class AppointmentService {
             where a.id = ? and a.clinic_id = ? for update of a
             """, appointmentId, clinicId);
         if (rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Appointment not found.");
-        // Compare the exact queue version under the tenant-scoped lock, before releasing slots or notifying.
-        if (request.expectedUpdatedAt() != null && !request.expectedUpdatedAt().equals(
-                ((java.sql.Timestamp) rows.getFirst().get("updated_at")).toInstant().toString())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Appointment changed. Review the latest visit.");
-        }
+        requireReviewedVersion(rows.getFirst(), request.expectedUpdatedAt());
         String currentStatus = String.valueOf(rows.getFirst().get("status"));
         String source = String.valueOf(rows.getFirst().get("source"));
         if (!AppointmentTransitions.allows(currentStatus, request.status()))

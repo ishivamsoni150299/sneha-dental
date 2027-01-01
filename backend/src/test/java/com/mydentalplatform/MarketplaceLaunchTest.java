@@ -186,6 +186,9 @@ class MarketplaceLaunchTest {
                 request("PATCH", "/api/patient/account/appointments/" + appointmentId,
                     Map.of("phone", "9999999998", "date", date, "time", "09:30"), patient, 200);
                 var confirm = Map.of("status", "confirmed", "expectedUpdatedAt", revision);
+                String movePath = queue + "/" + appointmentId + "/reschedule";
+                var staleMove = Map.of("doctorId", doctor, "date", date, "time", "11:30", "expectedUpdatedAt", revision);
+                request("PATCH", movePath, staleMove, owner, 409);
                 request("PATCH", change, confirm, owner, 409);
                 for (String status : java.util.List.of("declined", "cancelled")) {
                     request("PATCH", change, Map.of("status", status, "cancellationReason", "Unavailable",
@@ -226,6 +229,25 @@ class MarketplaceLaunchTest {
                 var fresh = Map.of("status", "confirmed", "expectedUpdatedAt", moved.path("updatedAt").asText());
                 request("PATCH", change, fresh, owner, 204);
                 request("PATCH", change, fresh, owner, 409);
+                request("PATCH", movePath, Map.of("doctorId", doctor, "date", date, "time", "11:30",
+                    "expectedUpdatedAt", moved.path("updatedAt").asText()), owner, 409);
+                String alternate = request("POST", "/api/clinics/current/doctors", Map.of("name", "Other Dentist",
+                    "qualification", "BDS", "speciality", "General Dentistry", "available", true,
+                    "schedule", schedule), owner, 200).path("id").asText();
+                String confirmedVersion = request("GET", queue, null, owner, 200).get(0).path("updatedAt").asText();
+                String clinicAuth = "Bearer " + owner;
+                var competing = java.util.stream.Stream.of("11:00", "11:30").map(time -> {
+                    var body = Map.of("doctorId", alternate, "date", date, "time", time, "expectedUpdatedAt", confirmedVersion);
+                    var patch = HttpRequest.newBuilder(URI.create(base + movePath)).timeout(Duration.ofSeconds(20))
+                        .header("Authorization", clinicAuth).header("Content-Type", "application/json")
+                        .method("PATCH", HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body))).build();
+                    return http.sendAsync(patch, HttpResponse.BodyHandlers.discarding());
+                }).toList();
+                assertEquals(java.util.List.of(204, 409), competing.stream().map(f -> f.join().statusCode()).sorted().toList());
+                request("PATCH", movePath, Map.of("doctorId", doctor, "date", date, "time", "12:00",
+                    "expectedUpdatedAt", confirmedVersion), owner, 409);
+                assertEquals(alternate, request("GET", queue, null, owner, 200).get(0).path("doctorId").asText());
+                assertEquals(1, jdbc.queryForObject("select count(*) from appointment_slots where appointment_id = ?", Integer.class, appointmentId));
                 request("PATCH", change, Map.of("status", "checked_in"), owner, 204);
                 String stranger = token(request("POST", "/api/auth/patient/signup", Map.of("email", "stranger@example.test", "password", password), null, 200));
                 assertEquals(0, request("GET", "/api/patient/account/session", null, stranger, 200).path("appointments").size());
@@ -302,6 +324,7 @@ class MarketplaceLaunchTest {
                 String secondClinic = request("POST", "/api/clinics/onboarding", Map.of("name", "QA Unassigned Clinic", "phone", "9999999999", "slug", "qa-unassigned", "plan", "trial", "city", "Noida"), secondOwner, 200).path("clinicId").asText();
                 secondOwner = token(request("POST", "/api/auth/login", Map.of("email", "second-owner@example.test", "password", password), null, 200));
                 request("PATCH", change, confirm, secondOwner, 404);
+                request("PATCH", movePath, staleMove, secondOwner, 404);
                 jdbc.update("update clinics set active = false where id = ?", UUID.fromString(secondClinic));
                 assertFalse(request("GET", "/api/clinics/current", null, secondOwner, 200).path("active").asBoolean());
                 request("GET", "/api/public/clinics/resolve?host=qa-unassigned.mydentalplatform.com", null, null, 404);
