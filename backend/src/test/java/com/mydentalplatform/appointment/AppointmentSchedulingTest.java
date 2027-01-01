@@ -37,6 +37,7 @@ class AppointmentSchedulingTest {
     @Test void reschedulesAnUnassignedClinicAppointmentWithoutInventingADoctor() {
         when(jdbc.queryForList(contains("consultation_mode from appointments"), eq(appointment), eq(clinic)))
             .thenReturn(List.of(Map.of("status", "confirmed", "consultation_mode", "in_person")));
+        when(jdbc.queryForList(contains("and active for share"), eq(UUID.class), eq(clinic))).thenReturn(List.of(clinic));
         service.reschedule(clinic, appointment, new AppointmentController.RescheduleRequest(date, LocalTime.of(10, 0), null));
         verify(jdbc).update(contains("insert into appointment_slots"), eq(clinic), isNull(), eq(appointment), eq(date), eq(LocalTime.of(10, 0)));
     }

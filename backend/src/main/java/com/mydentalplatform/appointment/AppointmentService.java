@@ -363,6 +363,9 @@ public class AppointmentService {
         if (!date.atTime(time).isAfter(java.time.LocalDateTime.now(ScheduleRules.INDIA)))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a future appointment time.");
         if (doctorId == null) {
+            // Hold the active clinic through commit so a concurrent pause serializes with this write.
+            if (jdbcTemplate.queryForList("select id from clinics where id = ? and active for share", UUID.class, clinicId).isEmpty())
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "This clinic is unavailable.");
             // No doctor row exists to lock. Serialize hold, booking and reschedule on this exact slot.
             jdbcTemplate.query("select pg_advisory_xact_lock(hashtextextended(?, 0))",
                 (rs,n) -> true, "unassigned:" + clinicId + ":" + date + ":" + time);
@@ -373,7 +376,7 @@ public class AppointmentService {
         // Serialize booking with schedule changes. The unique slot constraint handles competing reservations.
         List<String> schedules = jdbcTemplate.queryForList("""
             select d.schedule::text from doctors d join clinics c on c.id = d.clinic_id
-            where d.id = ? and d.clinic_id = ? and d.available = true and c.active = true for update of d
+            where d.id = ? and d.clinic_id = ? and d.available = true and c.active = true for update of d for share of c
             """, String.class, doctorId, clinicId);
         if (schedules.isEmpty()) throw new ResponseStatusException(HttpStatus.CONFLICT, "This doctor is unavailable at this clinic.");
         Map<String, Object> schedule = objectMapper.readValue(schedules.getFirst(), new tools.jackson.core.type.TypeReference<>() {});

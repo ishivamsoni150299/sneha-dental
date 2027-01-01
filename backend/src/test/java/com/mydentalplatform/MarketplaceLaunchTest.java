@@ -24,8 +24,66 @@ class MarketplaceLaunchTest {
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     private String base;
 
+    private void checkPausedClinic(String password, JdbcTemplate jdbc) throws Exception {
+        String date = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")).plusDays(3).toString();
+        String queue = "/api/clinics/current/appointments";
+        String owner = token(request("POST", "/api/auth/clinic/signup", Map.of("email", "second-owner@example.test", "password", password), null, 200));
+        String clinic = request("POST", "/api/clinics/onboarding", Map.of("name", "QA Unassigned Clinic", "phone", "9999999999", "slug", "qa-unassigned", "plan", "trial", "city", "Noida"), owner, 200).path("clinicId").asText();
+        owner = token(request("POST", "/api/auth/login", Map.of("email", "second-owner@example.test", "password", password), null, 200));
+        request("POST", "/api/public/appointments", Map.of("clinicId", clinic, "name", "QA Unassigned Patient", "phone", "9999999997",
+            "service", "General Dentistry", "source", "clinic_website", "date", date, "time", "11:00"), null, 200);
+        UUID unassigned = jdbc.queryForObject("select id from appointments where clinic_id = ?", UUID.class, UUID.fromString(clinic));
+        request("PATCH", "/api/clinics/current/appointments/" + unassigned + "/reschedule", Map.of("date", date, "time", "12:00"), owner, 204);
+        assertEquals("12:00", jdbc.queryForObject("select to_char(appointment_time, 'HH24:MI') from appointments where id = ?", String.class, unassigned));
+        assertNull(jdbc.queryForObject("select doctor_id from appointments where id = ?", UUID.class, unassigned));
+        String unassignedPath = queue + "/" + unassigned;
+        request("PATCH", unassignedPath + "/status", Map.of("status","confirmed"), owner, 204);
+        var target = Map.of("clinicId",clinic,"date",date,"time","13:00");
+        String reserved = request("POST","/api/public/appointments/hold-slot",target,null,200).path("holdToken").asText();
+        jdbc.update("update clinics set active=false where id=?::uuid",clinic);
+        var pausedBooking = new java.util.HashMap<String,Object>(target);
+        pausedBooking.putAll(Map.of("name","Fixture Patient","phone","9999999997","service","Checkup",
+            "source","clinic_website","holdToken",reserved));
+        request("POST","/api/public/appointments",pausedBooking,null,409);
+        pausedBooking.remove("holdToken");
+        pausedBooking.put("time","14:00");
+        request("POST","/api/public/appointments",pausedBooking,null,409);
+        var alternative = Map.of("date",date,"time","14:30");
+        request("PATCH",unassignedPath+"/reschedule",alternative,owner,409);
+        request("POST","/api/public/appointments/hold-slot",Map.of("clinicId",clinic,"date",date,"time","15:00"),null,409);
+        assertEquals(1,jdbc.queryForObject("select count(*) from appointments where clinic_id=?::uuid",Integer.class,clinic));
+        assertEquals("confirmed",jdbc.queryForObject("select status::text from appointments where id=?",String.class,unassigned));
+        assertEquals("12:00",jdbc.queryForObject("select to_char(appointment_time,'HH24:MI') from appointment_slots where appointment_id=?",String.class,unassigned));
+        jdbc.update("update clinics set active=true where id=?::uuid",clinic);
+        var hours = new java.util.HashMap<String,Object>();
+        for (String day : java.util.List.of("mon","tue","wed","thu","fri","sat","sun"))
+            hours.put(day, Map.of("enabled", true, "start", "09:00", "end", "17:00"));
+        var roster = Map.of("name", "Fixture Dentist", "qualification", "BDS", "speciality", "General Dentistry",
+            "available", true, "schedule", hours);
+        String doctor = request("POST", "/api/clinics/current/doctors", roster, owner, 200).path("id").asText();
+        pausedBooking.put("doctorId",doctor);
+        var selected = Map.of("clinicId",clinic,"doctorId",doctor,"date",date,"time","14:00");
+        String held = request("POST","/api/public/appointments/hold-slot",selected,null,200).path("holdToken").asText();
+        hours.replaceAll((key,value)->Map.of("enabled",true,"start","09:00","end","13:00"));
+        request("PATCH","/api/clinics/current/doctors/"+doctor,roster,owner,204);
+        pausedBooking.put("holdToken",held);
+        request("POST","/api/public/appointments",pausedBooking,null,409);
+        request("PATCH",unassignedPath+"/reschedule",Map.of("date",date,"time","15:00","doctorId",doctor),owner,409);
+        assertEquals(1,jdbc.queryForObject("select count(*) from appointments where clinic_id=?::uuid",Integer.class,clinic));
+        assertEquals("12:00",jdbc.queryForObject("select to_char(appointment_time,'HH24:MI') from appointment_slots where appointment_id=?",String.class,unassigned));
+    }
+
     @Test
     void freshDatabaseSupportsMarketplaceAndClinicAccounts() throws Exception {
+        runLaunchCheck(false);
+    }
+
+    @Test
+    void pauseProtectsUnassignedVisits() throws Exception {
+        runLaunchCheck(true);
+    }
+
+    private void runLaunchCheck(boolean pauseOnly) throws Exception {
         try (var postgres = EmbeddedPostgres.builder().setPort(0).start()) {
             var database = new JdbcTemplate(postgres.getPostgresDatabase());
             database.execute("CREATE EXTENSION IF NOT EXISTS pgcrypto");
@@ -54,6 +112,10 @@ class MarketplaceLaunchTest {
                 "--VIDEO_PROVIDER=daily", "--DAILY_API_KEY=")) {
                 base = "http://127.0.0.1:" + app.getEnvironment().getRequiredProperty("local.server.port");
                 assertEquals(0, app.getBean(Flyway.class).info().pending().length);
+                if (pauseOnly) {
+                    checkPausedClinic(password, app.getBean(JdbcTemplate.class));
+                    return;
+                }
                 var business = http.send(HttpRequest.newBuilder(URI.create(base + "/business"))
                     .header("Accept", "text/html").GET().build(), HttpResponse.BodyHandlers.ofString());
                 assertEquals(200, business.statusCode());
