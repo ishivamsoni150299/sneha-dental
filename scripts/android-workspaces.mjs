@@ -22,6 +22,7 @@ const longQueue=Array.from({length:200},(_,i)=>{
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});
 try {
   for(const width of [360,320,412]) for(const dentist of [true,false]){
+    if(process.env.CLINIC_SYNC && dentist)continue;
     const role=dentist?'dentist':'clinic-admin';
     const page=await browser.newPage({viewport:{width,height:740},isMobile:true,serviceWorkers:'block',reducedMotion:'reduce'});
     page.setDefaultTimeout(10000);
@@ -69,10 +70,52 @@ try {
       const file=resolve(root,req.isNavigationRequest()?'index.html':path.slice(1));
       return file.startsWith(root+sep)&&existsSync(file)?route.fulfill({path:file}):route.abort();
     });
+    if(process.env.CLINIC_SYNC)await page.clock.install();
     await page.goto(origin+(dentist?'/professional/workspace':'/business/clinic/dashboard'));
     const target=dentist?page.getByRole('button',{name:'Confirm',exact:true}).first():page.getByRole('button',{name:'View appointment details for Example 1'}).first();
     await target.waitFor();
     await page.evaluate(()=>document.fonts.ready);
+    if(process.env.CLINIC_SYNC){
+      const request=records[1];
+      const initial={...request};
+      await page.locator('.review-request button').click();
+      const drawer=page.getByRole('dialog',{name:'Appointment details'});
+      const confirm=drawer.getByRole('button',{name:'Confirm appointment'});
+      await confirm.waitFor();
+      const poll=async()=>{
+        const read=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/clinics/current/appointments');
+        await page.clock.fastForward(16000);
+        await read;
+      };
+      mode='error';
+      await poll();
+      const refresh=drawer.getByText('Refresh visit',{exact:true});
+      await refresh.waitFor();
+      assert.equal(await confirm.count(),0);
+      mode='normal';
+      request.time='14:30';
+      await refresh.click();
+      const review=drawer.getByText('Review actions',{exact:true});
+      await review.waitFor();
+      assert.match(await drawer.innerText(),/2:30|14:30/);
+      assert.equal(await confirm.count(),0);
+      await review.press('Enter');
+      await confirm.waitFor();
+      request.status='cancelled';
+      await poll();
+      await drawer.getByText('Cancelled',{exact:true}).first().waitFor();
+      assert.equal(await confirm.count(),0);
+      assert.equal(await review.count(),0);
+      assert.ok(await drawer.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      mode='empty';
+      await poll();
+      await drawer.waitFor({state:'hidden'});
+      assert.deepEqual(errors,[]);
+      Object.assign(request,initial);
+      console.log('PASS sync',width,reads);
+      await page.close();
+      continue;
+    }
     console.log(width,role,'action', (await target.boundingBox()).y,errors);
     const primary=dentist?target:page.locator('.review-request button');
     const box=await primary.boundingBox();

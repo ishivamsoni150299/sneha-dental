@@ -446,12 +446,21 @@ export class AppointmentService {
     onError?: (err: Error) => void,
   ): Unsubscribe {
     let active = true;
+    let sequence = 0;
+    let applied = 0;
     const load = async () => {
+      const request = ++sequence;
       try {
         const appointments = await this.getAllAppointments();
-        if (active) onNext(appointments);
+        if (active && request > applied) {
+          applied = request;
+          onNext(appointments);
+        }
       } catch (error) {
-        if (active) onError?.(error instanceof Error ? error : new Error('Could not load appointments.'));
+        if (active && request > applied) {
+          applied = request;
+          onError?.(error instanceof Error ? error : new Error('Could not load appointments.'));
+        }
       }
     };
     void load();

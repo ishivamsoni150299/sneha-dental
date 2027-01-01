@@ -261,6 +261,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   });
 
   filteredAppointments = computed(() => {
+    if (this.android && this.syncFailed()) return [];
     let list = this.tabFiltered();
     const q  = this.searchQuery().trim().toLowerCase();
     const df = this.dateFrom();
@@ -520,10 +521,15 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
       (appointments) => {
         this.currentDay.set(this.clinicDate.format(new Date()));
         this.syncFailed.set(false);
+        if (this.android) this.reconcileVisitActions(appointments);
         this.appointments.set(appointments);
         this.loading.set(false);
       },
       () => {
+        if (this.android) {
+          this.dismissCancel();
+          this.closeReschedule();
+        }
         this.syncFailed.set(true);
         this.loading.set(false);
       },
@@ -629,7 +635,36 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   }
 
   // ── Detail panel ─────────────────────────────────────────────────────────
+  readonly visitChanged = signal(false);
+
+  private reconcileVisitActions(rows: Appointment[]) {
+    const changed = (previous: Appointment) => {
+      const next = rows.find(row => row.id === previous.id);
+      return !next || next.status !== previous.status || next.date !== previous.date ||
+        next.time !== previous.time || next.doctorId !== previous.doctorId ||
+        next.consultationMode !== previous.consultationMode || next.service !== previous.service;
+    };
+    const cancel = this.cancelTarget();
+    const move = this.rescheduleTarget();
+    if (cancel && changed(cancel)) this.dismissCancel();
+    if (move && changed(move)) this.closeReschedule();
+    const open = this.detailAppt();
+    if (!open || !changed(open)) return;
+    this.actionSuccess.set(null);
+    this.actionError.set(null);
+    const current = rows.find(row => row.id === open.id);
+    if (!current) {
+      this.closeDetail();
+      this.setError('This visit is no longer in the current list. Refresh to check.');
+      return;
+    }
+    // Preserve the separate notes form. Never swap in a new primary action mid-tap.
+    this.detailAppt.set(current);
+    this.visitChanged.set(true);
+  }
+
   openDetail(appt: Appointment) {
+    this.visitChanged.set(false);
     if (this.updatingId()) return;
     this.actionError.set(null);
     this.actionSuccess.set(null);

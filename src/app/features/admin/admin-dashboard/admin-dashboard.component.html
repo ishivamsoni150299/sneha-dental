@@ -158,6 +158,15 @@
           <p class="text-sm font-semibold text-ui-ink">{{ formatDate(detailAppt()!.date) }} · {{ formatSlotDisplay(detailAppt()!.time) }} IST</p>
           @if (actionError()) { <p role="alert" class="ui-alert ui-alert-danger">{{ actionError() }}</p> }
           @if (actionSuccess()) { <p role="status" class="ui-alert ui-alert-success">{{ actionSuccess() }}</p> }
+          @if (android && syncFailed()) {
+            <p role="alert">Last known details. Refresh before taking action.</p>
+            <button type="button" class="ui-btn ui-btn-primary" [disabled]="loading()" (click)="loadAppointments()">Refresh visit</button>
+          } @else if (android && visitChanged()) {
+            <p role="status">Visit updated. Check the new details.</p>
+            @if (!isTerminal(detailAppt()!) && detailAppt()!.status !== 'completed') {
+              <button type="button" class="ui-btn ui-btn-primary" (click)="visitChanged.set(false)">Review actions</button>
+            }
+          } @else {
           <fieldset [disabled]="updatingId() !== null" class="visit-action-group">
             <legend class="sr-only">Update this appointment</legend>
             @if (detailAppt()!.status === 'pending') {
@@ -183,6 +192,7 @@
               </details>
             }
           </fieldset>
+          }
           <div class="visit-contact-actions">
             <a [href]="patientPhoneHref(detailAppt()!.phone)" class="ui-btn ui-btn-secondary">Call patient</a>
             <a [href]="whatsappUrl(detailAppt()!)" target="_blank" rel="noopener noreferrer" class="ui-btn ui-btn-secondary">WhatsApp <span class="sr-only">(opens in a new tab)</span></a>
