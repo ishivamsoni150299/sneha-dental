@@ -63,7 +63,7 @@ interface ProviderProfile {
           </div>
         }
         @if (message()) { <p class="mt-4 ui-alert ui-alert-success" role="status">{{ message() }}</p> }
-        @if (error()) { <p class="mt-4 ui-alert ui-alert-danger" role="alert">{{ error() }}</p> }
+        @if (error() && error() !== saveNotice) { <p class="mt-4 ui-alert ui-alert-danger" role="alert">{{ error() }}</p> }
         @if (loading()) { <p role="status" class="mt-8 ui-body">Loading your profile…</p> }
         @else if (!profile()) {
           <div class="ui-empty-state mt-5">
@@ -156,6 +156,9 @@ interface ProviderProfile {
               </details>
               @if (profileForm.dirty && !firstPractice()) {
                 <p class="ui-helper mt-4" role="status">Save your changes before adding a practice or submitting for verification.</p>
+              }
+              @if (error() === saveNotice) {
+                <p data-save-error role="alert" tabindex="-1" class="mt-3 ui-alert ui-alert-danger">{{ saveNotice }}</p>
               }
               <button class="ui-btn mt-2" [class.ui-btn-ghost]="firstPractice()" [class.ui-btn-secondary]="!firstPractice() && !profileForm.dirty" [class.ui-btn-primary]="!firstPractice() && profileForm.dirty" [disabled]="saving() || savingLocation()">{{ saving() ? 'Saving…' : firstPractice() ? 'Save details only' : 'Save professional details' }}</button>
             </form>
@@ -319,6 +322,7 @@ export class ProfessionalProfileComponent implements OnInit {
     } catch (e) { this.error.set((e as Error).message); }
     finally { this.saving.set(false); }
   }
+  readonly saveNotice = 'Could not save profile. Your entries are still here. Try again.';
   async saveProfile(): Promise<void> {
     if (this.saving() || this.savingLocation()) return;
     this.locationError.set(null);
@@ -334,7 +338,16 @@ export class ProfessionalProfileComponent implements OnInit {
         this.editingReview.set(false);
         this.message.set('Professional details saved.');
       }
-    } catch (error) { this.error.set((error as Error).message); }
+    } catch (error) {
+      this.error.set(this.android ? this.saveNotice : (error as Error).message);
+      if (this.android && !this.destroyed) {
+        afterNextRender(() => {
+          const alert = this.credentials()?.nativeElement.querySelector<HTMLElement>('[data-save-error]');
+          alert?.focus({ preventScroll: true });
+          alert?.scrollIntoView({ block: 'center', behavior: 'instant' });
+        }, { injector: this.injector });
+      }
+    }
     finally { this.saving.set(false); }
   }
   readonly credentials = viewChild<ElementRef<HTMLFormElement>>('credentials');

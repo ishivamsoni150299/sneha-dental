@@ -4,6 +4,9 @@ import assert from 'node:assert/strict';
 import {existsSync} from 'node:fs';
 import {resolve,sep} from 'node:path';
 const root=resolve(process.argv[2]||'dist/android');
+async function expectVisible(locator){
+  assert.ok(await locator.evaluate(el=>{const r=el.getBoundingClientRect();return r.top>=48&&r.bottom<=innerHeight-56;}));
+}
 const origin='https://mydentalplatform.com';
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});
 try {
@@ -13,6 +16,7 @@ try {
     await page.addInitScript(()=>window.Capacitor={Plugins:{App:{addListener(n,fn){if(n==='backButton')window.backPress=fn;}}}});
     const errors=[],requests=[];
     let role='dentist',providerReads=0;
+    const patches=[];
     page.on('pageerror',e=>errors.push(e.message));
     await page.route('**/*',route=>{
       const req=route.request(),url=new URL(req.url()),path=url.pathname;
@@ -22,11 +26,15 @@ try {
         requests.push(req.postDataJSON());
         return route.fulfill({status:requests.length===1?422:503,json:{error:'Fixture rejected'}});
       }
+      if(path==='/api/providers/me'&&req.method()==='PATCH'&&role==='dentist'){
+        patches.push(req.postDataJSON());
+        return route.fulfill({status:patches.length===1?503:200,json:{}});
+      }
       if(req.method()!=='GET'){errors.push(path);return route.abort();}
       if(path==='/api/providers/me'){
         providerReads++;
         if(role!=='dentist')errors.push('wrong role');
-        return route.fulfill({json:{id:'demo',fullName:'Tara Example',verificationStatus:'draft',locations:[]}});
+        return route.fulfill({json:{id:'demo',fullName:'Tara Example',...(patches[1]||{}),verificationStatus:'draft',locations:[]}});
       }
       if(path.endsWith('/slug-available'))return route.fulfill({json:{available:true}});
       if(path.startsWith('/api/'))return route.fulfill({json:[]});
@@ -57,6 +65,22 @@ try {
       await page.waitForFunction(()=>document.activeElement.getAttribute('formcontrolname')==='registrationNumber');
       assert.equal(await degree.inputValue(),'Custom fixture');
       assert.equal(await button('MDS').count(),0);
+      await page.locator('[formcontrolname=registrationNumber]').fill('TEST12345');
+      await page.locator('[formcontrolname=registrationCouncil]').fill('Test Council');
+      await button('Save details only').click();
+      const feedback=page.getByText(/Could not save profile/);
+      await feedback.waitFor();
+      console.log(width,'error y',(await feedback.boundingBox()).y);
+      await expectVisible(feedback);
+      assert.ok(await feedback.evaluate(el=>el===document.activeElement));
+      assert.equal(await degree.inputValue(),'Custom fixture');
+      await button('Save details only').click();
+      const saved=page.getByText('Professional details saved.');
+      await saved.waitFor();
+      assert.equal(patches.length,2);
+      assert.deepEqual(patches[0],patches[1]);
+      console.log(width,'saved y',(await saved.boundingBox()).y);
+      await expectVisible(saved);
     }
     role='incomplete-signup';
     await page.goto(origin+'/business/signup');
