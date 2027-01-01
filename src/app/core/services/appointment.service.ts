@@ -483,10 +483,11 @@ export class AppointmentService {
     id: string,
     status: 'confirmed' | 'checked_in' | 'completed' | 'no_show' | 'cancelled' | 'declined',
     cancellationReason?: string,
+    expectedUpdatedAt?: string,
   ): Promise<void> {
     const response = await this.api.fetch(`/api/clinics/current/appointments/${encodeURIComponent(id)}/status`, {
       method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status, cancellationReason }),
+      body: JSON.stringify({ status, cancellationReason, expectedUpdatedAt }),
     });
     if (!response.ok) throw await this.error(response, 'Could not update appointment status.');
     if (status === 'confirmed') this.analytics.trackEvent('booking_confirmed');

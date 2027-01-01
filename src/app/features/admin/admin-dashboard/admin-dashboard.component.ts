@@ -582,7 +582,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   private pendingStatus?: Pick<Appointment, 'id' | 'date' | 'time' | 'status'>;
 
   private async saveMobileStatus(appt: Appointment, status: Parameters<AppointmentService['setStatus']>[1], reason?: string) {
-    if (!appt.id || this.updatingId() || this.loading() || this.syncFailed() || !this.appointments().some(row => row.id === appt.id && row.status === appt.status && row.date === appt.date && row.time === appt.time)) return;
+    if (!appt.id || this.updatingId() || this.loading() || this.syncFailed() || !this.appointments().some(row => row.id === appt.id && row.updatedAt === appt.updatedAt && row.status === appt.status && row.date === appt.date && row.time === appt.time)) return;
     // Invalidate even a poll which started before the user tapped.
     this.unsubscribeAppointments?.();
     this.actionError.set(null);
@@ -590,7 +590,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     this.updatingId.set(appt.id);
     this.pendingStatus = {id:appt.id, date:appt.date, time:appt.time, status};
     try {
-      await this.appointmentService.setStatus(appt.id, status, reason);
+      await this.appointmentService.setStatus(appt.id, status, reason, appt.updatedAt);
     } catch {
       // A lost reply is inconclusive. Only the next authenticated list can verify status.
     } finally {
@@ -676,7 +676,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   private reconcileVisitActions(rows: Appointment[]) {
     const changed = (previous: Appointment) => {
       const next = rows.find(row => row.id === previous.id);
-      return !next || next.status !== previous.status || next.date !== previous.date ||
+      return !next || next.updatedAt !== previous.updatedAt || next.status !== previous.status || next.date !== previous.date ||
         next.time !== previous.time || next.doctorId !== previous.doctorId ||
         next.consultationMode !== previous.consultationMode || next.service !== previous.service;
     };

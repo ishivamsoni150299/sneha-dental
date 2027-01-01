@@ -31,6 +31,8 @@ try {
     if(['role','unchanged'].includes(scenario) && width!==360)continue;
     const cancel=scenario && width===412;
     if(cancel)records[1].source='clinic_website';
+    const version='2027-01-01T08:00:00.123456Z';
+    if(scenario==='moved')Object.assign(records[1],{updatedAt:version,time:'11:00'});
     const mutations=[];
     let release;
     const delayed=new Promise(resolve=>release=resolve);
@@ -65,6 +67,10 @@ try {
       if(process.env.STATUS_LOSS && path==='/api/clinics/current/appointments/visit1/status' && req.method()==='PATCH'){
         const body=req.postDataJSON();
         mutations.push(body);
+        if(scenario==='moved' && mutations.length===1){
+          Object.assign(records[1],{updatedAt:'2027-01-01T08:01:00.456789Z',time:'14:30'});
+          return route.fulfill({status:409,json:{}});
+        }
         if(scenario==='role'){
           currentRole='patient';
           return route.fulfill({status:401,json:{}});
@@ -129,6 +135,18 @@ try {
       console.log('status',width,mutations.length,reads,await confirm.count(),await count.innerText());
       assert.equal(mutations.length,1);
       assert.equal(mutations[0].status,decline?'declined':cancel?'cancelled':'confirmed');
+      if(scenario==='moved'){
+        assert.equal(mutations[0].expectedUpdatedAt,version);
+        assert.equal(await count.innerText(),'2');
+        assert.equal(await confirm.count(),0);
+        assert.match(await drawer.innerText(),/2:30|14:30/);
+        await drawer.getByText('Review actions',{exact:true}).press('Enter');
+        await confirm.waitFor();
+        assert.equal(mutations.length,1);
+        assert.deepEqual(errors,[]);
+        await page.close();
+        continue;
+      }
       if(scenario==='unchanged'){
         assert.equal(await count.innerText(),'2');
         assert.equal(await confirm.count(),1);
