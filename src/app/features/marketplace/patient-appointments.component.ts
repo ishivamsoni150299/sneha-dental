@@ -122,18 +122,53 @@ export class PatientAppointmentsComponent implements OnInit {
     await this.router.navigate(['/account'], { queryParams: { returnUrl: this.router.url }, replaceUrl: true });
   }
 
+  private checking?: { owner: string; id: string; date?: string; time?: string };
+  readonly visitNotice = signal('');
+
+  private async reconcile(owner: string | undefined, id: string, date?: string, time?: string): Promise<void> {
+    this.mutatingId.set(null);
+    this.closeReschedule();
+    this.closeCancel();
+    this.appointments.set([]);
+    this.accountLabel.set('');
+    if (!owner || owner !== this.patientAuth.user()?.uid) {
+      this.error.set('Sign in again to check your visits.');
+      return;
+    }
+    this.checking = { owner, id, date, time };
+    await this.loadSession();
+  }
+
   async loadSession(): Promise<void> {
-    if (this.loading()) return;
+    if (this.loading() || this.mutatingId()) return;
+    const check = this.checking;
+    this.visitNotice.set(check ? 'Checking your visit…' : '');
     this.loading.set(true);
     this.error.set(null);
     try {
       const session = await this.patientApi.session();
+      this.cancelledAppointmentId.set(null);
+      this.rescheduledAppointmentId.set(null);
+      if (check && check.owner === this.patientAuth.user()?.uid) {
+        const current = session.appointments.find(item => item.id === check.id);
+        if (!check.date && current?.status === 'cancelled') {
+          this.cancelledAppointmentId.set(current.id);
+          this.visitNotice.set('Cancellation verified.');
+        } else if (check.date && current?.date === check.date && current.time.slice(0, 5) === check.time
+            && ['pending','confirmed'].includes(current.status)) {
+          this.rescheduledAppointmentId.set(current.id);
+          this.visitNotice.set(current.status === 'pending' ? 'New time requested. Awaiting clinic confirmation.' : 'New time confirmed by the clinic.');
+        } else {
+          this.visitNotice.set('Change unconfirmed. Check the latest visit below or contact the clinic before trying again.');
+        }
+      } else this.visitNotice.set('');
+      this.checking = undefined;
       this.accountLabel.set(session.profile.accountLabel);
       this.appointments.set(session.appointments);
-      this.rescheduledAppointmentId.set(null);
       this.step.set('appointments');
     } catch (error) {
-      this.error.set(this.errorMessage(error));
+      this.visitNotice.set('');
+      this.error.set(check ? 'Could not verify the change. Refresh to check before trying again.' : this.errorMessage(error));
     } finally {
       this.loading.set(false);
     }
@@ -249,19 +284,22 @@ export class PatientAppointmentsComponent implements OnInit {
   async saveReschedule(): Promise<void> {
     this.rescheduleForm.markAllAsTouched();
     const appointmentId = this.rescheduleId();
-    if (!appointmentId || this.rescheduleForm.invalid || this.mutatingId() || this.loadingRescheduleSlots()
+    if (!appointmentId || this.rescheduleForm.invalid || this.loading() || this.mutatingId() || this.loadingRescheduleSlots()
       || this.rescheduleAvailabilityError() || !this.rescheduleSlots().includes(this.rescheduleForm.controls.time.value)) return;
+    this.visitNotice.set('');
     this.mutatingId.set(appointmentId);
     this.rescheduleSaveError.set(null);
+    const owner = this.patientAuth.user()?.uid;
+    const { date, time } = this.rescheduleForm.getRawValue();
     try {
-      const { date, time } = this.rescheduleForm.getRawValue();
       const updated = await this.patientApi.reschedule(appointmentId, date, time);
       this.replaceAppointment(updated);
       this.rescheduledAppointmentId.set(updated.id);
       this.mutatingId.set(null);
       this.closeReschedule();
     } catch (error) {
-      this.rescheduleSaveError.set(this.errorMessage(error));
+      if (this.androidApp) await this.reconcile(owner, appointmentId, date, time);
+      else this.rescheduleSaveError.set(this.errorMessage(error));
     } finally {
       this.mutatingId.set(null);
     }
@@ -281,7 +319,9 @@ export class PatientAppointmentsComponent implements OnInit {
   }
 
   async cancelAppointment(appointmentId: string): Promise<void> {
-    if (this.mutatingId() || this.confirmCancelId() !== appointmentId) return;
+    if (this.loading() || this.mutatingId() || this.confirmCancelId() !== appointmentId) return;
+    const owner = this.patientAuth.user()?.uid;
+    this.visitNotice.set('');
     this.mutatingId.set(appointmentId);
     this.cancelError.set(null);
     try {
@@ -289,7 +329,8 @@ export class PatientAppointmentsComponent implements OnInit {
       this.confirmCancelId.set(null);
       this.cancelledAppointmentId.set(appointmentId);
     } catch (error) {
-      this.cancelError.set(this.errorMessage(error));
+      if (this.androidApp) await this.reconcile(owner, appointmentId);
+      else this.cancelError.set(this.errorMessage(error));
     } finally {
       this.mutatingId.set(null);
     }
@@ -304,6 +345,7 @@ export class PatientAppointmentsComponent implements OnInit {
   async submitReview(appointmentId: string): Promise<void> {
     this.reviewForm.markAllAsTouched();
     if (this.reviewForm.invalid || this.mutatingId()) return;
+    this.visitNotice.set('');
     this.mutatingId.set(appointmentId);
     this.error.set(null);
     try {

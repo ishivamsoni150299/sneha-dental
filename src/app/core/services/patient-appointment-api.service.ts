@@ -107,7 +107,7 @@ export class PatientAppointmentApiService {
       method: 'PATCH',
       body: JSON.stringify({ phone: this.phone(), date, time }),
     });
-    return this.lookup(appointment.bookingRef, this.phone());
+    return this.lookup(appointment, date, time);
   }
 
   async submitReview(
@@ -129,22 +129,33 @@ export class PatientAppointmentApiService {
     });
   }
 
-  private async lookup(bookingRef: string, phone: string): Promise<PatientAppointmentSummary> {
+  private async lookup(previous: PatientAppointmentSummary, date: string, time: string): Promise<PatientAppointmentSummary> {
+    const bookingRef = previous.bookingRef;
+    const phone = this.phone();
     const appointment = await this.request<PatientAppointmentSummary>('/api/patient/account/lookup', {
       method: 'POST',
       body: JSON.stringify({ bookingRef, phone }),
     });
+    if (appointment.id !== previous.id || appointment.bookingRef !== bookingRef || appointment.clinicId !== previous.clinicId
+        || appointment.date !== date || appointment.time?.slice(0, 5) !== time.slice(0, 5)) {
+      throw new Error('Check your visits.');
+    }
     this.cache.set(appointment.id, appointment);
     return appointment;
   }
 
   private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
     const owner = this.patientAuth.user()?.uid;
-    const response = await this.api.fetch(path, {
+    const mobile = typeof document !== 'undefined' && !!document.documentElement.dataset['mdpAndroid'];
+    const write = mobile && (init.method === 'PATCH' || path.endsWith('/cancel'));
+    const bounded = write || (mobile && (path.endsWith('/session') || path.endsWith('/lookup')));
+    const options: RequestInit = {
+      ...(bounded ? { signal: AbortSignal.timeout(20000) } : {}),
       cache: 'no-store',
       ...init,
       headers: { 'Content-Type': 'application/json', ...init.headers },
-    });
+    };
+    const response = write ? await this.api.fetch(path, options, owner, false) : await this.api.fetch(path, options);
     const payload = await response.json().catch(() => ({})) as T & { detail?: string; message?: string };
     if (this.patientAuth.user()?.uid !== owner) throw new Error('Sign in again.');
     if (!response.ok) throw new Error(payload.detail || payload.message || 'Patient appointments are temporarily unavailable.');
