@@ -177,6 +177,24 @@ class MarketplaceLaunchTest {
                 assertNotEquals(nextHold, renewedHold);
                 request("DELETE", "/api/public/appointments/hold-slot/" + renewedHold, null, null, 204);
                 assertEquals(0, jdbc.queryForObject("select count(*) from appointment_slot_holds where hold_token = ?", Integer.class, renewedHold));
+                String queue = "/api/clinics/current/appointments";
+                String change = queue + "/" + appointmentId + "/status";
+                var reviewed = request("GET", queue, null, owner, 200).get(0);
+                assertEquals("09:00", reviewed.path("time").asText());
+                String revision = reviewed.path("updatedAt").asText();
+                assertFalse(revision.isBlank());
+                request("PATCH", "/api/patient/account/appointments/" + appointmentId,
+                    Map.of("phone", "9999999998", "date", date, "time", "09:30"), patient, 200);
+                var confirm = Map.of("status", "confirmed", "expectedUpdatedAt", revision);
+                request("PATCH", change, confirm, owner, 409);
+                for (String status : java.util.List.of("declined", "cancelled")) {
+                    request("PATCH", change, Map.of("status", status, "cancellationReason", "Unavailable",
+                        "expectedUpdatedAt", revision), owner, 409);
+                }
+                assertEquals(1, jdbc.queryForObject("select count(*) from appointment_slots where appointment_id = ?", Integer.class, appointmentId));
+                var moved = request("GET", queue, null, owner, 200).get(0);
+                assertEquals("09:30", moved.path("time").asText());
+                assertEquals("pending", moved.path("status").asText());
                 var notifications = app.getBean(com.mydentalplatform.notification.NotificationService.class);
                 var transaction = new org.springframework.transaction.support.TransactionTemplate(app.getBean(org.springframework.transaction.PlatformTransactionManager.class));
                 transaction.executeWithoutResult(status -> {
@@ -205,6 +223,10 @@ class MarketplaceLaunchTest {
                 assertTrue(captureOnly.canSendEmail());
                 captureOnly.retryFailedNotifications();
                 org.mockito.Mockito.verifyNoInteractions(captureOnlyHttp);
+                var fresh = Map.of("status", "confirmed", "expectedUpdatedAt", moved.path("updatedAt").asText());
+                request("PATCH", change, fresh, owner, 204);
+                request("PATCH", change, fresh, owner, 409);
+                request("PATCH", change, Map.of("status", "checked_in"), owner, 204);
                 String stranger = token(request("POST", "/api/auth/patient/signup", Map.of("email", "stranger@example.test", "password", password), null, 200));
                 assertEquals(0, request("GET", "/api/patient/account/session", null, stranger, 200).path("appointments").size());
 
@@ -279,6 +301,7 @@ class MarketplaceLaunchTest {
                 String secondOwner = token(request("POST", "/api/auth/clinic/signup", Map.of("email", "second-owner@example.test", "password", password), null, 200));
                 String secondClinic = request("POST", "/api/clinics/onboarding", Map.of("name", "QA Unassigned Clinic", "phone", "9999999999", "slug", "qa-unassigned", "plan", "trial", "city", "Noida"), secondOwner, 200).path("clinicId").asText();
                 secondOwner = token(request("POST", "/api/auth/login", Map.of("email", "second-owner@example.test", "password", password), null, 200));
+                request("PATCH", change, confirm, secondOwner, 404);
                 jdbc.update("update clinics set active = false where id = ?", UUID.fromString(secondClinic));
                 assertFalse(request("GET", "/api/clinics/current", null, secondOwner, 200).path("active").asBoolean());
                 request("GET", "/api/public/clinics/resolve?host=qa-unassigned.mydentalplatform.com", null, null, 404);

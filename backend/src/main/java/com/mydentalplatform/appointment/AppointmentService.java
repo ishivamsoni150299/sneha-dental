@@ -622,13 +622,18 @@ public class AppointmentService {
     @Transactional
     public void setStatus(UUID clinicId, UUID appointmentId, AppointmentController.StatusRequest request) {
         List<Map<String, Object>> rows = jdbcTemplate.queryForList("""
-            select a.status::text as status, a.source, a.booking_ref, a.patient_name, a.email,
+            select a.updated_at, a.status::text as status, a.source, a.booking_ref, a.patient_name, a.email,
                    a.appointment_date, a.appointment_time, c.name as clinic_name
             from appointments a
             join clinics c on c.id = a.clinic_id
             where a.id = ? and a.clinic_id = ? for update of a
             """, appointmentId, clinicId);
         if (rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Appointment not found.");
+        // Compare the exact queue version under the tenant-scoped lock, before releasing slots or notifying.
+        if (request.expectedUpdatedAt() != null && !request.expectedUpdatedAt().equals(
+                ((java.sql.Timestamp) rows.getFirst().get("updated_at")).toInstant().toString())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Appointment changed. Review the latest visit.");
+        }
         String currentStatus = String.valueOf(rows.getFirst().get("status"));
         String source = String.valueOf(rows.getFirst().get("source"));
         if (!AppointmentTransitions.allows(currentStatus, request.status()))

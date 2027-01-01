@@ -219,8 +219,13 @@ public class AppointmentController {
 
     public record StatusRequest(
         @NotBlank @Pattern(regexp = "confirmed|checked_in|completed|no_show|cancelled|declined") String status,
-        @Size(max = 500) String cancellationReason
-    ) {}
+        @Size(max = 500) String cancellationReason,
+        @Size(max = 40) String expectedUpdatedAt
+    ) {
+        public StatusRequest(String status, String cancellationReason) {
+            this(status, cancellationReason, null);
+        }
+    }
 
     public record ClinicalRequest(
         String clinicNotes,
