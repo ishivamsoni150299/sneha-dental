@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnInit, inject, signal, viewChild } from '@angular/core';
+import { DOCUMENT, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnInit, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthFacade, type AuthRole } from '../../../core/services/auth-facade.service';
@@ -17,6 +17,12 @@ export class LoginComponent implements OnInit {
   readonly auth = inject(AuthFacade);
   private readonly destroyRef = inject(DestroyRef);
   readonly workSignIn = signal(false);
+  private readonly android = inject(DOCUMENT).documentElement.hasAttribute('data-mdp-android');
+  showPatientChoice() {
+    return this.android && this.auth.publicMobile() && !this.auth.isAuthenticated &&
+      (this.loginForm()?.usePhone() || this.loginForm()?.useRegistration());
+  }
+
   readonly signup = signal(false);
   readonly accountType = signal<AccountType>('patient');
   readonly ready = signal(false);

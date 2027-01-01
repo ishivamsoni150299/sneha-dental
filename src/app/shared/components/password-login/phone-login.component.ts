@@ -13,13 +13,13 @@ import { AuthFacade } from '../../../core/services/auth-facade.service';
     } @else {
     <form class="phone-login" (submit)="$event.preventDefault(); submit()" [attr.aria-busy]="busy()" (keydown.escape)="change()">
       @if (!challenge()) {
-        <label class="ui-label" for="mobile-login">Mobile number</label>
+        <label class="ui-label" for="mobile-login">{{ auth.publicMobile?.() ? (register() ? 'Your mobile number' : 'Linked mobile number') : 'Mobile number' }}</label>
         <div class="phone-number">
           <span aria-hidden="true">+91</span>
           <input id="mobile-login" type="tel" inputmode="tel" autocomplete="tel-national" enterkeyhint="send"
             aria-describedby="mobile-help" class="ui-field" [formControl]="number" [readOnly]="busy()" maxlength="18" [attr.aria-invalid]="!!error()">
         </div>
-        <p id="mobile-help" class="ui-helper">{{ register() ? 'New patients only. If you already have an account, choose Sign in.' : 'Use your linked number. Security check first.' }}</p>
+        <p id="mobile-help" class="ui-helper">{{ auth.publicMobile?.() ? (register() ? 'Use a number you own.' : 'Use the number linked to your patient account.') : register() ? 'New patients only. If you already have an account, choose Sign in.' : 'Use your linked number. Security check first.' }}</p>
         @if (register()) {
           @if (auth.publicMobile?.()) {
             <p class="ui-helper">Mobile only. Save a backup code in My visits → Account in case texts stop. For password recovery, choose email.</p>

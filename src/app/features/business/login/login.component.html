@@ -11,6 +11,12 @@
     @if (!ready()) {
       <p role="status" class="ui-body">Checking your session…</p>
     } @else {
+      @if (showPatientChoice()) {
+        <div class="flex flex-wrap items-center gap-x-2 text-sm">
+          <span>{{ signup() ? 'Already registered?' : 'New patient?' }}</span>
+          <button type="button" class="ui-link min-h-12" [disabled]="loginForm()?.busy()" (click)="setMode(!signup())">{{ signup() ? 'Sign in' : 'Create account' }}</button>
+        </div>
+      }
       @if (signup() && !loginForm()?.accountCreated()) {
         <fieldset class="account-type-options" [disabled]="auth.isAuthenticated || loginForm()?.busy()">
           <legend class="ui-label mb-2">I’m joining as a</legend>
@@ -26,7 +32,7 @@
         }
       }
       <app-password-login [portal]="signup() ? accountType() : workSignIn() ? 'platform' : 'patient'" [signup]="signup()" (authenticated)="onAuthenticated($event)" />
-      @if (!auth.isAuthenticated && !loginForm()?.accountCreated()) {
+      @if (!showPatientChoice() && !auth.isAuthenticated && !loginForm()?.accountCreated()) {
         <div class="ui-auth-footer">
           {{ signup() ? 'Already have an account?' : 'New here?' }}
           <button type="button" class="ui-link min-h-11 px-2" [disabled]="loginForm()?.busy()" (click)="setMode(!signup())">{{ signup() ? 'Sign in' : 'Create account' }}</button>
