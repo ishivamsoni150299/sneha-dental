@@ -53,7 +53,7 @@ export class AuthFacade {
   constructor() {
     if (this.android && isPlatformBrowser(this.platformId)) {
       window.addEventListener('offline', () => {
-        if (this.privateView()) this.pausePatient();
+        if (this.privateView()) this.pausePrivateView();
       });
       let covered = false;
       document.addEventListener('visibilitychange', () => {
@@ -62,7 +62,7 @@ export class AuthFacade {
           if (covered) document.documentElement.classList.add('patient-covered');
         } else if (covered) {
           covered = false;
-          void this.getFreshIdToken(true).catch(() => this.pausePatient()).finally(() => {
+          void this.getFreshIdToken(true).catch(() => this.pausePrivateView()).finally(() => {
             if (!document.hidden) document.documentElement.classList.remove('patient-covered');
           });
         } else document.documentElement.classList.remove('patient-covered');
@@ -309,10 +309,11 @@ export class AuthFacade {
   }
 
   protectUnverifiedView(): void {
-    if (this.privateView()) this.pausePatient();
+    if (this.privateView() || (this.android && this.currentUser() &&
+      /^\/(business|professional)(\/|$)/.test(location.pathname))) this.pausePrivateView();
   }
 
-  private pausePatient(): void {
+  private pausePrivateView(): void {
     if (this.exit.locked() || this.exit.paused()) return;
     this.sessionGeneration++;
     this.exit.pause(this.refreshRequest);
@@ -368,9 +369,13 @@ export class AuthFacade {
         if (generation === this.sessionGeneration) this.protectUnverifiedView();
         throw error;
       });
-      if (this.android && previous && generation === this.sessionGeneration && this.role() === 'patient'
-        && (response.user?.id !== previous.uid || response.user.role !== 'patient' || response.user.clinicId)) {
-        this.pausePatient();
+      if (this.android && previous && generation === this.sessionGeneration) {
+        const next = response.user;
+        const setupCompleted = this.role() === 'incomplete-signup' && next?.role === 'clinic-admin' && !!next.clinicId;
+        if (next?.id !== previous.uid || (this.role() === 'patient' && !!next.clinicId) || (!setupCompleted &&
+            (next.role !== this.role() || (next.clinicId ?? null) !== (previous.clinicId ?? null)))) {
+          this.pausePrivateView();
+        }
       }
       if (generation !== this.sessionGeneration) throw this.authError('auth/session-expired', 'Sign in again.');
       this.applySession(response);

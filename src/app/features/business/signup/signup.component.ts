@@ -548,6 +548,7 @@ export class SignupComponent implements OnInit {
     this.submitting.set(true);
     try {
       const role = await this.auth.resolveCurrentUser();
+      if (this.destroyRef.destroyed) return;
       const user = this.auth.currentUser();
       if (user && user.uid === this.authUser()?.uid) {
         if (role === 'clinic-admin') {
@@ -571,6 +572,10 @@ export class SignupComponent implements OnInit {
     if (this.submitting() || this.workspaceUnknown() || this.result()) return;
     const user = this.authUser();
     if (!user) { this.error.set('Session expired. Please go back and sign in again.'); return; }
+    if (this.android && (this.auth.currentUser()?.uid !== user.uid || this.auth.role() !== 'incomplete-signup')) {
+      this.auth.protectUnverifiedView();
+      return;
+    }
     if (!this.validateHours()) return;
 
     this.error.set(null);
@@ -621,6 +626,7 @@ export class SignupComponent implements OnInit {
         trialEndDate?: string | null;
         error?: string;
       };
+      if (this.destroyRef.destroyed || (this.android && this.auth.currentUser()?.uid !== user.uid)) return;
       if (resp.status >= 500 || [408, 409, 401].includes(resp.status) || (resp.ok && !data.clinicId)) {
         throw new Error('Workspace status unknown');
       }
@@ -630,6 +636,8 @@ export class SignupComponent implements OnInit {
       }
 
       const role = await this.auth.resolveCurrentUser();
+      if (this.destroyRef.destroyed) return;
+      if (this.android && data.clinicId !== this.auth.currentUser()?.clinicId) throw new Error('Workspace status unknown');
       if (role !== 'clinic-admin' || this.auth.currentUser()?.uid !== user.uid) throw new Error('Workspace status unknown');
 
       this.result.set({

@@ -28,7 +28,7 @@ import { PlatformAgentComponent } from './shared/components/platform-agent/platf
       </main>
     } @else if (staffExit.paused()) {
       <main class="staff-exit" aria-labelledby="privacy-title">
-        <h1 id="privacy-title" class="ui-heading ui-heading-interface">Visits hidden</h1>
+        <h1 id="privacy-title" class="ui-heading ui-heading-interface">Private details hidden</h1>
         <p role="alert">Reconnect to check your account. Sign out before sharing this phone.</p>
         <button type="button" class="ui-btn ui-btn-primary" (click)="staffExit.checkSession()">Check session</button>
         <button type="button" class="ui-btn ui-btn-ghost" (click)="staffExit.start(null)">Sign out</button>

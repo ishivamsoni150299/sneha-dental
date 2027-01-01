@@ -339,6 +339,7 @@ export class ProfessionalProfileComponent implements OnInit {
     try {
       const v = this.profileForm.getRawValue();
       const r = await this.api.fetch('/api/providers/me', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...v, languages: v.languages.split(',').map(x => x.trim()).filter(Boolean), photoUrl: this.profile()?.photoUrl ?? '' }) });
+      if (this.destroyed) return;
       if (!r.ok) throw new Error('Could not save profile.');
       await this.load();
       if (!this.error()) {
