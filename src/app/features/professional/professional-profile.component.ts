@@ -4,6 +4,13 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthenticatedApiService } from '../../core/services/authenticated-api.service';
 
+interface SavedPractice {
+  id: string; name: string; city: string; address_line1: string; locality?: string;
+  address_line2?: string; state?: string; postal_code?: string; phone_e164?: string;
+  consultation_fee: number; accepting_new_patients: boolean; membership_role: string;
+  status: string; schedule: string;
+}
+
 interface ProviderProfile {
   id?: string;
   fullName: string;
@@ -415,11 +422,12 @@ export class ProfessionalProfileComponent implements OnInit {
       if (form) focusFirstInvalidControl(form);
       return;
     }
+    const owner = this.profile()?.id;
     if (this.firstPractice()) {
       if (this.profileForm.dirty) {
         await this.saveProfile();
         if (this.destroyed) return;
-        if (this.error() || this.profileForm.dirty || !this.firstPractice()) {
+        if (this.error() || this.profileForm.dirty || !this.firstPractice() || owner !== this.profile()?.id) {
           this.locationError.set('Practice not added. Check your professional details and try again.');
           return;
         }
@@ -428,9 +436,9 @@ export class ProfessionalProfileComponent implements OnInit {
     this.savingLocation.set(true);
     this.error.set(null);
     let savedId: string | undefined;
+    const v = this.locationForm.getRawValue();
     try {
-      const v = this.locationForm.getRawValue();
-      const r = await this.api.fetch('/api/providers/me/locations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...v, addressLine2: '', state: '', postalCode: '', phoneE164: '', acceptingNewPatients: true, schedule: {} }) });
+      const r = await this.api.fetch('/api/providers/me/locations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...v, addressLine2: '', state: '', postalCode: '', phoneE164: '', acceptingNewPatients: true, schedule: {} }), ...(this.android ? {signal: AbortSignal.timeout(20000)} : {}) }, undefined, !this.android);
       if (this.destroyed) return;
       if (r.status === 409) {
         this.locationError.set('This practice already exists. Review its details before adding another. No settings were changed.');
@@ -445,7 +453,32 @@ export class ProfessionalProfileComponent implements OnInit {
       if (!result?.id || typeof result.id !== 'string') throw new Error('Missing practice confirmation');
       savedId = result.id;
     } catch {
-      this.locationError.set('We couldn’t confirm the save. Your entries are still here. Retry with the same details to continue without adding a duplicate.');
+      if (this.android && !this.destroyed && owner) {
+        try {
+          const read = await this.api.fetch('/api/providers/me', { cache: 'no-store', signal: AbortSignal.timeout(12000) });
+          if (!read.ok || this.destroyed) throw new Error();
+          const current: {id: string; locations: SavedPractice[]} = await read.json();
+          if (this.destroyed) return;
+          if (current.id !== owner || this.profile()?.id !== owner) {
+            this.locationError.set('Account changed. Reopen your profile before continuing.');
+            return;
+          }
+          const matches = current.locations.filter(p => p.membership_role === 'owner' && p.status === 'active'
+            && p.name === v.name.trim() && p.address_line1 === v.addressLine1.trim() && p.city === v.city.trim()
+            && (p.locality ?? '') === v.locality.trim() && !p.address_line2 && !p.state && !p.postal_code);
+          const match = matches.length === 1 ? matches[0] : null;
+          if (match && match.consultation_fee === v.consultationFee && match.accepting_new_patients === true
+              && !match.phone_e164 && match.schedule === '{}' && typeof match.id === 'string') {
+            savedId = match.id;
+          } else if (matches.length) {
+            this.locationError.set('A practice at this address has different settings or more than one match. Check your practices before continuing.');
+            return;
+          }
+        } catch {
+          // An inconclusive read must never issue another write.
+        }
+      }
+      if (!savedId) this.locationError.set('We couldn’t confirm the save. Your entries are still here. Retry with the same details to continue without adding a duplicate.');
     } finally {
       this.savingLocation.set(false);
       if (!this.destroyed && this.locationError()) {
@@ -453,7 +486,7 @@ export class ProfessionalProfileComponent implements OnInit {
           { injector: this.injector });
       }
     }
-    if (savedId) {
+    if (savedId && !this.destroyed) {
       this.locationForm.reset();
       this.locationAdded.emit(savedId);
     }

@@ -16,7 +16,8 @@ try {
     await page.addInitScript(()=>window.Capacitor={Plugins:{App:{addListener(n,fn){if(n==='backButton')window.backPress=fn;}}}});
     const errors=[],requests=[];
     let role='dentist',providerReads=0;
-    const patches=[];
+    const patches=[],locations=[];
+    let creates=0,checks=0,conflict=false;
     page.on('pageerror',e=>errors.push(e.message));
     await page.route('**/*',route=>{
       const req=route.request(),url=new URL(req.url()),path=url.pathname;
@@ -30,11 +31,24 @@ try {
         patches.push(req.postDataJSON());
         return route.fulfill({status:patches.length===1?503:200,json:{}});
       }
+      if(path==='/api/providers/me/locations'&&role==='dentist'&&req.method()==='POST'){
+        creates++;
+        const v=req.postDataJSON();
+        locations.push({id:'rath',name:v.name,address_line1:v.addressLine1,city:v.city,locality:null,
+          consultation_fee:v.consultationFee,status:'active',membership_role:'owner',schedule:'{}',accepting_new_patients:true});
+        if(conflict){
+          if(width===320)locations[0].consultation_fee=500;
+          if(width===360)locations.push({...locations[0],id:'second'});
+          if(width===412)locations[0].schedule='{"mon":{"start":"09:00"}}';
+        }
+        return route.abort();
+      }
       if(req.method()!=='GET'){errors.push(path);return route.abort();}
       if(path==='/api/providers/me'){
         providerReads++;
+        if(creates)checks++;
         if(role!=='dentist')errors.push('wrong role');
-        return route.fulfill({json:{id:'demo',fullName:'Tara Example',...(patches[1]||{}),verificationStatus:'draft',locations:[]}});
+        return route.fulfill({json:{id:'demo',fullName:'Tara Example',...(patches.at(-1)||{}),verificationStatus:'draft',locations}});
       }
       if(path.endsWith('/slug-available'))return route.fulfill({json:{available:true}});
       if(path.startsWith('/api/'))return route.fulfill({json:[]});
@@ -81,6 +95,33 @@ try {
       assert.deepEqual(patches[0],patches[1]);
       console.log(width,'saved y',(await saved.boundingBox()).y);
       await expectVisible(saved);
+      await degree.fill('Updated fixture');
+      for(const [field,value] of Object.entries({name:'Rath Dental',addressLine1:'Test Road',city:'Rath',consultationFee:'0'})){
+        await page.locator('[formcontrolname='+field+']').fill(value);
+      }
+      await button('Save and set hours').evaluate(el=>{el.click();el.click()});
+      await page.locator('form[data-practice=rath]').waitFor();
+      console.log('combined',width,patches.length,creates,checks,await page.locator('form[data-practice=rath]').count());
+      assert.equal(creates,1);
+      assert.equal(patches.length,3);
+      assert.ok(checks>0);
+      await page.locator('form[data-practice=rath]').waitFor();
+      await page.reload();
+      await page.locator('form[data-practice=rath]').waitFor();
+      assert.equal(creates,1);
+      locations.length=0;
+      conflict=true;
+      await page.goto(origin+'/professional/profile');
+      for(const [field,value] of Object.entries({name:'Rath Dental',addressLine1:'Test Road',city:'Rath',consultationFee:'0'})){
+        await page.locator('[formcontrolname='+field+']').fill(value);
+      }
+      await button('Save and set hours').click();
+      await page.getByText(/different settings or more than one match/).waitFor();
+      assert.equal(await page.locator('[formcontrolname=addressLine1]').inputValue(),'Test Road');
+      assert.equal(await page.locator('[data-practice]').count(),0);
+      assert.equal(creates,2);
+      await page.evaluate(()=>window.backPress({canGoBack:true}));
+      assert.equal(creates,2);
     }
     role='incomplete-signup';
     await page.goto(origin+'/business/signup');
