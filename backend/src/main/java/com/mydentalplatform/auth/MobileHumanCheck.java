@@ -21,7 +21,7 @@ final class MobileHumanCheck {
     private final ObjectMapper json=new ObjectMapper();
 
     MobileHumanCheck(String secret) {
-        this(secret, HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3))
+        this(secret, HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5))
             .followRedirects(HttpClient.Redirect.NEVER).build());
     }
 
@@ -42,17 +42,29 @@ final class MobileHumanCheck {
     private boolean valid(String token) {
         if (token==null || token.isBlank() || token.length()>2048) return reject("input");
         try {
-            var body=json.writeValueAsBytes(Map.of("secret",secret,"response",token));
-            var request=HttpRequest.newBuilder(URI.create("https://challenges.cloudflare.com/turnstile/v0/siteverify"))
-                .timeout(Duration.ofSeconds(5)).header("Content-Type","application/json")
-                .POST(HttpRequest.BodyPublishers.ofByteArray(body)).build();
-            var response=http.send(request,HttpResponse.BodyHandlers.ofByteArray());
-            if (response.statusCode()!=200) return reject("http");
-            return accepted(response.body());
+            // One key per verification, reused only for a lost Siteverify response.
+            // Never retry a provider decision or repeat local redemption/SMS dispatch.
+            var body=json.writeValueAsBytes(Map.of("secret",secret,"response",token,
+                "idempotency_key",java.util.UUID.randomUUID().toString()));
+            for (int attempt=0; attempt<2; attempt++) {
+                var request=HttpRequest.newBuilder(URI.create("https://challenges.cloudflare.com/turnstile/v0/siteverify"))
+                    .timeout(Duration.ofSeconds(attempt==0 ? 5 : 7)).header("Content-Type","application/json")
+                    .POST(HttpRequest.BodyPublishers.ofByteArray(body)).build();
+                try {
+                    var response=http.send(request,HttpResponse.BodyHandlers.ofByteArray());
+                    if (response.statusCode()!=200) return reject("http");
+                    return accepted(response.body());
+                } catch (HttpTimeoutException timeout) {
+                    String stage = timeout instanceof HttpConnectTimeoutException ? "connect-timeout" : "request-timeout";
+                    if (attempt==1) return reject(stage);
+                    LOG.warn("Mobile proof retry category={}", stage);
+                }
+            }
+            return false;
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             return reject("interrupted");
-        } catch (HttpTimeoutException failed) { return reject("timeout"); }
+        }
         catch (IOException failed) { return reject("network"); }
         catch (RuntimeException failed) { return reject("client"); }
     }
