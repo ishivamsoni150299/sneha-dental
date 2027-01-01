@@ -37,7 +37,7 @@ try {
       if(path==='/api/patient/account/session'){
         sessions++;
         if(mode==='error')return route.fulfill({status:503,json:{message:'Unavailable'}});
-        return route.fulfill({json:{profile:{accountLabel:'Synthetic patient'},appointments:mode==='empty'?[]:records}});
+        return route.fulfill({json:{profile:{accountLabel:'Synthetic patient'},appointments:mode==='unassigned' ? [{...visit,doctorId:null,doctorName:null,consultationMode:'in_person'}] : mode==='empty'?[]:records}});
       }
       if(path==='/api/agent/status')return route.fulfill({json:{available:mode!=='down'}});
       if(path==='/api/v1/providers')return route.fulfill({json:{providers:[],totalCount:0}});
@@ -65,6 +65,8 @@ try {
           {time:'18:00',startsAt:date(-1)+'T18:00:00+05:30'},{doctorId:'d1',doctorName:'Dr. Example',time:'19:00',startsAt:date(1)+'T19:00:00+05:30'}
         ]}]}});
       }
+      if(path.endsWith('/slots') && mode==='slotsError')return route.fulfill({status:503,json:{}});
+      if(path.endsWith('/slots') && mode==='retry')return route.fulfill({json:['10:00','11:30']});
       if(path.endsWith('/slots'))return route.fulfill({json:['11:00','11:30']});
       if(path.startsWith('/api/'))return route.fulfill({json:[]});
       const file=resolve(root,req.isNavigationRequest()?'index.html':path.slice(1));
@@ -181,6 +183,31 @@ try {
       await page.evaluate(()=>document.documentElement.removeAttribute('data-ime'));
       await back();
       await menu.waitFor();
+    }
+    if(!baseline){
+      mode='unassigned';
+      await page.goto(origin+'/appointments');
+      await page.locator('[data-visit-change]').click();
+      await page.getByText('Preferred time · IST').waitFor();
+      await page.getByText(/Availability is unverified/).waitFor();
+      const times=page.locator('input[type=radio]');
+      await times.first().waitFor({state:'attached'});
+      assert.equal(await times.count(),20);
+      await page.locator('[data-visit-keep]').click();
+      mode='slotsError';
+      await page.goto(origin+'/appointments');
+      await page.locator('[data-visit-change]').first().click();
+      const retry=page.getByText('Retry open times');
+      await retry.waitFor();
+      mode='retry';
+      await retry.click();
+      await times.first().waitFor({state:'attached'});
+      assert.equal(await times.count(),1);
+      assert.match(await times.first().evaluate(el=>el.closest('label').innerText),/11:30/);
+      await page.locator('[data-visit-keep]').click();
+      await page.locator('[data-visit-cancel]').first().click();
+      await page.locator('[data-visit-keep]').click();
+      mode='visits';
     }
     await page.goto(origin+'/mili');
     lookups=0; // exclude availability reads by the intervening directory

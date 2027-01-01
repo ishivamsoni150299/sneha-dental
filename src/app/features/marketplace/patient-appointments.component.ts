@@ -230,8 +230,13 @@ export class PatientAppointmentsComponent implements OnInit {
     try {
       const slots = await this.patientApi.availability(appointmentId, date);
       if (request !== this.availabilityRequest) return;
-      this.rescheduleSlots.set(slots);
-      if (!slots.includes(this.rescheduleForm.controls.time.value)) {
+      const visit = this.appointments().find(item => item.id === appointmentId);
+      const alternatives = this.androidApp && visit
+        ? slots.filter(slot => (visit.date !== date || visit.time.slice(0, 5) !== slot.slice(0, 5))
+          && Date.parse(date + 'T' + slot + '+05:30') > Date.now())
+        : slots;
+      this.rescheduleSlots.set(alternatives);
+      if (!alternatives.includes(this.rescheduleForm.controls.time.value)) {
         this.rescheduleForm.controls.time.setValue('');
       }
     } catch (error) {

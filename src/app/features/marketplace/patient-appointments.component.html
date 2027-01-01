@@ -146,7 +146,7 @@
                         <input [id]="'reschedule-date-' + appointment.id" formControlName="date" type="date" [min]="minDate" (change)="onRescheduleDateChange()" class="ui-field mt-1 text-base">
                       </div>
                       <fieldset class="min-w-0">
-                        <legend class="text-xs font-bold uppercase text-blue-900">Available times · IST</legend>
+                        <legend class="text-xs font-bold uppercase text-blue-900">{{ androidApp && !appointment.doctorId ? "Preferred time" : "Available times" }} · IST</legend>
                         @if (loadingRescheduleSlots()) {
                           <div class="mt-1 flex min-h-11 items-center rounded-lg border border-blue-200 bg-white px-3 text-sm text-blue-700" role="status">Checking open times...</div>
                         } @else if (rescheduleAvailabilityError()) {
@@ -164,11 +164,11 @@
                             }
                           </div>
                         } @else {
-                          <p class="ui-caption mt-2" role="status">No open times on this date. Choose another date.</p>
+                          <p class="ui-caption mt-2" role="status">{{ androidApp ? 'No other times to request. Choose another date.' : 'No open times on this date. Choose another date.' }}</p>
                         }
                       </fieldset>
                     </fieldset>
-                    <p class="mt-3 text-xs leading-5 text-blue-900">Changing the time creates a new pending request for clinic confirmation.</p>
+                    <p class="mt-3 text-xs leading-5 text-blue-900">{{ androidApp && !appointment.doctorId ? 'Availability is unverified. The clinic must confirm your new time.' : 'Changing the time creates a new pending request for clinic confirmation.' }}</p>
                     @if (rescheduleSaveError()) { <p role="alert" class="ui-alert ui-alert-danger mt-3">{{ rescheduleSaveError() }}</p> }
                     <div class="mt-4 grid gap-2 sm:flex sm:flex-wrap">
                       <button type="submit" [disabled]="mutatingId() !== null || loadingRescheduleSlots() || rescheduleForm.invalid || !!rescheduleAvailabilityError() || !rescheduleSlots().includes(rescheduleForm.controls.time.value)" class="ui-btn ui-btn-primary">{{ mutatingId() === appointment.id ? 'Saving...' : 'Save request' }}</button>
