@@ -11,6 +11,13 @@
     @if (!ready()) {
       <p role="status" class="ui-body">Checking your session…</p>
     } @else {
+      @if (auth.mobileCheckFailed?.() && !workSignIn() && accountType() === 'patient' &&
+          !auth.isAuthenticated && !loginForm()?.resetting() && !loginForm()?.accountCreated() && !loginForm()?.form?.dirty) {
+        <div role="status" class="ui-alert">
+          <p>Couldn’t check mobile sign-in. The server may still be starting.</p>
+          <button type="button" class="ui-link min-h-12" [disabled]="loginForm()?.busy()" (click)="retrySignInCheck()">Retry mobile sign-in check</button>
+        </div>
+      }
       @if (showPatientChoice()) {
         <div class="flex flex-wrap items-center gap-x-2 text-sm">
           <span>{{ signup() ? 'Already registered?' : 'New patient?' }}</span>

@@ -18,6 +18,11 @@ export class LoginComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   readonly workSignIn = signal(false);
   private readonly android = inject(DOCUMENT).documentElement.hasAttribute('data-mdp-android');
+  retrySignInCheck(): void {
+    // Re-enter the guarded GET route. Never replay a sign-in, code request or booking.
+    if (this.android && !this.auth.isAuthenticated && !this.loginForm()?.busy()) window.location.reload();
+  }
+
   showPatientChoice() {
     return this.android && this.auth.publicMobile() && !this.auth.isAuthenticated &&
       (this.loginForm()?.usePhone() || this.loginForm()?.useRegistration());

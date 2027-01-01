@@ -48,6 +48,7 @@ export class AuthFacade {
   readonly currentUser = signal<PlatformUser | null>(null);
   readonly role = signal<AuthRole | null>(null);
   readonly ready = signal(false);
+  readonly mobileCheckFailed = signal(false);
   readonly authReady = new Promise<void>(resolve => { this.resolveReady = resolve; });
 
   constructor() {
@@ -397,10 +398,12 @@ export class AuthFacade {
       body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(30_000),
     }).catch(error => {
+      if (this.android && path === '/api/auth/refresh') this.mobileCheckFailed.set(true);
       if (signup) throw unconfirmed();
       throw error;
     });
     if (path === '/api/auth/refresh' && this.android) {
+      this.mobileCheckFailed.set(response.redirected || (!response.ok && response.status !== 401));
       this.discoverMobile(response);
     }
     const data = await response.json().catch(() => ({})) as AuthResponse & { code?: string; message?: string };
