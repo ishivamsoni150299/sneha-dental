@@ -141,6 +141,10 @@ export class PatientAppointmentsComponent implements OnInit {
 
   async loadSession(): Promise<void> {
     if (this.loading() || this.mutatingId()) return;
+    if (this.androidApp) {
+      this.closeReschedule();
+      this.closeCancel();
+    }
     const check = this.checking;
     this.visitNotice.set(check ? 'Checking your visit…' : '');
     this.loading.set(true);
@@ -167,8 +171,14 @@ export class PatientAppointmentsComponent implements OnInit {
       this.appointments.set(session.appointments);
       this.step.set('appointments');
     } catch (error) {
+      if (this.androidApp) {
+        this.appointments.set([]);
+        this.accountLabel.set('');
+        this.closeReschedule();
+        this.closeCancel();
+      }
       this.visitNotice.set('');
-      this.error.set(check ? 'Could not verify the change. Refresh to check before trying again.' : this.errorMessage(error));
+      this.error.set(check ? 'Could not verify the change. Refresh to check before trying again.' : this.androidApp ? 'Visits unavailable. Check your connection and try again.' : this.errorMessage(error));
     } finally {
       this.loading.set(false);
     }

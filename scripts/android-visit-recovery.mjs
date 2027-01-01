@@ -15,7 +15,7 @@ try {
    const timeout=AbortSignal.timeout.bind(AbortSignal);
    AbortSignal.timeout=ms=>timeout(ms===20000?500:ms);
   });
-  let reads=0,writes=0;
+  let reads=0,writes=0,second=false;
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   const visit={id:'v1',clinicId:'c1',doctorId:'d1',bookingRef:'FIXTURE-01',clinicName:'Example Dental',doctorName:'Dr Example',date,time:'10:00',status:'confirmed',consultationMode:'in_person'};
@@ -23,12 +23,13 @@ try {
    const request=route.request();
    const url=new URL(request.url()),path=url.pathname;
    if(url.origin!==origin)return route.abort();
-   if(path==='/api/auth/refresh')return route.fulfill({json:{user:{id:'demo',role:'patient',email:'demo@example.test'},accessToken:'fixture',expiresIn:3600}});
+   if(path==='/api/auth/refresh')return route.fulfill({json:{user:{id:second?'other':'demo',role:'patient',email:'demo@example.test'},accessToken:'fixture',expiresIn:3600}});
    if(path==='/api/patient/account/session'){
     reads++;
+    if(scenario==='stale'&&reads===3)return route.abort();
     if(reads===2&&scenario==='offline')return route.abort();
     if(reads>1&&scenario==='unauthorized')return route.fulfill({status:403,json:{}});
-    return route.fulfill({json:{profile:{accountLabel:'Synthetic'},appointments:[visit]}});
+    return route.fulfill({json:{profile:{accountLabel:'Synthetic'},appointments:second?[]:[visit]}});
    }
    if(path.endsWith('/slots'))return route.fulfill({json:['11:30']});
    if(path==='/api/patient/account/lookup'&&scenario==='oldLookup')return route.fulfill({json:{...visit,time:'10:00',status:'confirmed'}});
@@ -65,6 +66,21 @@ try {
   }
   assert.equal(writes,1);
   assert.equal(reads,scenario==='offline'?3:2);
+  if(scenario==='stale'){
+   // The server finishes after the first status read. A failed refresh must not leave writable stale cards.
+   Object.assign(visit,{time:'11:30',status:'pending'});
+   await page.getByText('Refresh',{exact:true}).click();
+   await page.locator('[role=alert]').first().waitFor();
+   assert.equal(await page.locator('[data-visit-change]').count(),0);
+   await page.reload();
+   await page.locator('.patient-visit-card').waitFor();
+   assert.match(await page.locator('.patient-visit-card').innerText(),/11:30/);
+   second=true;
+   await page.reload();
+   await page.getByText('No linked appointments yet').waitFor();
+   assert.doesNotMatch(await page.locator('body').innerText(),/Example Dental|11:30|Change unconfirmed/);
+   assert.equal(writes,1);
+  }
   assert.deepEqual(errors,[]);
   console.log('PASS',scenario);
   await page.close();

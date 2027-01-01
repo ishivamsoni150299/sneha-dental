@@ -26,13 +26,17 @@ try {
       window.Capacitor={Plugins:{App:{addListener(n,fn){if(n==='backButton') window.backPress=fn;},
         minimizeApp(){window.minimized=true;}}}};
     });
-    let lookups=0, search, stale=false;
+    let joins=0,lookups=0, search, stale=false;
     await page.route('**/*',route=>{
       const req=route.request();
       const {origin:host,pathname:path}=new URL(req.url());
       if(host!==origin)return route.abort();
       if(path==='/api/auth/refresh' && role==='guest')return route.fulfill({status:401,json:{}});
       if(path==='/api/auth/refresh')return route.fulfill({json:{user:{id:'demo',role,email:'demo@example.test'},accessToken:'fixture',expiresIn:3600}});
+      if(path==='/api/patient/account/appointments/v1/video/join'){
+        joins++;
+        return route.fulfill({status:joins===1?503:403,json:{message:'Room unavailable'}});
+      }
       if(req.method()!=='GET'){errors.push(path);return route.abort();}
       if(path==='/api/patient/account/session'){
         sessions++;
@@ -185,6 +189,17 @@ try {
       await menu.waitFor();
     }
     if(!baseline){
+      const join=page.getByRole('button',{name:'Join video call',exact:true});
+      await join.click();
+      const retryJoin=page.getByRole('button',{name:'Try again',exact:true});
+      await retryJoin.waitFor();
+      assert.equal(joins,1);
+      assert.ok(await retryJoin.evaluate(el=>el.closest('dialog').scrollWidth<=el.closest('dialog').clientWidth+1));
+      await retryJoin.click();
+      await page.waitForFunction(()=>document.querySelector('dialog[open] [role=alert]'));
+      assert.equal(joins,2);
+      await page.locator('dialog[open] [role=alert] button').first().click();
+      await join.waitFor();
       mode='unassigned';
       await page.goto(origin+'/appointments');
       await page.locator('[data-visit-change]').click();

@@ -9,7 +9,7 @@ const origin = 'https://mydentalplatform.com';
 const browser = await chromium.launch({ executablePath:process.env.CHROME_BIN,
   args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'] });
 try {
-  for (const [width,height] of [[360,740],[320,568],[844,390]]) {
+  for (const [width,height] of [[360,740],[320,568],[412,840],[844,390]]) {
     const page = await browser.newPage({viewport:{width,height},serviceWorkers:'block'});
     page.setDefaultTimeout(10000);
     const errors = [];
@@ -45,6 +45,7 @@ try {
     const button = name => page.getByRole('button',{name,exact:true});
     await button('Join test call').click();
     await page.locator('.prejoin').waitFor();
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     if(process.env.SHOTS) await page.screenshot({path:process.env.SHOTS+'-'+width+'.png'});
     if(process.env.BASELINE){ await page.close(); continue; }
     assert.equal(await button('Join call').count(),0);
@@ -60,6 +61,7 @@ try {
     await page.getByText(/Access denied.*Android Settings/).waitFor();
     assert.deepEqual(await page.evaluate(()=>window.media),[[true,true]]);
     assert.ok(await page.locator('.call-alert').evaluate(el=>el.scrollHeight <= el.clientHeight + 1));
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     if(process.env.SHOTS) await page.screenshot({path:process.env.SHOTS+'-denied-'+width+'.png'});
     await page.evaluate(()=>window.denial='NotFoundError');
     await button('Retry camera and mic').click();
