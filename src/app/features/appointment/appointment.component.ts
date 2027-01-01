@@ -31,7 +31,7 @@ import {
   normalizeTimeValue,
 } from '../../core/services/doctor.service';
 import { MarketplaceService } from '../../core/services/marketplace.service';
-import { formatLocalDateInput } from '../../core/utils/date-input';
+import { formatDateInTimeZone } from '../../core/utils/date-input';
 import { PatientAuthService } from '../../core/services/patient-auth.service';
 import { AnalyticsService } from '../../core/services/analytics.service';
 import { BookingOtpComponent } from '../../shared/components/booking-otp.component';
@@ -294,12 +294,11 @@ export class AppointmentComponent implements OnInit, OnChanges, OnDestroy {
   ];
 
   readonly quickDates = Array.from({ length: 3 }, (_, offset) => {
-    const date = new Date();
-    date.setDate(date.getDate() + offset);
+    const date = new Date(Date.now() + offset * 86400000);
     return {
-      value: formatLocalDateInput(date),
-      label: offset === 0 ? 'Today' : offset === 1 ? 'Tomorrow' : date.toLocaleDateString('en-IN', { weekday: 'short' }),
-      meta: date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }),
+      value: formatDateInTimeZone(date),
+      label: offset === 0 ? 'Today' : offset === 1 ? 'Tomorrow' : date.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short' }),
+      meta: date.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' }),
     };
   });
 
@@ -392,7 +391,7 @@ export class AppointmentComponent implements OnInit, OnChanges, OnDestroy {
     this.form.patchValue({ date: slot.date, time: '' }, { emitEvent: false });
     await this.refreshSlots();
     const time = normalizeTimeValue(slot.time);
-    if (this.preselectedSlot === slot && this.availableSlots().includes(time)) {
+    if (this.preselectedSlot === slot && this.timeSlots.includes(time)) {
       this.form.patchValue({ time });
       this.validateScheduleFields();
       if (!this.form.controls.service.value) this.form.patchValue({ service: 'Other / Not Sure' });
@@ -419,7 +418,7 @@ export class AppointmentComponent implements OnInit, OnChanges, OnDestroy {
     this.selectedDoctorId.set(doctorId);
     this.form.patchValue({ date }, { emitEvent: false });
     await this.refreshSlots();
-    if (this.selectedDoctorId() === doctorId && this.form.get('date')?.value === date && this.availableSlots().includes(time)) {
+    if (this.selectedDoctorId() === doctorId && this.form.get('date')?.value === date && this.timeSlots.includes(time)) {
       this.form.patchValue({ time });
     }
   }
@@ -508,9 +507,10 @@ export class AppointmentComponent implements OnInit, OnChanges, OnDestroy {
     // Show doctor's specific slots when available, else fallback
     const slots = this.availableSlots();
     if (this.doctorsLoading() || this.doctorLoadFailed()) return [];
-    if (this.selectedDoctorId() || this.doctorSchedulesRequired() || this.doctors().length) return slots;
+    const scheduled = this.selectedDoctorId() || this.doctorSchedulesRequired() || this.doctors().length;
     const date = String(this.form.get('date')?.value ?? '');
-    return date ? filterBookableSlots(date, this.fallbackSlots) : this.fallbackSlots;
+    const options = scheduled ? slots : this.fallbackSlots;
+    return date ? filterBookableSlots(date, options) : options;
   }
 
   get selectedServiceLabel(): string {
@@ -553,7 +553,7 @@ export class AppointmentComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   get minDate() {
-    return formatLocalDateInput();
+    return formatDateInTimeZone(new Date());
   }
 
   isInvalid(field: string) {

@@ -7,7 +7,9 @@ import {resolve,sep} from 'node:path';
 const root=resolve(process.argv[2] || 'dist/android');
 const origin='https://mydentalplatform.com';
 const clinicDay=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata'});
-const date=offset=>clinicDay.format(new Date(Date.now()+offset*86400000));
+const boundary=!!process.env.IST_BOUNDARY;
+const instant=Date.parse("2027-12-31T18:29:00Z");
+const date=offset=>clinicDay.format(new Date((boundary?instant:Date.now())+offset*86400000));
 const visit={id:'v1',bookingRef:'FIXTURE-01',clinicName:'Example Dental',doctorName:'Dr. Example',
   doctorId:'d1',clinicId:'c1',clinicPhone:'+910000000000',clinicAddress:'Test Avenue',
   consultationMode:'video',date:date(3),time:'10:00',status:'confirmed',service:'Checkup'};
@@ -15,8 +17,8 @@ const records=[{...visit,id:'v3',status:'completed',date:date(-2),clinicName:'Pa
   {...visit,id:'v2',status:'pending',date:date(5),clinicName:'Later Clinic',consultationMode:'in_person'},visit];
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});
 try {
-  for(const width of [412,320,740,360]){
-    const page=await browser.newPage({viewport:{width,height:width===740?360:740},serviceWorkers:'block',isMobile:true,reducedMotion:'reduce'});
+  for(const width of boundary?[360]:[412,320,740,360]){
+    const page=await browser.newPage({timezoneId:boundary?"UTC":undefined,viewport:{width,height:width===740?360:740},serviceWorkers:'block',isMobile:true,reducedMotion:'reduce'});
     page.setDefaultTimeout(9000);
     let mode='visits',role='patient',sessions=0;
     const errors=[];
@@ -27,6 +29,7 @@ try {
         minimizeApp(){window.minimized=true;}}}};
     });
     let joins=0,lookups=0, search, stale=false;
+    let from;
     await page.route('**/*',route=>{
       const req=route.request();
       const {origin:host,pathname:path}=new URL(req.url());
@@ -37,6 +40,12 @@ try {
         joins++;
         return route.fulfill({status:joins===1?503:403,json:{message:'Room unavailable'}});
       }
+      if(boundary && path==='/api/public/appointments/hold-slot' && req.method()==='POST'){
+        assert.equal(req.postDataJSON().date,date(1));
+        assert.equal(req.postDataJSON().time,'19:00');
+        return route.fulfill({headers:{Date:new Date(instant).toUTCString()},json:{holdToken:'fixture',expiresAt:new Date(instant+600000).toISOString()}});
+      }
+      if(boundary && path==='/api/public/appointments/hold-slot/fixture' && req.method()==='DELETE')return route.fulfill({status:204});
       if(req.method()!=='GET'){errors.push(path);return route.abort();}
       if(path==='/api/patient/account/session'){
         sessions++;
@@ -63,6 +72,7 @@ try {
       }
       if(path.endsWith('/availability')){
         lookups++;
+        from=new URL(req.url()).searchParams.get('from');
         const slug=path.split('/').at(-2);
         if(slug==='offline')return route.fulfill({status:503,json:{}});
         return route.fulfill({json:{dentistSlug:slug,timezone:'Asia/Kolkata',days:[{date:date(1),slots:stale||slug==='none'?[]:[
@@ -88,6 +98,39 @@ try {
     await page.locator('#mili-command').waitFor();
     await snap('guest');
     const direct=page.locator('#mili-command');
+    if(boundary){
+      for(const [when,offset,elapsed] of [['2028-01-01',1,0],['tomorrow',1,0],['today',1,120000],['02/01/2028',2,120000]]){
+        await page.clock.setFixedTime(new Date(instant+elapsed));
+        await page.goto(origin+'/mili');
+        from=undefined;
+        const video=when!=='tomorrow';
+        await direct.fill('Book a '+(video?'video':'in-clinic')+' appointment with Dr Example on '+when+' at 7 pm in Noida');
+        const read=page.waitForResponse(r=>r.url().includes('/availability?'));
+        await direct.press('Enter');
+        await read;
+        console.log(when,from);
+        assert.equal(from,date(offset));
+        if(offset===1){
+          await page.locator('.care-time').filter({hasText:video?/Video.*7:00/:/7:00/}).waitFor();
+          await page.getByRole('button',{name:'Continue with this time'}).click();
+          await page.locator('app-mili-booking .selected-time').waitFor();
+          assert.match(await page.locator('.selected-time').innerText(),/1 Jan.*7:00/);
+          if(!video){await page.getByText('Your details',{exact:true}).first().waitFor();continue;}
+          await page.getByRole('region',{name:'Sign in to continue'}).waitFor();
+        }else assert.equal(await page.locator('.selected-time').count(),0);
+      }
+      for(const invalid of ['2027-12-31','31/02/2028']){
+        await page.goto(origin+'/mili');
+        const before=lookups;
+        await direct.fill('Book a dentist in Noida on '+invalid);
+        await direct.press('Enter');
+        await page.getByText(/Choose today or a future date/).waitFor();
+        assert.equal(lookups,before);
+      }
+      assert.deepEqual(errors,[]);
+      await page.close();
+      continue;
+    }
     if(baseline) {
       assert.equal(await direct.count(),0);
       await page.close();

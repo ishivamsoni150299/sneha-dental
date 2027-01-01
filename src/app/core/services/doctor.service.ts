@@ -1,3 +1,4 @@
+import { formatDateInTimeZone } from '../utils/date-input';
 import { Injectable, inject } from '@angular/core';
 import { ClinicConfigService } from './clinic-config.service';
 import { AuthenticatedApiService } from './authenticated-api.service';
@@ -86,33 +87,16 @@ export function normalizeTimeValue(time: string): string {
   return `${String(hours).padStart(2, '0')}:${minutes}`;
 }
 
-function toTimeMinutes(value: string): number | null {
-  const normalized = normalizeTimeValue(value);
-  if (!/^\d{2}:\d{2}$/.test(normalized)) return null;
-
-  const [hours, minutes] = normalized.split(':').map(Number);
-  return hours * 60 + minutes;
-}
-
 export function isPastDate(date: string, now = new Date()): boolean {
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const selected = new Date(`${date}T00:00:00`);
-  return selected.getTime() < today.getTime();
+  return date < formatDateInTimeZone(now);
 }
 
 export function isBookableDateTime(date: string, time: string, now = new Date()): boolean {
   if (!date || !time) return false;
-  if (isPastDate(date, now)) return false;
-
-  const selected = new Date(`${date}T00:00:00`);
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  if (selected.getTime() > today.getTime()) return true;
-
-  const slotMinutes = toTimeMinutes(time);
-  if (slotMinutes == null) return false;
-
-  const nowMinutes = now.getHours() * 60 + now.getMinutes();
-  return slotMinutes >= nowMinutes;
+  const slot = normalizeTimeValue(time);
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(slot)) return false;
+  // Indian clinics use IST even when the device or server is in a different zone.
+  return Date.parse(`${date}T${slot}:00+05:30`) > now.getTime();
 }
 
 export function filterBookableSlots(date: string, slots: string[], now = new Date()): string[] {

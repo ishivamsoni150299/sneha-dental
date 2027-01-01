@@ -1,3 +1,4 @@
+import { formatDateInTimeZone } from '../../../core/utils/date-input';
 import { Component, DestroyRef, ElementRef, HostListener, NgZone, PLATFORM_ID, ViewChild, computed, effect, inject, input, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -205,6 +206,15 @@ export class PlatformAgentComponent {
     if (this.finding() && !this.bookingCard?.selected() && !this.bookingSent() && !this.busy() && trimmed) {
       const criteria = careRequest(trimmed, this.bookingCard?.applied ?? this.pendingSearch);
       this.input = '';
+      if (criteria.date && (!Number.isFinite(Date.parse(criteria.date)) ||
+          new Date(criteria.date).toISOString().slice(0,10) !== criteria.date ||
+          criteria.date < formatDateInTimeZone(new Date()))) {
+        this.pendingSearch = { ...criteria, date: '' };
+        this.result.set(null);
+        const message = 'Choose today or a future date in India (DD/MM/YYYY).';
+        this.error.set(message);
+        return message;
+      }
       this.pendingSearch = criteria;
       if (!criteria.locality && !criteria.video && !criteria.dentist) {
         const message = 'Which city or area?';
