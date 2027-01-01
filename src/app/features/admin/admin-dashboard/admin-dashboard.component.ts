@@ -128,6 +128,27 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   async saveReschedule() {
     const appt = this.rescheduleTarget();
     if (!appt?.id || this.rescheduleSaving() || !this.rescheduleSlots().includes(this.rescheduleTime)) return;
+    if (this.android) {
+      if (this.loading() || this.syncFailed() || this.updatingId()) return;
+      this.unsubscribeAppointments?.();
+      this.updatingId.set(appt.id);
+      this.rescheduleSaving.set(true);
+      this.actionSuccess.set(null);
+      this.actionError.set(null);
+      const doctorId = this.rescheduleDoctorId || null;
+      this.pendingMove = { id: appt.id, date: this.rescheduleDate, time: this.rescheduleTime, doctorId, status: appt.status };
+      try {
+        await this.appointmentService.reschedule(appt.id, this.rescheduleDate, this.rescheduleTime, doctorId, appt.updatedAt);
+      } catch {
+        // A stale revision or a lost response both require a new read, never a replay.
+      } finally {
+        this.rescheduleSaving.set(false);
+        this.closeReschedule();
+        this.updatingId.set(null);
+        this.startRealtimeSync();
+      }
+      return;
+    }
     this.rescheduleSaving.set(true);
     this.rescheduleError.set('');
     try {
@@ -526,6 +547,17 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
         this.syncFailed.set(false);
         if (this.android) this.reconcileVisitActions(appointments);
         this.appointments.set(appointments);
+        const move = this.pendingMove;
+        if (move) {
+          this.pendingMove = undefined;
+          const current = appointments.find(row => row.id === move.id);
+          if (current && current.date === move.date && current.time === move.time &&
+              (current.doctorId ?? null) === move.doctorId && current.status === move.status) {
+            this.setSuccess('Current time verified.');
+          } else {
+            this.setError('Move not verified. Check the latest visit before trying again.');
+          }
+        }
         const change = this.pendingStatus;
         if (change) {
           this.pendingStatus = undefined;
@@ -579,6 +611,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     await this.transition(appt, 'no_show', `${appt.name} marked as no-show.`);
   }
 
+  private pendingMove?: { id: string; date: string; time: string; doctorId: string | null; status: Appointment['status'] };
   private pendingStatus?: Pick<Appointment, 'id' | 'date' | 'time' | 'status'>;
 
   private async saveMobileStatus(appt: Appointment, status: Parameters<AppointmentService['setStatus']>[1], reason?: string) {

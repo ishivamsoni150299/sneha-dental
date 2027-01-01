@@ -156,6 +156,7 @@
 
         <section class="visit-detail-actions" aria-label="Appointment actions">
           <p class="text-sm font-semibold text-ui-ink">{{ formatDate(detailAppt()!.date) }} · {{ formatSlotDisplay(detailAppt()!.time) }} IST</p>
+          @if (android && detailAppt()!.doctorName) { <p class="text-sm break-words">{{ detailAppt()!.doctorName }}</p> }
           @if (actionError()) { <p role="alert" class="ui-alert ui-alert-danger">{{ actionError() }}</p> }
           @if (actionSuccess()) { <p role="status" class="ui-alert ui-alert-success">{{ actionSuccess() }}</p> }
           @if (android && loading()) {

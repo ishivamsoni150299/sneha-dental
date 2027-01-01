@@ -494,10 +494,10 @@ export class AppointmentService {
   }
 
   /** Save clinical record fields (notes, treatment, payment). Strips undefined. */
-  async reschedule(id: string, date: string, time: string, doctorId: string | null): Promise<void> {
+  async reschedule(id: string, date: string, time: string, doctorId: string | null, expectedUpdatedAt?: string): Promise<void> {
     const response = await this.api.fetch(`/api/clinics/current/appointments/${encodeURIComponent(id)}/reschedule`, {
       method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ date, time, doctorId }),
+      body: JSON.stringify({ date, time, doctorId, expectedUpdatedAt }),
     });
     if (!response.ok) throw await this.error(response, 'Could not reschedule appointment.');
   }

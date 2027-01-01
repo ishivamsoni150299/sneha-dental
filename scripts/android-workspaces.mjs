@@ -33,6 +33,8 @@ try {
     if(cancel)records[1].source='clinic_website';
     const version='2027-01-01T08:00:00.123456Z';
     if(scenario==='moved')Object.assign(records[1],{updatedAt:version,time:'11:00'});
+    const moving=scenario==='reschedule';
+    if(moving)Object.assign(records[1],{updatedAt:version,time:'11:00',doctorId:'first',doctorName:'Dr First',status:'pending'});
     const mutations=[];
     let release;
     const delayed=new Promise(resolve=>release=resolve);
@@ -63,6 +65,21 @@ try {
           contacts[3].status='read';
           return route.fulfill({status:204});
         }
+      }
+      if(moving && path==='/api/public/clinics/clinic/doctors'){
+        const schedule=Object.fromEntries('sun mon tue wed thu fri sat'.split(' ').map(day=>[day,{enabled:true,start:'09:00',end:'18:00'}]));
+        return route.fulfill({json:[{id:'first',name:'Dr First',available:true,schedule}]});
+      }
+      if(moving && path.endsWith('/slots'))return route.fulfill({json:['16:00']});
+      if(moving && req.method()==='PATCH' && path==='/api/clinics/current/appointments/visit1/reschedule'){
+        mutations.push(req.postDataJSON());
+        if(mutations.length===2 && width===360){
+          Object.assign(records[1],{updatedAt:'2027-01-01T10:00:00Z',time:'16:00'});
+          return route.abort();
+        }
+        Object.assign(records[1],{updatedAt:'2027-01-01T09:00:00Z'},width===320?{doctorId:'other',doctorName:'Dr Other'}:
+          width===360?{time:'14:30'}:{status:'confirmed'});
+        return route.fulfill({status:409,json:{}});
       }
       if(process.env.STATUS_LOSS && path==='/api/clinics/current/appointments/visit1/status' && req.method()==='PATCH'){
         const body=req.postDataJSON();
@@ -98,6 +115,7 @@ try {
       return file.startsWith(root+sep)&&existsSync(file)?route.fulfill({path:file}):route.abort();
     });
     if(process.env.CLINIC_SYNC || process.env.STATUS_LOSS)await page.clock.install();
+    if(moving)await page.clock.setFixedTime(new Date(today+'T08:00:00'));
     await page.goto(origin+(dentist?'/professional/workspace':'/business/clinic/dashboard'));
     const target=dentist?page.getByRole('button',{name:'Confirm',exact:true}).first():page.getByRole('button',{name:'View appointment details for Example 1'}).first();
     await target.waitFor();
@@ -110,6 +128,36 @@ try {
       const nextRead=page.waitForRequest(r=>new URL(r.url()).pathname==='/api/clinics/current/appointments');
       await page.clock.fastForward(16000);
       await nextRead;
+      if(moving){
+        await drawer.getByText('More actions').click();
+        await drawer.getByText('Change date or time').click();
+        await page.locator('input[name=reschedule-time] + span').click();
+        await page.getByText('Save new time',{exact:true}).evaluate(el=>{el.click();el.click()});
+        await drawer.getByText(/Move not verified/).waitFor();
+        release();
+        await page.waitForTimeout(250);
+        assert.deepEqual(mutations,[{doctorId:'first',time:'16:00',date:today,expectedUpdatedAt:version}]);
+        assert.match(await drawer.innerText(),width===320?/Dr Other/:width===360?/2:30|14:30/:/Confirmed/);
+        assert.equal(await confirm.count(),0);
+        assert.ok(await drawer.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+        await drawer.getByText('Review actions',{exact:true}).press('Enter');
+        assert.equal(mutations.length,1);
+        assert.deepEqual(errors,[]);
+        if(width===360){
+          const more=drawer.getByText('Change date or time');
+          if(!await more.isVisible())await drawer.getByText('More actions').click();
+          await more.click();
+          await page.locator('input[name=reschedule-time] + span').click();
+          await page.getByText('Save new time',{exact:true}).click();
+          await drawer.getByText('Current time verified.').waitFor();
+          assert.match(await drawer.innerText(),/4:00|16:00/);
+          assert.equal(mutations.length,2);
+          assert.equal(mutations[1].expectedUpdatedAt,'2027-01-01T09:00:00Z');
+        }
+        console.log('PASS move',width);
+        await page.close();
+        continue;
+      }
       const decline=width===320;
       let submit=confirm;
       if(decline||cancel){
