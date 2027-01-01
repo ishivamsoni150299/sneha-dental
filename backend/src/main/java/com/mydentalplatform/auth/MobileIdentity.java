@@ -33,16 +33,42 @@ final class MobileIdentity {
         @Override public String toString() { return "[mobile operation]"; }
     }
 
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(MobileIdentity.class);
+    // Fixed categories only. Never include identifiers, exception messages or provider payloads.
+    enum Dispatch { QUEUE_REJECTED, QUEUE_EXPIRED, SOURCE_ERROR, SUSPENDED, CAP, RATE_LIMIT, INELIGIBLE,
+        RESERVED, RESERVATION_ERROR, POST_RESERVE_ERROR, PAUSED_AFTER_RESERVE, PROVIDER_ERROR,
+        RECEIPT_ERROR, RECEIPT_STALE, RECEIPT_STORED }
+
+    static void diagnostic(Dispatch category) {
+        LOG.warn("Mobile dispatch category={}", category);
+    }
+
+    void dispatchQueued(Operation op, String ip, long ageNanos) {
+        if (ageNanos >= java.util.concurrent.TimeUnit.SECONDS.toNanos(8)) {
+            diagnostic(Dispatch.QUEUE_EXPIRED);
+            return;
+        }
+        byte[] source;
+        try { source = store.key("source:"+ip); }
+        catch (RuntimeException ignored) { diagnostic(Dispatch.SOURCE_ERROR); return; }
+        dispatch(op,source);
+    }
+
     boolean open() {
-        return store.active() && db.queryForObject("""
+        return store.active() && withinBudget();
+    }
+
+    private boolean withinBudget() {
+        return db.queryForObject("""
             select count(*) from patient_sms_attempt where spent_at>clock_timestamp()-interval '30 days'
             """,Integer.class)<cap;
     }
 
     // Shared transaction lock also serializes the first spend on an empty database.
-    private Boolean reserve(Operation op,byte[] source) {
+    private Dispatch reserve(Operation op,byte[] source) {
         db.query("select pg_advisory_xact_lock(4512003314)",(rs,n)->true);
-        if (!open()) return false;
+        if (!store.active()) return Dispatch.SUSPENDED;
+        if (!withinBudget()) return Dispatch.CAP;
         db.update("delete from patient_sms_attempt where spent_at<=clock_timestamp()-interval '30 days'");
         db.update("delete from patient_mobile_challenge where issued_at<=clock_timestamp()-interval '5 minutes'");
         byte[] phone=store.phoneKey(op.phone());
@@ -51,7 +77,7 @@ final class MobileIdentity {
                 or count(*) filter(where phone_key=?)>=3 or count(*) filter(where source_key=?)>=6
                 or count(*) filter(where spent_at>clock_timestamp()-interval '1 hour')>=8
             from patient_sms_attempt where spent_at>clock_timestamp()-interval '24 hours'
-            """,Boolean.class,phone,phone,source))) return false;
+            """,Boolean.class,phone,phone,source))) return Dispatch.RATE_LIMIT;
         var match=db.query("""
             select m.user_id,m.binding from patient_mobile m join users u on u.id=m.user_id
             where m.phone_key=? and m.revoked_at is null and u.role='patient' and u.enabled
@@ -60,7 +86,7 @@ final class MobileIdentity {
             """,(rs,n)->new Claim(rs.getObject(1,UUID.class),rs.getObject(2,UUID.class),null),phone);
         UUID user=null, binding=null, family=null;
         if (op.purpose().equals("login")) {
-            if (match.size()!=1) return false;
+            if (match.size()!=1) return Dispatch.INELIGIBLE;
             user=match.getFirst().user();
             binding=match.getFirst().binding();
         } else {
@@ -68,7 +94,7 @@ final class MobileIdentity {
                 user=op.actor().user();
                 family=op.actor().family();
             }
-            if (conflict(op.phone(),phone,user)) return false;
+            if (conflict(op.phone(),phone,user)) return Dispatch.INELIGIBLE;
         }
         db.update("""
             insert into patient_mobile_challenge(phone_key,challenge,client_key,purpose,owner_id,family,binding)
@@ -77,7 +103,7 @@ final class MobileIdentity {
             binding=excluded.binding,provider_id=null,issued_at=clock_timestamp(),attempts=0,attempt_id=null,consumed=false
             """,phone,op.id(),store.key("browser:"+op.client()),op.purpose(),user,family,binding);
         db.update("insert into patient_sms_attempt(challenge,phone_key,source_key) values (?,?,?)",op.id(),phone,source);
-        return true;
+        return Dispatch.RESERVED;
     }
 
     private boolean conflict(String number,byte[] key,UUID owner) {
@@ -90,16 +116,29 @@ final class MobileIdentity {
     }
 
     void dispatch(Operation op,byte[] source) {
+        Dispatch failure = Dispatch.RESERVATION_ERROR;
         try {
-            if (!Boolean.TRUE.equals(tx.execute(status->reserve(op,source))) || !store.active()) return;
+            Dispatch result = tx.execute(status->reserve(op,source));
+            if (result != Dispatch.RESERVED) {
+                diagnostic(result == null ? failure : result);
+                return;
+            }
+            failure = Dispatch.POST_RESERVE_ERROR;
+            if (!store.active()) { diagnostic(Dispatch.PAUSED_AFTER_RESERVE); return; }
             int remaining=cap-db.queryForObject("select count(*) from patient_sms_attempt where spent_at>now()-interval '30 days'",Integer.class);
             if (remaining<=5) org.slf4j.LoggerFactory.getLogger(MobileIdentity.class).warn("Patient SMS budget low. Remaining reservations {}",remaining);
+            failure = Dispatch.PROVIDER_ERROR;
             String request=provider.send(op.phone());
-            db.update("""
+            failure = Dispatch.RECEIPT_ERROR;
+            int stored = db.update("""
                 update patient_mobile_challenge set provider_id=? where challenge=? and not consumed
                 and issued_at>clock_timestamp()-interval '5 minutes'
                 """,request,op.id());
-        } catch (RuntimeException ignored) { /* No automatic provider retry or refund after ambiguous delivery. */ }
+            if (stored == 0) diagnostic(Dispatch.RECEIPT_STALE);
+            else LOG.info("Mobile dispatch category={}", Dispatch.RECEIPT_STORED);
+        } catch (RuntimeException ignored) {
+            diagnostic(failure); // Never retry or refund an ambiguous send.
+        }
     }
 
     // Called inside backup redemption. A proof in flight also checks binding under lock before login.

@@ -41,7 +41,7 @@ final class MobileAccessController implements WebMvcConfigurer {
     private final TransactionTemplate tx;
     private final Semaphore checking=new Semaphore(6);
     private final ExecutorService worker=new ThreadPoolExecutor(2,2,0,TimeUnit.SECONDS,new ArrayBlockingQueue<>(8),
-        Thread.ofPlatform().daemon().factory(),new ThreadPoolExecutor.DiscardPolicy());
+        Thread.ofPlatform().daemon().factory(),(task, executor) -> MobileIdentity.diagnostic(MobileIdentity.Dispatch.QUEUE_REJECTED));
 
     private static String required(String key) {
         String value=System.getenv(key);
@@ -201,9 +201,7 @@ final class MobileAccessController implements WebMvcConfigurer {
         UUID client=UUID.randomUUID(), id=UUID.randomUUID();
         var op=new MobileIdentity.Operation(purpose,phone,id,client,owner);
         long queued=System.nanoTime();
-        worker.execute(()->{
-            if (System.nanoTime()-queued<TimeUnit.SECONDS.toNanos(8)) identity.dispatch(op,store.key("source:"+ip));
-        });
+        worker.execute(() -> identity.dispatchQueued(op,ip,System.nanoTime()-queued));
         return ResponseEntity.accepted().cacheControl(CacheControl.noStore()).header(HttpHeaders.SET_COOKIE,cookie(client,310))
             .body(new Msg91PatientLogin.Accepted(id,300,60));
     }

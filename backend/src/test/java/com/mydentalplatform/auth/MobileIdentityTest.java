@@ -14,6 +14,40 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class MobileIdentityTest {
+    @Test void dispatchLogsOnlyFixedCategoriesAndNeverRetries() {
+        var logger=(ch.qos.logback.classic.Logger)org.slf4j.LoggerFactory.getLogger(MobileIdentity.class);
+        var events=new ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent>();
+        events.start();
+        logger.addAppender(events);
+        try {
+            var db=mock(JdbcTemplate.class);
+            var tx=mock(TransactionTemplate.class);
+            var store=mock(JdbcPhoneIdentityStore.class);
+            var widget=mock(Msg91Widget.class);
+            var mobile=new MobileIdentity(db,tx,store,widget,mock(ClinicLoginService.class),30);
+            var op=request("login","+919000000000");
+            mobile.dispatchQueued(op,"192.0.2.1",TimeUnit.SECONDS.toNanos(8));
+            verifyNoInteractions(tx,store,widget);
+            when(store.active()).thenReturn(true);
+            when(db.queryForObject(anyString(),eq(Integer.class))).thenReturn(1);
+            when(tx.execute(any())).thenReturn(MobileIdentity.Dispatch.INELIGIBLE, MobileIdentity.Dispatch.CAP,
+                MobileIdentity.Dispatch.RESERVED).thenThrow(new IllegalStateException("sensitive DB error"));
+            when(widget.send(anyString())).thenThrow(new IllegalStateException("sensitive provider error"));
+            for(int i=0;i<4;i++)mobile.dispatch(op,new byte[32]);
+            verify(widget,times(1)).send(anyString());
+            assertEquals(List.of("QUEUE_EXPIRED","INELIGIBLE","CAP","PROVIDER_ERROR","RESERVATION_ERROR")
+                .stream().map(c->"Mobile dispatch category="+c).toList(),
+                events.list.stream().map(e->e.getFormattedMessage()).toList());
+            for(var event:events.list) {
+                assertNull(event.getThrowableProxy());
+                assertEquals(1,event.getArgumentArray().length);
+                assertInstanceOf(MobileIdentity.Dispatch.class,event.getArgumentArray()[0]);
+            }
+        } finally {
+            logger.detachAppender(events);
+            events.stop();
+        }
+    }
     private static MobileIdentity.Operation request(String purpose,String phone) {
         return new MobileIdentity.Operation(purpose,phone,UUID.randomUUID(),UUID.randomUUID(),null);
     }
