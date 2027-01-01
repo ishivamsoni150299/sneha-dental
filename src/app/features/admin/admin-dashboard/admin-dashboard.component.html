@@ -158,7 +158,9 @@
           <p class="text-sm font-semibold text-ui-ink">{{ formatDate(detailAppt()!.date) }} · {{ formatSlotDisplay(detailAppt()!.time) }} IST</p>
           @if (actionError()) { <p role="alert" class="ui-alert ui-alert-danger">{{ actionError() }}</p> }
           @if (actionSuccess()) { <p role="status" class="ui-alert ui-alert-success">{{ actionSuccess() }}</p> }
-          @if (android && syncFailed()) {
+          @if (android && loading()) {
+            <p role="status">Checking appointment status…</p>
+          } @else if (android && syncFailed()) {
             <p role="alert">Last known details. Refresh before taking action.</p>
             <button type="button" class="ui-btn ui-btn-primary" [disabled]="loading()" (click)="loadAppointments()">Refresh visit</button>
           } @else if (android && visitChanged()) {
@@ -428,7 +430,7 @@
             {{ loadingContacts() ? 'Refreshing…' : contactsFailed() ? 'Retry' : 'Refresh enquiries' }}
           </button>
         } @else {
-        <button type="button" (click)="loadAppointments()" [disabled]="loading()" aria-label="Refresh appointments" class="ui-btn ui-btn-secondary ui-btn-sm">Refresh</button>
+        <button type="button" (click)="loadAppointments()" [disabled]="loading() || (android && !!updatingId())" aria-label="Refresh appointments" class="ui-btn ui-btn-secondary ui-btn-sm">Refresh</button>
         }
       </div>
       <nav class="dashboard-sections" aria-label="Appointment sections">

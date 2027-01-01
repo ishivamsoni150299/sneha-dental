@@ -455,7 +455,9 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     void this.loadContacts();
   }
 
+  private destroyed = false;
   ngOnDestroy() {
+    this.destroyed = true;
     this.unsubscribeAppointments?.();
     if (this.errorTimer)   clearTimeout(this.errorTimer);
     if (this.successTimer) clearTimeout(this.successTimer);
@@ -515,6 +517,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
    * patient books or an admin changes a status. It is torn down on destroy.
    */
   startRealtimeSync() {
+    if (this.destroyed || (this.android && this.updatingId())) return;
     this.unsubscribeAppointments?.();
     this.loading.set(true);
     this.unsubscribeAppointments = this.appointmentService.subscribeToAppointments(
@@ -523,6 +526,16 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
         this.syncFailed.set(false);
         if (this.android) this.reconcileVisitActions(appointments);
         this.appointments.set(appointments);
+        const change = this.pendingStatus;
+        if (change) {
+          this.pendingStatus = undefined;
+          const current = appointments.find(row => row.id === change.id);
+          if (current?.status === change.status && current.date === change.date && current.time === change.time) {
+            this.setSuccess('Current status: ' + this.statusLabel(current.status) + '.');
+          } else {
+            this.setError('Change not verified. Review the latest appointment before trying again.');
+          }
+        }
         this.loading.set(false);
       },
       () => {
@@ -566,8 +579,30 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     await this.transition(appt, 'no_show', `${appt.name} marked as no-show.`);
   }
 
+  private pendingStatus?: Pick<Appointment, 'id' | 'date' | 'time' | 'status'>;
+
+  private async saveMobileStatus(appt: Appointment, status: Parameters<AppointmentService['setStatus']>[1], reason?: string) {
+    if (!appt.id || this.updatingId() || this.loading() || this.syncFailed() || !this.appointments().some(row => row.id === appt.id && row.status === appt.status && row.date === appt.date && row.time === appt.time)) return;
+    // Invalidate even a poll which started before the user tapped.
+    this.unsubscribeAppointments?.();
+    this.actionError.set(null);
+    this.actionSuccess.set(null);
+    this.updatingId.set(appt.id);
+    this.pendingStatus = {id:appt.id, date:appt.date, time:appt.time, status};
+    try {
+      await this.appointmentService.setStatus(appt.id, status, reason);
+    } catch {
+      // A lost reply is inconclusive. Only the next authenticated list can verify status.
+    } finally {
+      this.updatingId.set(null);
+      this.dismissCancel();
+      this.startRealtimeSync();
+    }
+  }
+
   private async transition(appt: Appointment, status: 'confirmed' | 'checked_in' | 'completed' | 'no_show' | 'cancelled', successMsg: string) {
     if (this.updatingId() || !appt.id) return;
+    if (this.android) return this.saveMobileStatus(appt, status);
     this.updatingId.set(appt.id!);
     this.actionError.set(null);
     try {
@@ -606,6 +641,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     const appt = this.cancelTarget();
     const reason = this.cancelReason();
     if (!appt?.id || !reason || this.updatingId()) return;
+    if (this.android) return this.saveMobileStatus(appt, this.isDeclineTarget(appt) ? 'declined' : 'cancelled', reason);
     this.cancelError.set(null);
     this.updatingId.set(appt.id!);
     this.actionError.set(null);

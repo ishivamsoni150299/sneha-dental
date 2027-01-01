@@ -22,11 +22,18 @@ const longQueue=Array.from({length:200},(_,i)=>{
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});
 try {
   for(const width of [360,320,412]) for(const dentist of [true,false]){
-    if(process.env.CLINIC_SYNC && dentist)continue;
+    if((process.env.CLINIC_SYNC || process.env.STATUS_LOSS) && dentist)continue;
     const role=dentist?'dentist':'clinic-admin';
     const page=await browser.newPage({viewport:{width,height:740},isMobile:true,serviceWorkers:'block',reducedMotion:'reduce'});
     page.setDefaultTimeout(10000);
     const errors=[];
+    const scenario=process.env.STATUS_LOSS;
+    if(['role','unchanged'].includes(scenario) && width!==360)continue;
+    const cancel=scenario && width===412;
+    if(cancel)records[1].source='clinic_website';
+    const mutations=[];
+    let release;
+    const delayed=new Promise(resolve=>release=resolve);
     let contactMode='ok', writes=0;
     const contacts=Array.from({length:200},(_,i)=>({
       id:String(i),name:'Sample '+String(i).padStart(3,'0'),phone:'0000000000',
@@ -55,6 +62,16 @@ try {
           return route.fulfill({status:204});
         }
       }
+      if(process.env.STATUS_LOSS && path==='/api/clinics/current/appointments/visit1/status' && req.method()==='PATCH'){
+        const body=req.postDataJSON();
+        mutations.push(body);
+        if(scenario==='role'){
+          currentRole='patient';
+          return route.fulfill({status:401,json:{}});
+        }
+        if(scenario!=='unchanged')records[1].status=body.status;
+        return route.abort();
+      }
       if(req.method()!=='GET'){errors.push(path);return route.abort();}
       if(path.endsWith('/video/waiting'))return route.fulfill({json:mode==='waiting'?[{appointmentId:'visit0',connectionId:'fixture',time:'10:00'}]:[]});
       if(path==='/api/providers/me')return route.fulfill({json:{verificationStatus:'verified',locations:[]}});
@@ -63,6 +80,10 @@ try {
         reads++;
         if(dentist!==path.startsWith('/api/providers/'))errors.push('wrong role');
         if(mode==='error')return route.fulfill({status:503,json:{message:'Fixture error'}});
+        if(process.env.STATUS_LOSS && reads===2){
+          const previous=structuredClone(records);
+          return delayed.then(()=>route.fulfill({json:previous}));
+        }
         const pending=url.searchParams.get('view')==='pending';
         return route.fulfill({json:mode==='empty'?[]:(mode==='long'?longQueue:records).filter(v=>!pending||v.status==='pending')});
       }
@@ -70,11 +91,60 @@ try {
       const file=resolve(root,req.isNavigationRequest()?'index.html':path.slice(1));
       return file.startsWith(root+sep)&&existsSync(file)?route.fulfill({path:file}):route.abort();
     });
-    if(process.env.CLINIC_SYNC)await page.clock.install();
+    if(process.env.CLINIC_SYNC || process.env.STATUS_LOSS)await page.clock.install();
     await page.goto(origin+(dentist?'/professional/workspace':'/business/clinic/dashboard'));
     const target=dentist?page.getByRole('button',{name:'Confirm',exact:true}).first():page.getByRole('button',{name:'View appointment details for Example 1'}).first();
     await target.waitFor();
     await page.evaluate(()=>document.fonts.ready);
+    if(process.env.STATUS_LOSS){
+      const drawer=page.getByRole('dialog',{name:'Appointment details'});
+      await page.locator('.review-request button').click();
+      const confirm=drawer.getByRole('button',{name:'Confirm appointment'});
+      await confirm.waitFor();
+      const nextRead=page.waitForRequest(r=>new URL(r.url()).pathname==='/api/clinics/current/appointments');
+      await page.clock.fastForward(16000);
+      await nextRead;
+      const decline=width===320;
+      let submit=confirm;
+      if(decline||cancel){
+        const label=cancel?'Cancel appointment':'Decline request';
+        await drawer.getByText('More actions').click();
+        await drawer.getByText(label,{exact:true}).click();
+        await page.locator('input[name=cancelReason]').first().check({force:true});
+        submit=page.getByRole('dialog').filter({has:page.locator('[name=cancelReason]')}).getByRole('button',{name:label});
+      }
+      await submit.evaluate(el=>{el.click();el.click()});
+      await page.waitForTimeout(500);
+      release();
+      await page.waitForTimeout(300);
+      if(scenario==='role'){
+        assert.equal(mutations.length,1);
+        assert.equal(await drawer.isVisible(),false);
+        assert.equal(await page.getByText('Example 1',{exact:true}).first().isVisible(),false);
+        console.log('role change hidden');
+        await page.close();
+        continue;
+      }
+      const count=page.locator('.dashboard-views button').nth(1).locator('strong');
+      console.log('status',width,mutations.length,reads,await confirm.count(),await count.innerText());
+      assert.equal(mutations.length,1);
+      assert.equal(mutations[0].status,decline?'declined':cancel?'cancelled':'confirmed');
+      if(scenario==='unchanged'){
+        assert.equal(await count.innerText(),'2');
+        assert.equal(await confirm.count(),1);
+        assert.ok(await drawer.getByText(/Change not verified/).count());
+        await page.close();
+        continue;
+      }
+      if(decline||cancel)assert.ok(mutations[0].cancellationReason);
+      assert.equal(await confirm.count(),0);
+      assert.equal(await count.innerText(),'1');
+      await drawer.getByText(decline?'Declined':cancel?'Cancelled':'Confirmed',{exact:true}).first().waitFor();
+      assert.deepEqual(errors,[]);
+      records[1].status='pending';
+      await page.close();
+      continue;
+    }
     if(process.env.CLINIC_SYNC){
       const request=records[1];
       const initial={...request};

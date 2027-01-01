@@ -8,8 +8,9 @@ export class AuthenticatedApiService {
   async fetch(input: RequestInfo | URL, init: RequestInit = {}, expectedPatientUid?: string, allowRefreshReplay = true): Promise<Response> {
     const generation = this.auth.sessionVersion;
     const owner = expectedPatientUid ?? (this.auth.role() === 'patient' ? this.auth.currentUser()?.uid : undefined);
+    const visitQueue = typeof input === 'string' && /^\/api\/clinics\/current\/appointments(?:\/[^/]+\/status)?$/.test(input);
     const setup = typeof document !== 'undefined' && document.documentElement.hasAttribute('data-mdp-android')
-      && typeof input === 'string' && (input === '/api/clinics/onboarding' || input === '/api/providers/me' || input === '/api/providers/me/locations');
+      && typeof input === 'string' && (visitQueue || input === '/api/clinics/onboarding' || input === '/api/providers/me' || input === '/api/providers/me/locations');
     const staff = setup ? this.auth.currentUser() : null;
     const role = setup ? this.auth.role() : null;
     const checkSession = () => {
@@ -24,6 +25,9 @@ export class AuthenticatedApiService {
     };
     const idToken = await this.auth.getFreshIdToken();
     checkSession();
+    if (setup && visitQueue) {
+      init = { ...init, cache: 'no-store', signal: init.signal ?? AbortSignal.timeout(20000) };
+    }
     const headers = new Headers(init.headers);
     headers.set('Authorization', `Bearer ${idToken}`);
 
