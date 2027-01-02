@@ -47,6 +47,10 @@ import { AuthFacade } from '../../../core/services/auth-facade.service';
           <p role="status" class="ui-body">Code expired. Request another to continue.</p>
         }
       }
+      @if (loadingConfig()) {
+        <p role="status" class="ui-helper">Connecting securely… This can take a minute.</p>
+        <button type="button" class="ui-link min-h-12" (click)="cancelConfig()">Cancel connection</button>
+      }
       @if (error()) { <p role="alert" class="ui-error">{{ error() }}</p> }
       @if (!challenge() || remaining()) {
         <button class="ui-btn ui-btn-primary ui-btn-block" type="submit"
@@ -81,6 +85,8 @@ export class PhoneLoginComponent {
   readonly number = new FormControl('', {nonNullable:true});
   readonly code = new FormControl('', {nonNullable:true});
   readonly challenge = signal('');
+  readonly loadingConfig = signal(false);
+  cancelConfig = () => {};
   readonly busy = signal(false);
   readonly error = signal('');
   private readonly launchedAt = Date.now();
@@ -146,13 +152,24 @@ export class PhoneLoginComponent {
     this.busy.set(true); this.pending.emit(true); this.error.set('');
     const controller = new AbortController();
     const cancel = () => controller.abort();
-    const timeout = setTimeout(cancel,85000);
+    const loading = !verify && !!this.auth.publicMobile?.();
+    let cancelled = false;
+    this.loadingConfig.set(loading);
+    this.cancelConfig = () => {
+      if (this.loadingConfig()) { cancelled = true; cancel(); }
+    };
+    let timeout = setTimeout(cancel, loading ? 110000 : 85000);
     this.abort.signal.addEventListener('abort',cancel);
     try {
       const retrying = !verify && !this.auth.publicMobile?.() && !this.register() && !!this.challenge() && this.remaining() > 0;
-      const requestedAt = this.elapsed();
+      let requestedAt = this.elapsed();
       const result = await this.auth.patientPhoneRequest(verify ? 'verify' : retrying ? 'retry' : 'start', `+91${this.digits()}`,
-        controller.signal, this.challenge(), this.code.value, this.register() ? 'patient-v1' : undefined, this.patientName.value.trim());
+        controller.signal, this.challenge(), this.code.value, this.register() ? 'patient-v1' : undefined, this.patientName.value.trim(), loading ? () => {
+          this.loadingConfig.set(false);
+          clearTimeout(timeout);
+          requestedAt = this.elapsed();
+          timeout = setTimeout(cancel,85000);
+        } : undefined);
       if (this.destroy.destroyed) return;
       this.code.reset();
       if (!result && this.register() && !this.auth.publicMobile?.()) {
@@ -169,7 +186,7 @@ export class PhoneLoginComponent {
       const retry = (err as {retry?:number} | null)?.retry;
       const messages: Record<string,string> = {
         M0: 'Security check unavailable. Update the app or use email.',
-        M1: 'Couldn’t load mobile sign-in. Check your connection.',
+        M1: 'Couldn’t connect to mobile sign-in. No code requested. Try again later.',
         M2: 'Security check cancelled. No code requested.',
         M3: 'Security check timed out. No code requested.',
         M4: 'The server declined the request. Use email if linked.',
@@ -181,10 +198,11 @@ export class PhoneLoginComponent {
       const message = Object.hasOwn(messages, stage) ? messages[stage] + ' (' + stage + ')' : 'Couldn’t confirm the request. Wait before trying again.';
       if (retry) this.limit.set(this.elapsed()+retry*1000);
       this.code.reset();
-      this.error.set(retry ? 'Too many attempts. Wait before trying again.' :
+      this.error.set(cancelled ? 'Cancelled. No code requested.' : retry ? 'Too many attempts. Wait before trying again.' :
         verify ? 'Could not verify the code. Check it or request another.' : message);
       this.focus(this.challenge() ? '#mobile-code' : '#mobile-login');
     } finally {
+      this.loadingConfig.set(false); this.cancelConfig = () => {};
       clearTimeout(timeout); this.abort.signal.removeEventListener('abort',cancel);
       if (!this.destroy.destroyed) { this.busy.set(false); this.pending.emit(false); }
     }

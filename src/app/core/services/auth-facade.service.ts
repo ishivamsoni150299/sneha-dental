@@ -112,16 +112,25 @@ export class AuthFacade {
       (this.publicMobile() || response?.headers?.get('X-MDP-Phone-Registration') === 'patient-v1'));
   }
 
-  private async humanProof(signal: AbortSignal) {
+  private async humanProof(signal: AbortSignal, ready?: () => void) {
     // Only fixed categories cross the UI boundary. Never forward bridge or provider details.
     let site: string;
     try {
-      const response = await fetch('/api/auth/mobile/config', {signal, cache:'no-store', redirect:'error', credentials:'omit'});
+      const load = () => fetch('/api/auth/mobile/config', {signal, cache:'no-store', redirect:'error', credentials:'omit'});
+      let response = await load().catch(() => null);
+      // Only retry the public read, before a proof exists. Respect server backoff.
+      if (ready && !signal.aborted && (!response || ([502,503,504].includes(response.status) && !response.headers.has('Retry-After')))) {
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        if (signal.aborted) throw new Error();
+        response = await load();
+      }
+      if (!response) throw new Error();
       if (!response.ok) throw new Error();
       const config = await response.json();
       if (signal.aborted || config.version !== 2 || !/^[a-zA-Z0-9_-]{10,100}$/.test(config.site)) throw new Error();
       site = config.site;
     } catch { throw new Error('M1'); }
+    ready?.();
     const native = (window as Window & {Capacitor?: {Plugins?: {MobileCheck?: {
       verify(options: {site:string}): Promise<{token:string}>
     }}}}).Capacitor?.Plugins?.MobileCheck;
@@ -179,7 +188,7 @@ export class AuthFacade {
 
 
   async patientPhoneRequest(action: 'start' | 'retry' | 'verify', phone: string, signal: AbortSignal,
-    challengeId?: string, code?: string, registrationConsent?: 'patient-v1', name?: string) {
+    challengeId?: string, code?: string, registrationConsent?: 'patient-v1', name?: string, configReady?: () => void) {
     const generation = this.sessionGeneration;
     const registration = registrationConsent !== undefined;
     const valid = () => this.phoneEnabled() && (!registration || (registrationConsent === 'patient-v1' && this.registrationEnabled()))
@@ -188,7 +197,7 @@ export class AuthFacade {
     if (action === 'retry' && (!challengeId || registration)) throw new Error('Unavailable');
     const all = this.publicMobile();
     const path = all ? (registration ? 'mobile/signup' : 'mobile/login') : registration ? 'phone-registration' : 'phone-login';
-    const proof = all && action === 'start' ? await this.humanProof(signal) : undefined;
+    const proof = all && action === 'start' ? await this.humanProof(signal, configReady) : undefined;
     if (!valid() || all !== this.publicMobile() || (all && action === 'retry')) throw new Error('Unavailable');
     const response = await fetch(`/api/auth/${path}/${action}`, {
       method: 'POST', credentials: 'include', cache: 'no-store', redirect: 'error',
